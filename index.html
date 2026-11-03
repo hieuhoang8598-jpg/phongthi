@@ -1062,6 +1062,8 @@ mark.k-seg.xong{background:var(--ok-soft);box-shadow:inset 0 -2px 0 var(--ok)}
 .k-dn[disabled]{cursor:default}
 .k-dapi{max-width:260px}.k-dapi.ok{border-color:var(--ok);background:var(--ok-soft)}.k-dapi.bad{border-color:var(--bad);background:var(--bad-soft)}
 .k-qcol .k-q[data-q]:not(.found){cursor:pointer}
+.k-exd{margin:0 0 6px;font-family:var(--font-essay);font-size:16px;line-height:1.55;color:var(--ink)}.k-exd .k-kw,.k-qt .k-kw{font-weight:700}
+.k-s.goi{background:var(--stv-soft,#E1ECFF);border-radius:3px}
 
 /* ====== SỔ TỪ VỰNG ====== */
 :root{--stv:#2F6FDB;--stv-soft:#E1ECFF}
@@ -4987,7 +4989,7 @@ var KN_CFG = {
 var KN_CACH = ['Đồng nghĩa', 'Đổi từ loại', 'Chủ động ↔ bị động', 'Phủ định + trái nghĩa', 'Chung ↔ cụ thể', 'Cụm danh từ ↔ mệnh đề', 'Số ↔ chữ', 'Giải thích thay cho từ'];
 var KN_STOP = {}; 'a an the of to in on at for by and or is are was were be it its their they this that from with as'.split(' ').forEach(function (w) { KN_STOP[w] = 1; });
 
-function knNorm(w) { return String(w).toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z0-9$]+/, '').replace(/[^a-z0-9%]+$/, ''); }
+function knNorm(w) { return String(w).toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z0-9$]+/, '').replace(/[^a-z0-9%]+$/, '').replace(/'s$/, ''); }
 function knToks(text) {
   var out = [];
   String(text || '').split(/(\s+)/).forEach(function (ch) {
@@ -5107,23 +5109,49 @@ function knDungDap(q, v) {
   v = chuan(v); if (!v) return false;
   return String(q.da || '').split(/\s*\/\s*|\s+or\s+|\s+hoặc\s+/i).some(function (d) { d = chuan(d.replace(/\([^)]*\)/g, '')); return d && (d === v || (d.length === 1 && v.charAt(0) === d && v.length === 1)); });
 }
-function knPlDs(de) { return (de.pl && de.pl.ds) || []; }
+/** Các bài tập Ex (đọc được cả đề cũ chỉ có "pl") */
+function knExDs(de) {
+  if (de.ex) return de.ex;
+  if (de.pl && de.pl.ds && de.pl.ds.length) return [{ k: 1, nhan: de.pl.nhan, ten: de.pl.ten, hd: de.pl.hd || [], meo: de.pl.meo || '', note: de.pl.note || '', ds: de.pl.ds.map(function (q) { return { n: q.n, loai: 'nhanh', de: q.de, pa: q.pa, da: q.da, why: q.why }; }) }];
+  return [];
+}
+function knPlDs(de) { return [].concat.apply([], knExDs(de).map(function (x) { return x.ds; })); }
+/** Câu trả lời đã chọn ở bài tập Ex k (đọc được bản nháp cũ st.pl) */
+function knExSt(st, k) { return (st.ex && st.ex[k]) || (k === 1 && st.pl) || {}; }
+function knExXong(st, k) { return !!((st.exdone && st.exdone[k]) || (k === 1 && st.pldone)); }
+function knExDung(q, v) {
+  if (!v) return false;
+  if (q.loai === 'chu') return knDungDap(q, v);
+  return String(v).toLowerCase() === String(q.da || '').toLowerCase();
+}
 function knTongP3(de) { return de.p3.bai.reduce(function (s, b) { return s + b.ds.length; }, 0); }
 /** Điểm + củi của một bài (st: trạng thái bài làm). kiemLai = true: chấm lại phần highlight (máy chủ dùng) */
 function knDiem(de, st, kiemLai) {
   st = st || {};
-  var plDs = knPlDs(de), pl = 0, plc = st.pl || {};
-  if (st.pldone) plDs.forEach(function (q) { if (plc[q.n] && plc[q.n] === q.da) pl++; });
-  var marks = st.marks || {}, a2 = st.a2 || {}, b2 = st.b2 || {}, loc = st.loc || {}, hl = st.hl || {};
+  var exs = knExDs(de), exKq = {}, pl = 0, plToi = 0, exXong = true;
+  exs.forEach(function (x) {
+    var c = knExSt(st, x.k), done = knExXong(st, x.k), dat = 0;
+    if (done) x.ds.forEach(function (q) { if (knExDung(q, c[q.n])) dat++; });
+    exKq[x.k] = { dat: dat, toi: x.ds.length, xong: done };
+    pl += dat; plToi += x.ds.length; if (!done) exXong = false;
+  });
+  var marks = st.marks || {}, a2 = st.a2 || {}, b2 = st.b2 || {}, loc = st.loc || {}, hl = st.hl || {}, bxong = st.bxong || {};
   var p1 = 0;
   if (st.p1done) de.p1.ds.forEach(function (q) { var r = knChamTuKhoa('q:p1:' + q.n, q, marks); p1 += (r.kw && r.kw.pass ? 1 : 0) + (r.an.pass ? 1 : 0); });
   var a = 0;
   if (st.a2done) de.a2.ds.forEach(function (q) { var r = a2[q.n] || {}; a += (r.L === q.da ? 1 : 0) + ((q.c || []).indexOf(r.c) > -1 ? 1 : 0); });
-  var p3 = 0, p3xong = 0, dap = 0, dapToi = 0, dapSt = st.dap;
+  var p3 = 0, p3xong = 0, dap = 0, dapToi = 0, dapSt = st.dap || {}, viTri = 0;
   de.p3.bai.forEach(function (b) {
+    var bk = 'b' + b.k;
     b.ds.forEach(function (q) {
-      var qk = 'b' + b.k + '|' + q.n, l = loc[qk];
-      if (dapSt && knKieuDap(b, q)) { dapToi++; if (knDungDap(q, dapSt[qk])) dap++; }
+      var qk = bk + '|' + q.n, l = loc[qk];
+      if (b.goiY) { // vùng đọc cho sẵn: chỉ chấm đáp án
+        if (knKieuDap(b, q)) { dapToi++; if (bxong[bk] && knDungDap(q, dapSt[qk])) dap++; }
+        if (bxong[bk]) p3xong++;
+        return;
+      }
+      viTri++;
+      if (st.dap && knKieuDap(b, q)) { dapToi++; if (knDungDap(q, dapSt[qk])) dap++; }
       if (!l || !l.xong) return;
       p3xong++;
       if (l.gave) return;
@@ -5133,12 +5161,13 @@ function knDiem(de, st, kiemLai) {
   });
   var b2xong = de.b2.ds.filter(function (x) { var r = b2[x.n] || {}; return String(r.t1 || '').trim() && String(r.t2 || '').trim(); }).length;
   var tong3 = knTongP3(de);
-  var toiDa = plDs.length + de.p1.ds.length * 2 + de.a2.ds.length * 2 + tong3 + dapToi, dat = pl + p1 + a + p3 + dap, pct = toiDa ? dat / toiDa : 0;
-  var xong = { pl: !plDs.length || !!st.pldone, p1: !de.p1.ds.length || !!st.p1done, a2: !de.a2.ds.length || !!st.a2done, b2: !de.b2.ds.length || (b2xong === de.b2.ds.length && !!st.b2rev), p3: p3xong === tong3 };
+  var toiDa = plToi + de.p1.ds.length * 2 + de.a2.ds.length * 2 + viTri + dapToi, dat = pl + p1 + a + p3 + dap, pct = toiDa ? dat / toiDa : 0;
+  var xong = { pl: exXong, ex: exKq, p1: !de.p1.ds.length || !!st.p1done, a2: !de.a2.ds.length || !!st.a2done, b2: !de.b2.ds.length || (b2xong === de.b2.ds.length && !!st.b2rev), p3: p3xong === tong3 };
+  exs.forEach(function (x) { xong['x' + x.k] = exKq[x.k].xong; });
   var hoanThanh = xong.pl && xong.p1 && xong.a2 && xong.b2 && xong.p3;
   var muc = KN_CFG.CUI_DUNG.filter(function (x) { return pct >= x[0] - 1e-9; })[0];
   return {
-    pl: pl, p1: p1, a2: a, p3: p3, dap: dap, dapToi: dapToi, p3xong: p3xong, tong3: tong3, b2xong: b2xong, dat: Math.round(dat * 10) / 10, toiDa: toiDa, pct: pct, xong: xong, hoanThanh: hoanThanh,
+    pl: pl, plToi: plToi, ex: exKq, p1: p1, a2: a, p3: p3, viTri: viTri, dap: dap, dapToi: dapToi, p3xong: p3xong, tong3: tong3, b2xong: b2xong, dat: Math.round(dat * 10) / 10, toiDa: toiDa, pct: pct, xong: xong, hoanThanh: hoanThanh,
     cuiHT: hoanThanh ? KN_CFG.CUI_HOAN_THANH : 0, cuiDung: hoanThanh && muc ? muc[1] : 0,
   };
 }
@@ -5162,8 +5191,18 @@ function knDiem(de, st, kiemLai) {
 <script>
 /* ====== BÀI KỸ NĂNG ====== */
 const KN = { d: null, st: null, ro: false, ve: 'scr-list', ma: '', tx: {}, nap: null, luuHen: null, ganNhat: 0 };
-const KN_STEPS = [['gt', 'Bắt đầu', 'Hướng dẫn'], ['pl', 'Chọn nhanh', 'Phân loại'], ['p1', 'Pillar 1', 'Gạch từ khóa'], ['a2', 'Pillar 2A', 'Chọn paraphrase'], ['b2', 'Pillar 2B', 'Tự đoán'], ['p3', 'Pillar 3', 'Tìm trong bài đọc'], ['tk', 'Tổng kết', 'Củi & nộp bài']];
-const knMoi = () => ({ v: 1, step: 'gt', pen: 'gach', pl: {}, pldone: false, dap: {}, marks: {}, seg: {}, segN: 1, p1done: false, a2: {}, a2done: false, b2: {}, b2rev: false, bai: 0, mtab: 'cau', cur: {}, loc: {}, hl: {}, t: {}, giay: 0, _t: 0 });
+const KN_STEPS = [['gt', 'Bắt đầu', 'Hướng dẫn'], ['p1', 'Pillar 1', 'Gạch từ khóa'], ['a2', 'Pillar 2A', 'Chọn paraphrase'], ['b2', 'Pillar 2B', 'Tự đoán'], ['p3', 'Pillar 3', 'Tìm trong bài đọc'], ['tk', 'Tổng kết', 'Củi & nộp bài']];
+/** các bước của bài: Bắt đầu, Ex 1, Ex 2…, Pillar 1, 2A, 2B, 3, Tổng kết */
+const knSteps = () => [KN_STEPS[0]].concat(knExDs(KN.d).map(x => ['x' + x.k, x.nhan, x.ten || 'Bài tập'])).concat(KN_STEPS.slice(1));
+const knExCua = k => knExDs(KN.d).find(x => 'x' + x.k === k);
+/** bản nháp cũ (phần "pl") → bài tập Ex 1 */
+function knChuyenSt(st) {
+  if (st.pl && !st.ex) { st.ex = { 1: st.pl }; st.exdone = { 1: !!st.pldone }; }
+  if (st.step === 'pl') st.step = 'x1';
+  st.ex = st.ex || {}; st.exdone = st.exdone || {}; st.bxong = st.bxong || {};
+  return st;
+}
+const knMoi = () => ({ v: 1, step: 'gt', pen: 'gach', ex: {}, exdone: {}, bxong: {}, dap: {}, marks: {}, seg: {}, segN: 1, p1done: false, a2: {}, a2done: false, b2: {}, b2rev: false, bai: 0, mtab: 'cau', cur: {}, loc: {}, hl: {}, t: {}, giay: 0, _t: 0 });
 const knKey = () => 'kn_' + S.ma + '_' + KN.ma;
 const knEsc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const knFmt = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -5182,7 +5221,7 @@ async function moKN(d) {
   const sv = r.nhap;
   let st = local && sv ? ((local._t || 0) >= (sv._t || 0) ? local : sv) : (local || sv);
   if (!st && r.daNop && r.daNop.maBai) { moXemKN({ maBai: r.daNop.maBai, tuHocVien: true }, d); return; }
-  KN.st = Object.assign(knMoi(), st || {});
+  KN.st = knChuyenSt(Object.assign(knMoi(), st || {}));
   if (!KN.st.bai && KN.d.p3.bai.length) KN.st.bai = KN.d.p3.bai[0].k;
   luuViTri(Object.assign(viTriDs(), { maDe: d.maDe }));
   knMoManHinh(d.maDe + ' · Bài kỹ năng', (r.soLanNop ? 'Đã nộp ' + r.soLanNop + ' lần · ' : '') + (KN.d.ten || ''));
@@ -5196,7 +5235,7 @@ async function moXemKN(b, d) {
   catch (e) { busy(false); baoLoi('Chưa mở được bài', msg(e)); return; }
   busy(false);
   KN.d = r.de; KN.ma = r.de.ma; KN.ro = true; KN.thay = thay; KN.xem = r; KN.ve = d ? 'scr-list' : 'scr-tien';
-  KN.st = Object.assign(knMoi(), r.st || {}, { step: 'tk', mtab: 'cau' });
+  KN.st = knChuyenSt(Object.assign(knMoi(), r.st || {}, { step: 'tk', mtab: 'cau' }));
   if (!KN.st.bai && KN.d.p3.bai.length) KN.st.bai = KN.d.p3.bai[0].k;
   knMoManHinh((thay ? r.hoTen + ' · ' : '') + KN.ma, 'Bài đã nộp ' + ngayThang(r.t) + (r.thoiGianLam ? ' · làm ' + r.thoiGianLam : ''));
 }
@@ -5274,22 +5313,22 @@ function knKqDong(r) {
   if (r.an && !r.an.khong) l.push('<span class="' + (r.an.pass ? 'k-g' : 'k-b') + '">Anchor: ' + (r.an.pass ? 'đúng' : r.an.co ? 'chưa đúng' : 'chưa khoanh') + '</span>');
   return l.join('');
 }
-const knStepCo = k => k === 'gt' || k === 'tk' || (k === 'pl' ? knPlDs(KN.d).length : k === 'p1' ? KN.d.p1.ds.length : k === 'a2' ? KN.d.a2.ds.length : k === 'b2' ? KN.d.b2.ds.length : KN.d.p3.bai.length);
+const knStepCo = k => k === 'gt' || k === 'tk' || (/^x\d+$/.test(k) ? !!knExCua(k) : k === 'p1' ? KN.d.p1.ds.length : k === 'a2' ? KN.d.a2.ds.length : k === 'b2' ? KN.d.b2.ds.length : KN.d.p3.bai.length);
 
 /* ---------- vẽ màn hình ---------- */
 function knVe() {
   const D = knDiem(KN.d, KN.st, false), st = KN.st;
   $('scr-kn').classList.toggle('k-ro-mode', KN.ro);
   $('knCui').innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 1 1-12 0c0-3 2-4 2-7 2 1 3 3 3 5 1-2 1-6 1-10Z" fill="var(--brand)"/></svg>' + (D.cuiHT + D.cuiDung) + ' củi';
-  const ds = KN_STEPS.filter(s => knStepCo(s[0])).map(s => s[0] === 'pl' ? ['pl', KN.d.pl.nhan || s[1], KN.d.pl.ten || s[2]] : s);
+  const ds = knSteps().filter(s => knStepCo(s[0]));
   $('knSteps').innerHTML = ds.map(([k, t, s], i) => { const xong = D.xong[k] || (k === 'tk' && KN.ro); return '<button class="k-st ' + (st.step === k ? 'on' : '') + ' ' + (xong ? 'k-xong' : '') + '" data-a="step" data-v="' + k + '"><span class="dot">' + (xong ? '✓' : i + 1) + '</span><b>' + t + '</b><small>' + s + '</small></button>'; }).join('');
   const bai = $('knMain').querySelector('.k-bai'), keep = bai ? bai.scrollTop : 0;
-  $('knMain').innerHTML = (KN.ro && st.step !== 'tk' ? '<div class="k-ro">' + (KN.thay ? 'Thầy đang xem bài đã nộp của học viên' : 'Em đang xem lại bài đã nộp') + '. Phần chấm hiện ngay trên từng câu.</div>' : '') + ({ gt: knGT, pl: knPL, p1: knP1, a2: knA2, b2: knB2, p3: knP3, tk: knTK })[st.step](D);
+  $('knMain').innerHTML = (KN.ro && st.step !== 'tk' ? '<div class="k-ro">' + (KN.thay ? 'Thầy đang xem bài đã nộp của học viên' : 'Em đang xem lại bài đã nộp') + '. Phần chấm hiện ngay trên từng câu.</div>' : '') + (/^x\d+$/.test(st.step) ? () => knEx(knExCua(st.step), D) : { gt: knGT, p1: knP1, a2: knA2, b2: knB2, p3: knP3, tk: knTK }[st.step] || knGT)(D);
   const b2 = $('knMain').querySelector('.k-bai'); if (b2) b2.scrollTop = keep;
 }
 function knGT(D) {
   const d = KN.d;
-  const phan = [['pl', (d.pl && d.pl.nhan) || 'Chọn nhanh', (d.pl && d.pl.ten) || 'Chọn đáp án đúng', knPlDs(d).length + ' câu'], ['p1', 'Pillar 1', 'Gạch từ khóa, khoanh Anchor', d.p1.ds.length + ' câu'], ['a2', 'Pillar 2A', 'Chọn cách paraphrase đúng', d.a2.ds.length + ' câu'], ['b2', 'Pillar 2B', 'Tự đoán paraphrase', d.b2.ds.length + ' từ'], ['p3', 'Pillar 3', 'Tìm từ khóa trong bài đọc', d.p3.bai.length + ' bài đọc · ' + knTongP3(d) + ' câu']].filter(x => knStepCo(x[0]));
+  const phan = knExDs(d).map(x => ['x' + x.k, x.nhan, x.ten || 'Bài tập', x.ds.length + ' câu']).concat([['p1', 'Pillar 1', 'Gạch từ khóa, khoanh Anchor', d.p1.ds.length + ' câu'], ['a2', 'Pillar 2A', 'Chọn cách paraphrase đúng', d.a2.ds.length + ' câu'], ['b2', 'Pillar 2B', 'Tự đoán paraphrase', d.b2.ds.length + ' từ'], ['p3', 'Pillar 3', 'Tìm từ khóa trong bài đọc', d.p3.bai.length + ' bài đọc · ' + knTongP3(d) + ' câu']]).filter(x => knStepCo(x[0]));
   return '<div class="k-ph"><div><div class="eyebrow">Bài về nhà · ' + knEsc(d.khoa || '') + '</div><h1>' + knEsc(d.ten || KN.ma) + '</h1></div></div>' +
     (d.gioiThieu || []).map(t => '<p class="k-lead">' + knEsc(t) + '</p>').join('') +
     '<div class="k-card k-tbw"><table class="k-tb"><tr><th>Phần</th><th>Em làm gì</th><th style="text-align:right">Số câu</th><th></th></tr>' +
@@ -5297,7 +5336,7 @@ function knGT(D) {
     '<div class="k-note">Bài làm tự lưu trên máy và lên mạng, em làm dở thì lần sau vào làm tiếp. Củi: làm đủ 4 phần được <b>+' + KN_CFG.CUI_HOAN_THANH + '</b>, làm đúng nhiều được thưởng thêm ' + KN_CFG.CUI_DUNG.slice().reverse().map(x => '<b>+' + x[1] + '</b> (≥' + Math.round(x[0] * 100) + '%)').join(', ') + '.</div>' +
     '<div class="k-row"><button class="k-btn pri" data-a="step" data-v="' + (phan.find(x => !D.xong[x[0]]) || phan[0])[0] + '">' + (st0() ? 'Làm tiếp →' : 'Bắt đầu →') + '</button></div>';
 }
-const st0 = () => KN.st.pldone || Object.keys(KN.st.pl || {}).length || KN.st.p1done || Object.keys(KN.st.marks).length || Object.keys(KN.st.a2).length;
+const st0 = () => Object.keys(KN.st.ex || {}).length || KN.st.p1done || Object.keys(KN.st.marks).length || Object.keys(KN.st.a2).length;
 function knP1() {
   const done = KN.st.p1done, d = KN.d.p1;
   return '<div class="k-ph"><div><div class="eyebrow">Pillar 1 · ' + d.ds.length + ' câu</div><h1>Gạch từ khóa, khoanh Anchor word</h1></div></div>' +
@@ -5312,25 +5351,29 @@ function knP1() {
       : KN.ro ? '' : '<div class="k-row"><button class="k-btn pri" data-a="nop-p1">Nộp Pillar 1</button><span class="k-legend">Nộp rồi em sẽ thấy đáp án và không sửa được nữa.</span></div>');
 }
 function knTiep(sau) {
-  const thu = KN_STEPS.map(s => s[0]), tu = thu.indexOf(sau);
-  const k = thu.slice(tu > -1 ? tu : 0).find(knStepCo) || 'tk';
-  const ten = k === 'pl' ? (KN.d.pl.nhan || 'Chọn nhanh') : (KN_STEPS.find(s => s[0] === k) || [])[1];
+  const ds = knSteps().filter(s => knStepCo(s[0])), tu = ds.findIndex(s => s[0] === KN.st.step);
+  const s = ds[tu + 1] || ds[ds.length - 1], k = s[0], ten = s[1];
   return '<div class="k-row"><button class="k-btn pri" data-a="step" data-v="' + k + '">Sang ' + ten + ' →</button></div>';
 }
-function knPL() {
-  const d = KN.d.pl, st = KN.st, c = st.pl = st.pl || {}, done = st.pldone, du = d.ds.every(q => c[q.n]);
-  return '<div class="k-ph"><div><div class="eyebrow">' + knEsc(d.nhan) + ' · ' + d.ds.length + ' câu</div><h1>' + knEsc(d.ten || 'Chọn nhanh') + '</h1></div></div>' +
-    d.hd.map(t => '<p class="k-lead">' + knEsc(t) + '</p>').join('') +
-    '<div class="k-qlist">' + d.ds.map(q => {
-      const r = c[q.n];
-      return '<div class="k-q"><div class="k-qh"><span class="k-qn">' + q.n + '</span><div class="k-qt">' + knEsc(q.de) + '</div></div><div class="k-sub"><div class="k-pl">' +
-        q.pa.map(x => { let k = ''; if (done) { if (x === q.da) k = 'ok'; else if (r === x) k = 'bad'; } else if (r === x) k = 'sel';
-          return '<button class="k-op ' + k + '" data-a="plC" data-v="' + q.n + '|' + knEsc(x) + '" ' + (done || KN.ro ? 'disabled' : '') + '><b>' + knEsc(x) + '</b></button>'; }).join('') + '</div>' +
-        (done && q.why ? '<div class="k-kq"><span class="' + (r === q.da ? 'k-g' : 'k-b') + '">' + (r === q.da ? 'Đúng' : 'Đáp án: ' + knEsc(q.da)) + '</span> <span class="k-m">' + knEsc(q.why) + '</span></div>' : done && r !== q.da ? '<div class="k-kq"><span class="k-b">Đáp án: ' + knEsc(q.da) + '</span></div>' : '') + '</div></div>';
+function knEx(x) {
+  const st = KN.st, c = (st.ex = st.ex || {})[x.k] = st.ex[x.k] || {}, done = !!(st.exdone || {})[x.k], ro = done || KN.ro, du = x.ds.every(q => String(c[q.n] || '').trim());
+  const dam = t => knEsc(t).replace(/\[(.*?)\]/g, '<b class="k-kw">$1</b>');
+  return '<div class="k-ph"><div><div class="eyebrow">' + knEsc(x.nhan) + ' · ' + x.ds.length + ' câu</div><h1>' + knEsc(x.ten || 'Bài tập') + '</h1></div></div>' +
+    x.hd.map(t => '<p class="k-lead">' + knEsc(t) + '</p>').join('') +
+    '<div class="k-qlist">' + x.ds.map(q => {
+      const v = c[q.n] || '', dung = done && knExDung(q, v);
+      let o;
+      if (q.loai === 'chu') o = '<input class="k-inp k-dapi ' + (done ? (dung ? 'ok' : 'bad') : '') + '" data-ex="' + x.k + '|' + q.n + '" value="' + knEsc(v) + '" placeholder="Đáp án của em" autocomplete="off" autocapitalize="off" spellcheck="false" ' + (ro ? 'disabled' : '') + '>';
+      else if (q.loai === 'mcq') o = '<div class="k-ops">' + q.pa.map((p, i) => { const L = 'ABCDEFGH'[i]; let k = ''; if (done) { if (L === q.da) k = 'ok'; else if (v === L) k = 'bad'; } else if (v === L) k = 'sel';
+          return '<button class="k-op ' + k + '" data-a="exC" data-v="' + x.k + '|' + q.n + '|' + L + '" ' + (ro ? 'disabled' : '') + '><b>' + L + '</b><span>' + knEsc(p) + '</span></button>'; }).join('') + '</div>';
+      else o = '<div class="k-pl">' + q.pa.map(p => { let k = ''; if (done) { if (p === q.da) k = 'ok'; else if (v === p) k = 'bad'; } else if (v === p) k = 'sel';
+          return '<button class="k-op ' + k + '" data-a="exC" data-v="' + x.k + '|' + q.n + '|' + knEsc(p) + '" ' + (ro ? 'disabled' : '') + '><b>' + knEsc(p) + '</b></button>'; }).join('') + '</div>';
+      return '<div class="k-q"><div class="k-qh"><span class="k-qn">' + q.n + '</span><div class="k-qt">' + (q.doan ? '<p class="k-exd">' + dam(q.doan) + '</p>' : '') + (q.meta ? '<span class="k-qm">' + knEsc(q.meta) + '</span>' : '') + dam(q.de) + '</div></div><div class="k-sub">' + o +
+        (done ? '<div class="k-kq"><span class="' + (dung ? 'k-g' : 'k-b') + '">' + (dung ? 'Đúng' : 'Đáp án: ' + knEsc(q.loai === 'mcq' ? q.da + '. ' + (q.pa['ABCDEFGH'.indexOf(q.da)] || '') : q.da)) + '</span>' + (q.why ? ' <span class="k-m">' + knEsc(q.why) + '</span>' : '') + '</div>' : '') + '</div></div>';
     }).join('') + '</div>' +
-    (d.meo ? '<div class="k-note"><b>Mẹo:</b> ' + knEsc(d.meo) + '</div>' : '') +
-    (done ? (d.note ? '<div class="k-note">' + knEsc(d.note) + '</div>' : '') + knTiep('p1')
-      : KN.ro ? '' : '<div class="k-row"><button class="k-btn pri" data-a="nop-pl" ' + (du ? '' : 'disabled') + '>Nộp phần này</button><span class="k-legend">' + (du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : 'Chọn đủ ' + d.ds.length + ' câu để nộp.') + '</span></div>');
+    (x.meo ? '<div class="k-note"><b>Mẹo:</b> ' + knEsc(x.meo) + '</div>' : '') +
+    (done ? (x.note ? '<div class="k-note">' + knEsc(x.note) + '</div>' : '') + (KN.ro ? '' : knTiep())
+      : KN.ro ? '' : '<div class="k-row"><button class="k-btn pri" data-a="nop-ex" data-v="' + x.k + '" ' + (du ? '' : 'disabled') + '>Nộp ' + knEsc(x.nhan) + '</button><span class="k-legend" id="knExN">' + (du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : 'Làm đủ ' + x.ds.length + ' câu để nộp.') + '</span></div>');
 }
 function knA2() {
   const done = KN.st.a2done, d = KN.d.a2, du = d.ds.every(q => KN.st.a2[q.n] && KN.st.a2[q.n].L && KN.st.a2[q.n].c);
@@ -5366,6 +5409,7 @@ function knB2(D) {
 }
 function knCurQ() {
   const b = KN.d.p3.bai.find(x => x.k === KN.st.bai) || KN.d.p3.bai[0], bk = 'b' + b.k;
+  if (b.goiY) return { b, bk, q: null, qk: bk + '|hl', cur: null }; // vùng đọc cho sẵn: highlight tự do
   let cur = KN.st.cur[bk];
   if (cur == null) { const f = b.ds.find(q => !(KN.st.loc[bk + '|' + q.n] || {}).xong); cur = f ? f.n : null; }
   const q = b.ds.find(x => x.n === cur);
@@ -5373,10 +5417,11 @@ function knCurQ() {
 }
 function knP3() {
   const { b, bk, q: qc, cur } = knCurQ(), st = KN.st, ro = KN.ro;
-  const xongBai = x => x.ds.every(q => (st.loc['b' + x.k + '|' + q.n] || {}).xong);
-  const tim = {}, ppMap = {}, hlCur = (!ro && cur != null && !(st.loc[bk + '|' + cur] || {}).xong && st.hl[bk + '|' + cur]) || {}, hlXong = {}, thieu = {};
+  const LOC = (bb, qk) => bb.goiY ? ((st.bxong || {})['b' + bb.k] ? { xong: true } : {}) : (st.loc[qk] || {});
+  const xongBai = x => x.ds.every(q => LOC(x, 'b' + x.k + '|' + q.n).xong);
+  const tim = {}, ppMap = {}, hlCur = b.goiY ? (st.hl[bk + '|hl'] || {}) : (!ro && cur != null && !LOC(b, bk + '|' + cur).xong && st.hl[bk + '|' + cur]) || {}, hlXong = {}, thieu = {};
   b.ds.forEach(q => {
-    const qk = bk + '|' + q.n, l = st.loc[qk];
+    const qk = bk + '|' + q.n, l = LOC(b, qk);
     if (!(l && l.xong)) { if (ro) Object.entries(st.hl[qk] || {}).forEach(([k, v]) => { hlXong[k] = 'r' + q.n + '-' + v; }); return; }
     Object.entries(st.hl[qk] || {}).forEach(([k, v]) => { hlXong[k] = 'x' + q.n + '-' + v; });
     if (l.gave) Object.keys(knMucTieu(b, q)).forEach(k => { thieu[k] = 1; });
@@ -5387,11 +5432,12 @@ function knP3() {
         parts.forEach((pt, j) => knTimCum(list, pt).forEach((id, ii) => { (ppMap[sc] = ppMap[sc] || {})[id] = (ii === 0 && j === 0) ? q.n + '.' + (pi + 1) : ''; })); });
     });
   });
+  const goiTag = {}; if (b.goiY && !LOC(b, '').xong) Object.entries(b.goi || {}).forEach(([n, qs]) => { goiTag[n] = qs; });
   const fl = KN.flash && Date.now() - KN.flash.t < 1100 ? KN.flash : null;
-  const banner = !ro && qc && !(st.loc[bk + '|' + qc.n] || {}).xong ? '<div class="k-dang"><div>Đang tìm <b>câu ' + qc.n + '</b>: ' + knEsc(qc.de) + '</div><button class="k-btn sm pri" data-a="kt3" data-v="' + bk + '|' + qc.n + '">Kiểm tra</button></div>' : '';
-  const baiHtml = '<article class="k-bai">' + banner + '<h2>' + knEsc(b.ten) + '</h2><div class="lv">Bài đọc ' + b.k + (b.lv ? ' · ' + knEsc(b.lv) : '') + ' · Highlight các từ khóa em tìm thấy</div>' +
+  const banner = !ro && qc && !LOC(b, bk + '|' + qc.n).xong ? '<div class="k-dang"><div>Đang tìm <b>câu ' + qc.n + '</b>: ' + knEsc(qc.de) + '</div><button class="k-btn sm pri" data-a="kt3" data-v="' + bk + '|' + qc.n + '">Kiểm tra</button></div>' : '';
+  const baiHtml = '<article class="k-bai">' + banner + '<h2>' + knEsc(b.ten) + '</h2><div class="lv">Bài đọc ' + b.k + (b.lv ? ' · ' + knEsc(b.lv) : '') + (b.goiY ? ' · Phần tô xanh là chỗ cần đọc cho từng câu' : ' · Highlight các từ khóa em tìm thấy') + '</div>' +
     b.doan.map(([nh, cs]) => '<p>' + (nh ? '<b class="k-pn">' + nh + '</b> ' : '') + cs.map(([n, t]) => {
-      const sc = 'p:' + bk + ':' + n, c = ['k-s']; if (tim[n]) c.push('ok'); if (fl && fl.k === bk + '|' + n) c.push('f-' + fl.c);
+      const sc = 'p:' + bk + ':' + n, c = ['k-s']; if (tim[n]) c.push('ok'); else if (b.goiY && (b.dam || []).indexOf(n) > -1 && !LOC(b, '').xong) c.push('goi'); if (fl && fl.k === bk + '|' + n) c.push('f-' + fl.c);
       const pm = ppMap[sc] || {};
       return '<span class="' + c.join(' ') + '"><sup class="k-sn">[' + n + ']</sup>' + knWords(sc, t, (k, nn, idx) => {
         const r = { c: [] };
@@ -5399,19 +5445,19 @@ function knP3() {
         if (thieu[k] && !hlXong[k]) r.c.push('r-miss');
         if (idx in pm) { r.c.push('pp'); if (pm[idx]) r.sup = pm[idx]; }
         return r;
-      }) + (tim[n] ? tim[n].map(x => '<span class="k-stag">Câu ' + x + '</span>').join('') : '') + '</span> ';
+      }) + ((tim[n] || goiTag[n]) ? (tim[n] || goiTag[n]).map(x => '<span class="k-stag">Câu ' + x + '</span>').join('') : '') + '</span> ';
     }).join('') + '</p>').join('') + '</article>';
   const qs = '<div class="k-qcol k-qlist">' + (b.gioiThieu ? '<div class="k-note">' + knEsc(b.gioiThieu) + '</div>' : '') + b.ds.map(q => {
     const nh = (b.nhom || []).find(g => g.tu === q.n);
     const dau = nh ? '<div class="k-grp"><b>' + knEsc(nh.hd) + '</b>' + (nh.tom ? '<p class="k-tom">' + knEsc(nh.tom) + '</p>' : '') + '</div>' : '';
-    const qk = bk + '|' + q.n, l = st.loc[qk] || {}, sc = 'q:' + bk + ':' + q.n, xem = l.xong || ro;
+    const qk = bk + '|' + q.n, l = LOC(b, qk) || {}, sc = 'q:' + bk + ':' + q.n, xem = l.xong || ro;
     const r = xem ? knChamTuKhoa(sc, { de: q.de, an: q.an }, st.marks) : null;
     const ppQ = {};
     if (xem) { const list = knWordList(sc, q.de).map(x => x.n); knCapPairs(q.cap).forEach((p, pi) => knTimCum(list, p.q.split('…')[0]).forEach((id, ii) => { ppQ[id] = ii === 0 ? q.n + '.' + (pi + 1) : ''; })); }
     const soHl = Object.keys(st.hl[qk] || {}).length;
     const vtTxt = (b.ielts ? 'Đoạn ' + knDoanCua(b, q.vt[0]) + ' · ' : '') + 'Câu [' + (q.vt.length > 1 ? q.vt[0] + '–' + q.vt[q.vt.length - 1] : q.vt[0]) + ']';
     const chip = l.xong ? (l.gave ? '<span class="k-chip bad">Đã xem đáp án</span>' : '<span class="k-chip ok">✓ ' + vtTxt + (l.tries ? ' · sau ' + l.tries + ' lần sai' : '') + '</span>')
-      : ro ? '<span class="k-chip bad">Chưa tìm được</span>'
+      : ro ? '<span class="k-chip bad">' + (b.goiY ? 'Chưa nộp' : 'Chưa tìm được') + '</span>'
       : cur === q.n ? '<span class="k-chip act">Đang tìm · đã highlight ' + soHl + ' từ</span><button class="k-btn sm pri" data-a="kt3" data-v="' + qk + '">Kiểm tra</button>'
       : '';
     const kd = knKieuDap(b, q), v = (st.dap || {})[qk] || '', khoaDap = ro || l.xong;
@@ -5430,17 +5476,19 @@ function knP3() {
   }).join('') + '</div>';
   const t = st.t[bk] || { s: 0 };
   return '<div class="k-ph"><div><div class="eyebrow">Pillar 3 · ' + KN.d.p3.bai.length + ' bài đọc</div><h1>Tìm từ khóa trong bài đọc</h1></div>' + (ro ? '' : '<span class="k-timer" id="knTmr" title="Thời gian làm bài này">⏱ ' + knFmt(t.s) + '</span>') + '</div>' +
-    '<div class="k-btabs">' + KN.d.p3.bai.map(x => { const f = x.ds.filter(q => (st.loc['b' + x.k + '|' + q.n] || {}).xong).length; return '<button class="k-bt ' + (x.k === b.k ? 'on' : '') + ' ' + (xongBai(x) ? 'k-xong' : '') + '" data-a="bai" data-v="' + x.k + '">Bài ' + x.k + ' <span class="c">' + f + '/' + x.ds.length + (x.lv ? ' · ' + knEsc(x.ielts ? 'IELTS' : x.lv) : '') + '</span></button>'; }).join('') + '</div>' +
-    (ro ? '' : '<div class="k-note">Với mỗi câu: <b>gạch từ khóa, khoanh Anchor</b> trong câu hỏi → thả neo ở Anchor, <b>bôi đen tất cả từ khóa</b> em tìm thấy trong bài để highlight' + (knCoarse() ? ' (chạm vào từng chữ, các chữ liền nhau tự nối thành một cụm)' : '') + ', rồi bấm <b>Kiểm tra</b>. Web chỉ báo đúng hoặc chưa đúng. Chọn hoặc điền đáp án cho câu là điểm cộng, đáp án hiện sau khi em tìm đúng vị trí.</div>') +
+    '<div class="k-btabs">' + KN.d.p3.bai.map(x => { const f = x.ds.filter(q => LOC(x, 'b' + x.k + '|' + q.n).xong).length; return '<button class="k-bt ' + (x.k === b.k ? 'on' : '') + ' ' + (xongBai(x) ? 'k-xong' : '') + '" data-a="bai" data-v="' + x.k + '">Bài ' + x.k + ' <span class="c">' + f + '/' + x.ds.length + (x.lv ? ' · ' + knEsc(x.ielts ? 'IELTS' : x.lv) : '') + '</span></button>'; }).join('') + '</div>' +
+    (ro ? '' : b.goiY ? '<div class="k-note">Bài này thầy đã <b>tô sẵn chỗ cần đọc</b> cho từng câu (nhãn "Câu n" trong bài). Em đọc kỹ vùng đó rồi chọn hoặc điền đáp án. Làm xong cả bài thì bấm <b>Nộp bài đọc này</b> để xem đáp án, vị trí và cặp paraphrase.</div>' : '<div class="k-note">Với mỗi câu: <b>gạch từ khóa, khoanh Anchor</b> trong câu hỏi → thả neo ở Anchor, <b>bôi đen tất cả từ khóa</b> em tìm thấy trong bài để highlight' + (knCoarse() ? ' (chạm vào từng chữ, các chữ liền nhau tự nối thành một cụm)' : '') + ', rồi bấm <b>Kiểm tra</b>. Web chỉ báo đúng hoặc chưa đúng. Chọn hoặc điền đáp án cho câu là điểm cộng, đáp án hiện sau khi em tìm đúng vị trí.</div>') +
     knPens('Bút dùng cho câu hỏi. Trong bài đọc: bôi đen cụm từ là highlight, bấm vào đoạn đã highlight để bỏ.', st.mtab === 'bai' ? 'hm' : '') +
     '<div class="k-mtabs" role="tablist"><button class="' + (st.mtab === 'cau' ? 'on' : '') + '" data-a="mtab" data-v="cau">Câu hỏi</button><button class="' + (st.mtab === 'bai' ? 'on' : '') + '" data-a="mtab" data-v="bai">Bài đọc</button></div>' +
     '<div class="k-p3" data-m="' + st.mtab + '">' + baiHtml + qs + '</div>' +
+    (b.goiY && !ro && !LOC(b, '').xong ? (() => { const can = b.ds.filter(q => knKieuDap(b, q)), du = can.every(q => String((st.dap || {})[bk + '|' + q.n] || '').trim());
+      return '<div class="k-row"><button class="k-btn pri" data-a="nop-b" data-v="' + bk + '" ' + (du ? '' : 'disabled') + '>Nộp bài đọc này</button><span class="k-legend">' + (du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : 'Trả lời đủ ' + can.length + ' câu để nộp.') + '</span></div>'; })() : '') +
     (xongBai(b) && KN.d.p3.bai.find(x => x.k > b.k) ? '<div class="k-row"><button class="k-btn pri" data-a="bai" data-v="' + KN.d.p3.bai.find(x => x.k > b.k).k + '">Sang bài đọc tiếp theo →</button></div>' : '') +
     (!ro && KN.d.p3.bai.every(xongBai) ? knTiep('tk') : '');
 }
 function knTK(D) {
   const pc = Math.round(D.pct * 100), d = KN.d;
-  const rows = [[((d.pl && d.pl.nhan) || 'Chọn nhanh') + ' · chọn đáp án', D.pl, knPlDs(d).length, D.xong.pl, knPlDs(d).length], ['Pillar 1 · từ khóa + Anchor', D.p1, d.p1.ds.length * 2, D.xong.p1, d.p1.ds.length], ['Pillar 2A · đáp án + cách', D.a2, d.a2.ds.length * 2, D.xong.a2, d.a2.ds.length], ['Pillar 3 · tìm đúng vị trí', D.p3, D.tong3, D.xong.p3, D.tong3], ['Pillar 3 · trả lời đúng (điểm cộng)', D.dap, D.dapToi, D.xong.p3, D.dapToi]].filter(x => x[4]);
+  const rows = knExDs(d).map(x => [x.nhan + (x.ten ? ' · ' + x.ten : ''), D.ex[x.k].dat, D.ex[x.k].toi, D.ex[x.k].xong, x.ds.length]).concat([['Pillar 1 · từ khóa + Anchor', D.p1, d.p1.ds.length * 2, D.xong.p1, d.p1.ds.length], ['Pillar 2A · đáp án + cách', D.a2, d.a2.ds.length * 2, D.xong.a2, d.a2.ds.length], ['Pillar 3 · tìm đúng vị trí', D.p3, D.viTri, D.xong.p3, D.viTri], ['Pillar 3 · trả lời đúng' + (D.viTri ? ' (điểm cộng)' : ''), D.dap, D.dapToi, D.xong.p3, D.dapToi]]).filter(x => x[4]);
   const daNop = KN.ro;
   return '<div class="k-ph"><div><div class="eyebrow">Tổng kết</div><h1>' + (daNop ? 'Kết quả bài đã nộp' : 'Củi của bài về nhà') + '</h1></div></div>' +
     (KN.vuaNop ? '<div class="lua-gain" id="knCuiMoi" hidden></div>' : '') +
@@ -5459,8 +5507,8 @@ function knTK(D) {
 
 /* ---------- thao tác ---------- */
 function knHighlight(keys) {
-  const { q, qk } = knCurQ();
-  if (!q || (KN.st.loc[qk] || {}).xong) { knToast('Chọn một câu hỏi chưa làm trước, rồi highlight trong bài'); return; }
+  const { b, q, qk } = knCurQ();
+  if (!b.goiY && (!q || (KN.st.loc[qk] || {}).xong)) { knToast('Chọn một câu hỏi chưa làm trước, rồi highlight trong bài'); return; }
   const h = KN.st.hl[qk] = KN.st.hl[qk] || {}, cham = new Set(keys.map(k => h[k]).filter(Boolean)), id = KN.st.segN = (KN.st.segN || 1) + 1;
   Object.keys(h).forEach(k => { if (cham.has(h[k])) h[k] = id; }); keys.forEach(k => { h[k] = id; });
   knCommit();
@@ -5544,11 +5592,16 @@ $('knMain').addEventListener('click', async e => {
     if (!await hoi({ eyebrow: 'Pillar 1', tieuDe: 'Nộp Pillar 1?', noiDung: 'Nộp rồi em sẽ thấy đáp án và không sửa được phần này nữa.', co: 'Nộp', khong: 'Làm tiếp' })) return;
     st.p1done = true; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return;
   }
-  if (a === 'dap') { const i = v.lastIndexOf('|'), qk = v.slice(0, i), [bk, n] = qk.split('|'); if ((st.loc[qk] || {}).xong) return; (st.dap = st.dap || {})[qk] = st.dap[qk] === v.slice(i + 1) ? '' : v.slice(i + 1); st.cur[bk] = +n; return knCommit(); }
-  if (a === 'plC') { const i = v.indexOf('|'); (st.pl = st.pl || {})[v.slice(0, i)] = v.slice(i + 1); return knCommit(); }
-  if (a === 'nop-pl') {
-    if (!await hoi({ eyebrow: KN.d.pl.nhan || 'Chọn nhanh', tieuDe: 'Nộp phần này?', noiDung: 'Nộp rồi em sẽ thấy đáp án và không sửa được phần này nữa.', co: 'Nộp', khong: 'Làm tiếp' })) return;
-    st.pldone = true; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return;
+  if (a === 'dap') { const i = v.lastIndexOf('|'), qk = v.slice(0, i), [bk, n] = qk.split('|'); if ((st.loc[qk] || {}).xong || (st.bxong || {})[bk]) return; (st.dap = st.dap || {})[qk] = st.dap[qk] === v.slice(i + 1) ? '' : v.slice(i + 1); st.cur[bk] = +n; return knCommit(); }
+  if (a === 'exC') { const [k, n] = v.split('|'), val = v.split('|').slice(2).join('|'); if ((st.exdone || {})[k]) return; const c = (st.ex = st.ex || {})[k] = st.ex[k] || {}; c[n] = c[n] === val ? '' : val; return knCommit(); }
+  if (a === 'nop-ex') {
+    const x = knExCua('x' + v);
+    if (!await hoi({ eyebrow: x.nhan, tieuDe: 'Nộp ' + x.nhan + '?', noiDung: 'Nộp rồi em sẽ thấy đáp án và không sửa được phần này nữa.', co: 'Nộp', khong: 'Làm tiếp' })) return;
+    (st.exdone = st.exdone || {})[v] = true; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return;
+  }
+  if (a === 'nop-b') {
+    if (!await hoi({ eyebrow: 'Pillar 3', tieuDe: 'Nộp bài đọc này?', noiDung: 'Nộp rồi em sẽ thấy đáp án, vị trí và cặp paraphrase của từng câu.', co: 'Nộp', khong: 'Làm tiếp' })) return;
+    (st.bxong = st.bxong || {})[v] = true; const t = st.t[v] = st.t[v] || { s: 0 }; t.xong = true; knCommit(); knLuuMay(false); return;
   }
   if (a === 'a2L' || a === 'a2c') { const [n, x] = v.split('|'), r = st.a2[n] = st.a2[n] || {}; if (a === 'a2L') r.L = x; else r.c = +x; return knCommit(); }
   if (a === 'nop-a2') {
@@ -5569,7 +5622,18 @@ $('knMain').addEventListener('click', async e => {
 });
 $('knSteps').addEventListener('click', e => { const b = e.target.closest('[data-a="step"]'); if (!b) return; KN.st.step = b.dataset.v; KN.vuaNop = false; if (KN.ro) knVe(); else { knCommit(); knLuuMay(false); } window.scrollTo(0, 0); });
 $('knMain').addEventListener('input', e => {
-  if (e.target.dataset.dap && !KN.ro) { (KN.st.dap = KN.st.dap || {})[e.target.dataset.dap] = e.target.value; knLuu(); return; }
+  if (e.target.dataset.ex && !KN.ro) {
+    const [k, n] = e.target.dataset.ex.split('|'), x = knExCua('x' + k), c = (KN.st.ex = KN.st.ex || {})[k] = KN.st.ex[k] || {}; c[n] = e.target.value; knLuu();
+    const du = x.ds.every(q => String(c[q.n] || '').trim()), b = $('knMain').querySelector('[data-a="nop-ex"]');
+    if (b) { b.disabled = !du; $('knExN').textContent = du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : 'Làm đủ ' + x.ds.length + ' câu để nộp.'; }
+    return;
+  }
+  if (e.target.dataset.dap && !KN.ro) {
+    (KN.st.dap = KN.st.dap || {})[e.target.dataset.dap] = e.target.value; knLuu();
+    const nb = $('knMain').querySelector('[data-a="nop-b"]');
+    if (nb) { const { b, bk } = knCurQ(); nb.disabled = !b.ds.filter(q => knKieuDap(b, q)).every(q => String(KN.st.dap[bk + '|' + q.n] || '').trim()); }
+    return;
+  }
   const t = e.target; if (!t.dataset.b2 || KN.ro) return;
   const [n, f] = t.dataset.b2.split('|'), r = KN.st.b2[n] = KN.st.b2[n] || {}; r[f] = t.value; knLuu();
   const D = knDiem(KN.d, KN.st, false), btn = $('knB2Rev');
