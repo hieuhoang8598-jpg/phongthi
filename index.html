@@ -1054,6 +1054,24 @@ mark.k-seg.xong{background:var(--ok-soft);box-shadow:inset 0 -2px 0 var(--ok)}
 
 .k-pen .ic-tu{background:var(--stv-soft,#E1ECFF);color:var(--stv,#2F6FDB);border-radius:4px;padding:0 4px;font-weight:700}
 .k-pen[data-v=tu].on{border-color:var(--stv,#2F6FDB)}
+.k-aus{position:sticky;top:8px;z-index:4;margin:4px 0 14px;display:flex;flex-direction:column;gap:8px}
+.k-au{display:flex;gap:12px;align-items:center;background:var(--night);color:var(--on-night);border-radius:var(--r-md);padding:10px 14px}
+.k-au-b{width:44px;height:44px;border-radius:99px;border:0;background:var(--brand);color:var(--on-brand);font-size:16px;font-weight:800;flex:none}
+.k-au-m{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.k-au-bar{height:8px;border-radius:99px;background:#ffffff2e;overflow:hidden}.k-au-bar.keo{cursor:pointer}
+.k-au-bar i{display:block;height:100%;background:var(--brand)}
+.k-au-s{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:#ffffffb8;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.k-gh{font-weight:700;font-size:14.5px;margin:10px 2px 0;line-height:1.5}
+.k-blank{font-weight:700;color:var(--brand-ink);white-space:nowrap}.k-blank.on{background:var(--brand-soft,#FFE7D6);border-radius:4px;padding:0 3px}
+.k-dungb{background:var(--brand);color:var(--on-brand);font-weight:700;border-radius:var(--r-sm);padding:10px 14px;box-shadow:var(--shadow)}
+.k-dung{font-family:var(--font-essay);font-size:17px;line-height:1.75;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:14px 16px}
+.k-dc{border-radius:4px;padding:1px 2px}.k-dc sup{font-family:var(--font-ui,inherit);font-size:11px;font-weight:700;color:var(--muted);margin-right:2px}
+.k-dung.cho .k-dc{cursor:pointer;background:var(--surface-2)}.k-dung.cho .k-dc:hover{background:var(--brand-soft,#FFE7D6);outline:1px solid var(--brand)}
+.k-dc em{font-style:normal;font-family:var(--font-ui,inherit);font-size:11px;font-weight:700;background:var(--night);color:var(--on-night);border-radius:99px;padding:0 6px;margin-left:4px}
+.k-dc.sel{background:#FFF2A8}.k-dc.ok{background:var(--ok-soft)}.k-dc.bad{background:var(--bad-soft)}.k-dc.thieu{outline:1.5px dashed var(--ok)}
+.k-dungl{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.k-dungl span{font-size:12.5px;border:1px solid var(--line);border-radius:99px;padding:2px 9px;background:var(--surface)}
+.k-dungl .sel{background:var(--surface-2)}.k-dungl .ok{background:var(--ok-soft);color:var(--ok);border-color:var(--ok)}.k-dungl .bad{background:var(--bad-soft);color:var(--bad);border-color:var(--bad)}
+.k-ts{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:10px 14px;margin-top:12px}.k-ts summary{cursor:pointer;font-weight:700}.k-ts p{font-family:var(--font-essay);font-size:15.5px;line-height:1.6;margin:8px 0 0}
 .k-pl{display:flex;gap:8px;flex-wrap:wrap}.k-pl .k-op{width:auto;min-width:72px;justify-content:center}
 .k-dap{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .k-dn{border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-sm);padding:6px 12px;font-size:13.5px;font-weight:700;min-width:44px}
@@ -5385,6 +5403,8 @@ function knVe() {
   const bai = $('knMain').querySelector('.k-bai'), keep = bai ? bai.scrollTop : 0;
   $('knMain').innerHTML = (KN.ro && st.step !== 'tk' ? '<div class="k-ro">' + (KN.thay ? 'Thầy đang xem bài đã nộp của học viên' : 'Em đang xem lại bài đã nộp') + '. Phần chấm hiện ngay trên từng câu.</div>' : '') + (/^x\d+$/.test(st.step) ? () => knEx(knExCua(st.step), D) : { gt: knGT, p1: knP1, a2: knA2, b2: knB2, p3: knP3, tk: knTK }[st.step] || knGT)(D);
   const b2 = $('knMain').querySelector('.k-bai'); if (b2) b2.scrollTop = keep;
+  const aus = $('knMain').querySelector('.k-aus');
+  if (aus) { const eb = $('scr-kn').querySelector('.exambar').offsetHeight, sp = $('knSteps'), ngang = sp.getBoundingClientRect().width > innerWidth * 0.6 && getComputedStyle(sp).position === 'sticky'; aus.style.top = (eb + (ngang ? sp.offsetHeight : 0) + 8) + 'px'; }
 }
 function knGT(D) {
   const d = KN.d;
@@ -5415,25 +5435,123 @@ function knTiep(sau) {
   const s = ds[tu + 1] || ds[ds.length - 1], k = s[0], ten = s[1];
   return '<div class="k-row"><button class="k-btn pri" data-a="step" data-v="' + k + '">Sang ' + ten + ' →</button></div>';
 }
+/* ---------- audio của bài tập Ex (bài nghe) ---------- */
+{ const _showKNA = show; show = function (id) { if (id !== 'scr-kn' && typeof KNA !== 'undefined') knAuDung(); return _showKNA.apply(this, arguments); }; }
+const KNA = { el: null, k: null, url: {}, cho: null, chay: false };
+const knGio = t => { t = Math.max(0, Math.floor(t || 0)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+async function knAuUrl(a) {
+  if (KNA.url[a.id]) return KNA.url[a.id];
+  const quaMay = async () => {
+    const r = KN.thay ? await goi('thayNgheKN', [S.ma, S.pin, KN.d.ma, a.id]) : await goi('ngheKN', [S.ma, S.pin, KN.d.ma, a.id]);
+    const bin = atob(r.b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([u8], { type: r.mime || 'audio/mpeg' }));
+  };
+  if (a.cong) {
+    const u = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(a.id);
+    const ok = await new Promise(res => { const t = new Audio(); t.preload = 'metadata'; const xong = v => { t.src = ''; res(v); }; t.onloadedmetadata = () => xong(true); t.onerror = () => xong(false); setTimeout(() => xong(false), 15000); t.src = u; });
+    if (ok) return (KNA.url[a.id] = u);
+  }
+  return (KNA.url[a.id] = await quaMay());
+}
+function knAuDung() { if (KNA.el) { KNA.el.pause(); KNA.chay = false; } }
+/** lần dừng kế tiếp chưa trả lời (bài "băng dừng ở câu mấy") */
+function knAuStop(x) { const c = (KN.st.ex || {})[x.k] || {}; return x.ds.find(q => !c[q.n]); }
+function knAuUI() {
+  const x = KNA.k && knExCua('x' + KNA.k); if (!x || !KNA.el) return;
+  const A = KNA.el, d = A.duration || 0;
+  const c = $('knAuC'), dd = $('knAuD'), bar = $('knAuI'), b = $('knAuB');
+  if (c) c.textContent = knGio(A.currentTime); if (dd && d) dd.textContent = knGio(d);
+  if (bar && d) bar.style.width = Math.min(100, A.currentTime / d * 100) + '%';
+  if (b) b.textContent = KNA.chay ? '❚❚' : '▶';
+}
+function knAuGan(x) {
+  if (!KNA.el) {
+    KNA.el = new Audio(); KNA.el.preload = 'auto';
+    KNA.el.addEventListener('timeupdate', () => {
+      const x = KNA.k && knExCua('x' + KNA.k);
+      if (x && x.kieu === 'dung' && !KN.ro && !(KN.st.exdone || {})[x.k] && KNA.cho == null && KNA.chay) {
+        const q = knAuStop(x);
+        if (q && KNA.el.currentTime >= q.t) { KNA.el.pause(); KNA.chay = false; KNA.cho = q.n; knVe(); return; }
+      }
+      knAuUI();
+    });
+    KNA.el.addEventListener('ended', () => {
+      KNA.chay = false;
+      const x = KNA.k && knExCua('x' + KNA.k);
+      if (x && x.kieu === 'dung' && !KN.ro && !(KN.st.exdone || {})[x.k]) { const q = knAuStop(x); if (q) { KNA.cho = q.n; } }
+      knVe();
+    });
+    KNA.el.addEventListener('loadedmetadata', knAuUI);
+  }
+  if (KNA.k !== x.k) { knAuDung(); KNA.k = x.k; KNA.cho = null; KNA.nap = null; KNA.el.removeAttribute('src'); try { KNA.el.load(); } catch (e) { } KNA.daChay = false; }
+}
+async function knAuBam(x) {
+  knAuGan(x);
+  const A = KNA.el, st = KN.st, done = !!(st.exdone || {})[x.k], tu = done || KN.ro || !x.soLan;
+  if (KNA.chay) { A.pause(); KNA.chay = false; knAuUI(); return; }
+  if (x.kieu === 'dung' && KNA.cho != null && !done && !KN.ro) { knToast('Băng đang dừng: em bấm vào câu băng đang đọc dở trước nhé'); return; }
+  const moi = !A.src || A.ended || (A.currentTime === 0 && !KNA.daChay);
+  if (moi && !tu) {
+    const nghe = st.nghe = st.nghe || {}, da = nghe[x.k] || 0;
+    if (da >= x.soLan) { knToast('Em đã nghe đủ ' + x.soLan + ' lần rồi'); return; }
+    nghe[x.k] = da + 1; knLuu();
+  }
+  if (!A.src || KNA.nap !== x.audio.id) {
+    const b = $('knAuB'); if (b) b.textContent = '…';
+    try { A.src = await knAuUrl(x.audio); KNA.nap = x.audio.id; }
+    catch (e) { knToast(msg(e)); knAuUI(); return; }
+    await new Promise(res => { if (A.readyState >= 1) res(); else { A.onloadedmetadata = res; A.onerror = res; } });
+    if (x.kieu === 'dung' && !done && !KN.ro) { const c = (st.ex || {})[x.k] || {}, dau = x.ds.filter(q => c[q.n]).pop(); try { A.currentTime = dau ? dau.t : 0; } catch (e) { } }
+  }
+  if (A.ended) { try { A.currentTime = 0; } catch (e) { } }
+  try { await A.play(); KNA.chay = true; KNA.daChay = true; } catch (e) { knToast('Không phát được audio: ' + (e.message || e)); }
+  knAuUI();
+}
+function knAuHtml(x, done) {
+  if (!x.audio || !x.audio.id) return x.audio ? '<div class="k-note">Bài này chưa gắn được file audio, em báo thầy nhé.</div>' : '';
+  const tu = done || KN.ro || !x.soLan, da = (KN.st.nghe || {})[x.k] || 0;
+  const cur = KNA.k === x.k && KNA.el ? KNA.el : null;
+  const luot = tu ? (x.kieu === 'dung' && !done && !KN.ro ? 'Băng tự dừng ' + x.ds.length + ' lần' : 'Nghe thoải mái') : 'Nghe tối đa ' + x.soLan + ' lần · đã nghe ' + da;
+  return '<div class="k-au"><button class="k-au-b" id="knAuB" data-a="au" data-v="' + x.k + '" aria-label="Phát / tạm dừng">' + (cur && KNA.chay ? '❚❚' : '▶') + '</button>' +
+    '<div class="k-au-m"><div class="k-au-bar ' + (tu && x.kieu !== 'dung' || done || KN.ro ? 'keo' : '') + '" data-a="auBar" data-v="' + x.k + '"><i id="knAuI" style="width:' + (cur && cur.duration ? cur.currentTime / cur.duration * 100 : 0) + '%"></i></div>' +
+    '<div class="k-au-s"><span><span id="knAuC">' + knGio(cur ? cur.currentTime : 0) + '</span> / <span id="knAuD">' + (cur && cur.duration ? knGio(cur.duration) : '--:--') + '</span></span><span>' + luot + '</span></div></div></div>';
+}
 function knEx(x) {
   const st = KN.st, c = (st.ex = st.ex || {})[x.k] = st.ex[x.k] || {}, done = !!(st.exdone || {})[x.k], ro = done || KN.ro, du = x.ds.every(q => String(c[q.n] || '').trim());
+  if (x.audio) knAuGan(x);
+  KNA.bang = '';
   const dam = t => knEsc(t).replace(/\[(.*?)\]/g, '<b class="k-kw">$1</b>');
-  return '<div class="k-ph"><div><div class="eyebrow">' + knEsc(x.nhan) + ' · ' + x.ds.length + ' câu</div><h1>' + knEsc(x.ten || 'Bài tập') + '</h1></div></div>' +
-    x.hd.map(t => '<p class="k-lead">' + knEsc(t) + '</p>').join('') +
-    '<div class="k-qlist">' + x.ds.map(q => {
+  const cho = (t, n) => dam(t).replace(/\((\d+)\)\s*[…\.]{2,}/g, (a, so) => '<b class="k-blank' + (+so === n ? ' on' : '') + '">(' + so + ') ______</b>');
+  let than;
+  if (x.kieu === 'dung') {
+    const q = !ro && KNA.k === x.k && KNA.cho != null ? x.ds.find(z => z.n === KNA.cho) : null;
+    const chon = {}; x.ds.forEach(z => { if (c[z.n]) (chon[c[z.n]] = chon[c[z.n]] || []).push(z); });
+    KNA.bang = q ? '<div class="k-dungb">Băng dừng lần ' + q.n + '/' + x.ds.length + ': em bấm vào câu băng đang đọc dở.</div>' : '';
+    than = '<div class="k-dung ' + (q ? 'cho' : '') + '">' + x.doan.map(([so, t]) => {
+        const ds = chon[String(so)] || [], k = done ? (ds.length ? (ds.every(z => z.da === String(so)) ? 'ok' : 'bad') : (x.ds.some(z => z.da === String(so)) ? 'thieu' : '')) : (ds.length ? 'sel' : '');
+        return '<span class="k-dc ' + k + '" ' + (q ? 'data-a="dungC" data-v="' + x.k + '|' + q.n + '|' + so + '" role="button" tabindex="0"' : '') + '><sup>' + so + '</sup>' + knEsc(t) + (ds.length ? '<em>' + ds.map(z => z.n).join(', ') + '</em>' : '') + '</span> ';
+      }).join('') + '</div>' +
+      '<div class="k-dungl">' + x.ds.map(z => { const v = c[z.n], ok = done && v === z.da; return '<span class="' + (done ? (ok ? 'ok' : 'bad') : v ? 'sel' : '') + '">Lần ' + z.n + ': ' + (v ? 'câu ' + v : '—') + (done && !ok ? ' → câu ' + z.da : '') + '</span>'; }).join('') + '</div>';
+  } else {
+    than = '<div class="k-qlist">' + x.ds.map(q => {
       const v = c[q.n] || '', dung = done && knExDung(q, v);
       let o;
-      if (q.loai === 'chu') o = '<input class="k-inp k-dapi ' + (done ? (dung ? 'ok' : 'bad') : '') + '" data-ex="' + x.k + '|' + q.n + '" value="' + knEsc(v) + '" placeholder="Đáp án của em" autocomplete="off" autocapitalize="off" spellcheck="false" ' + (ro ? 'disabled' : '') + '>';
+      if (q.loai === 'chu') o = '<input class="k-inp k-dapi ' + (done ? (dung ? 'ok' : 'bad') : '') + '" data-ex="' + x.k + '|' + q.n + '" value="' + knEsc(v) + '" placeholder="' + (q.de ? 'Đáp án của em' : 'Viết từ em nghe được') + '" autocomplete="off" autocapitalize="off" spellcheck="false" ' + (ro ? 'disabled' : '') + '>';
       else if (q.loai === 'mcq') o = '<div class="k-ops">' + q.pa.map((p, i) => { const L = 'ABCDEFGH'[i]; let k = ''; if (done) { if (L === q.da) k = 'ok'; else if (v === L) k = 'bad'; } else if (v === L) k = 'sel';
           return '<button class="k-op ' + k + '" data-a="exC" data-v="' + x.k + '|' + q.n + '|' + L + '" ' + (ro ? 'disabled' : '') + '><b>' + L + '</b><span>' + knEsc(p) + '</span></button>'; }).join('') + '</div>';
       else o = '<div class="k-pl">' + q.pa.map(p => { let k = ''; if (done) { if (p === q.da) k = 'ok'; else if (v === p) k = 'bad'; } else if (v === p) k = 'sel';
           return '<button class="k-op ' + k + '" data-a="exC" data-v="' + x.k + '|' + q.n + '|' + knEsc(p) + '" ' + (ro ? 'disabled' : '') + '><b>' + knEsc(p) + '</b></button>'; }).join('') + '</div>';
-      return '<div class="k-q"><div class="k-qh"><span class="k-qn">' + q.n + '</span><div class="k-qt">' + (q.doan ? '<p class="k-exd">' + dam(q.doan) + '</p>' : '') + (q.meta ? '<span class="k-qm">' + knEsc(q.meta) + '</span>' : '') + dam(q.de) + '</div></div><div class="k-sub">' + o +
-        (done ? '<div class="k-kq"><span class="' + (dung ? 'k-g' : 'k-b') + '">' + (dung ? 'Đúng' : 'Đáp án: ' + knEsc(q.loai === 'mcq' ? q.da + '. ' + (q.pa['ABCDEFGH'.indexOf(q.da)] || '') : q.da)) + '</span>' + (q.why ? ' <span class="k-m">' + knEsc(q.why) + '</span>' : '') + '</div>' : '') + '</div></div>';
-    }).join('') + '</div>' +
+      const daHien = q.loai === 'mcq' ? q.da + '. ' + (q.pa['ABCDEFGH'.indexOf(q.da)] || '') : String(q.da || '').split(/\s*\/\s*/).join(' / ');
+      return (q.nh ? '<div class="k-gh">' + dam(q.nh) + '</div>' : '') + '<div class="k-q"><div class="k-qh"><span class="k-qn">' + q.n + '</span><div class="k-qt">' + (q.doan ? '<p class="k-exd">' + dam(q.doan) + '</p>' : '') + (q.meta ? '<span class="k-qm">' + knEsc(q.meta) + '</span>' : '') + (q.de ? cho(q.de, q.n) : '<span class="k-m">Từ số ' + q.n + '</span>') + '</div></div><div class="k-sub">' + o +
+        (done ? '<div class="k-kq"><span class="' + (dung ? 'k-g' : 'k-b') + '">' + (dung ? 'Đúng' : 'Đáp án: ' + knEsc(daHien)) + '</span>' + (q.why ? ' <span class="k-m">' + knEsc(q.why) + '</span>' : '') + '</div>' : '') + '</div></div>';
+    }).join('') + '</div>' + (x.cuoi ? '<p class="k-lead">' + knEsc(x.cuoi) + '</p>' : '');
+  }
+  return '<div class="k-ph"><div><div class="eyebrow">' + knEsc(x.nhan) + ' · ' + x.ds.length + (x.kieu === 'dung' ? ' lần dừng' : ' câu') + '</div><h1>' + knEsc(x.ten || 'Bài tập') + '</h1></div></div>' +
+    (x.hd || []).map(t => '<p class="k-lead">' + knEsc(t) + '</p>').join('') + (x.audio ? '<div class="k-aus">' + knAuHtml(x, done) + KNA.bang + '</div>' : '') + than +
     (x.meo ? '<div class="k-note"><b>Mẹo:</b> ' + knEsc(x.meo) + '</div>' : '') +
+    (done && (x.ts || []).length ? '<details class="k-ts"><summary>Transcript</summary>' + x.ts.map(t => '<p>' + knEsc(t) + '</p>').join('') + '</details>' : '') +
     (done ? (x.note ? '<div class="k-note">' + knEsc(x.note) + '</div>' : '') + (KN.ro ? '' : knTiep())
-      : KN.ro ? '' : '<div class="k-row"><button class="k-btn pri" data-a="nop-ex" data-v="' + x.k + '" ' + (du ? '' : 'disabled') + '>Nộp ' + knEsc(x.nhan) + '</button><span class="k-legend" id="knExN">' + (du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : 'Làm đủ ' + x.ds.length + ' câu để nộp.') + '</span></div>');
+      : KN.ro ? '' : '<div class="k-row"><button class="k-btn pri" data-a="nop-ex" data-v="' + x.k + '" ' + (du ? '' : 'disabled') + '>Nộp ' + knEsc(x.nhan) + '</button><span class="k-legend" id="knExN">' + (du ? 'Nộp rồi em sẽ thấy đáp án và không sửa được nữa.' : (x.kieu === 'dung' ? 'Nghe hết băng, trả lời đủ ' + x.ds.length + ' lần dừng để nộp.' : 'Làm đủ ' + x.ds.length + ' câu để nộp.')) + '</span></div>');
 }
 function knA2() {
   const done = KN.st.a2done, d = KN.d.a2, du = d.ds.every(q => KN.st.a2[q.n] && KN.st.a2[q.n].L && KN.st.a2[q.n].c);
@@ -5643,7 +5761,13 @@ $('knMain').addEventListener('click', async e => {
     return knDanhDau([elx.dataset.w], false);
   }
   const a = elx.dataset.a, v = elx.dataset.v, st = KN.st;
-  if (a === 'step') { st.step = v; KN.vuaNop = false; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return; }
+  if (a === 'au') { const x = knExCua('x' + v); if (x) knAuBam(x); return; }
+  if (a === 'auBar') {
+    const x = knExCua('x' + v); if (!x || !KNA.el || KNA.k !== x.k || !KNA.el.duration) return;
+    const tu = (st.exdone || {})[x.k] || KN.ro || (!x.soLan && x.kieu !== 'dung'); if (!tu) { knToast('Bài này nghe như thi thật nên không tua được'); return; }
+    const r = elx.getBoundingClientRect(); KNA.el.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * KNA.el.duration; knAuUI(); return;
+  }
+  if (a === 'step') { if (v !== st.step) knAuDung(); st.step = v; KN.vuaNop = false; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return; }
   if (a === 'pen') { st.pen = v; return knVe(); }
   if (a === 'bai') { st.bai = +v; st.mtab = 'cau'; knCommit(); window.scrollTo(0, 0); return; }
   if (a === 'mtab') { st.mtab = v; return knVe(); }
@@ -5653,6 +5777,11 @@ $('knMain').addEventListener('click', async e => {
     st.p1done = true; knCommit(); window.scrollTo(0, 0); knLuuMay(false); return;
   }
   if (a === 'dap') { const i = v.lastIndexOf('|'), qk = v.slice(0, i), [bk, n] = qk.split('|'); if ((st.loc[qk] || {}).xong || (st.bxong || {})[bk]) return; (st.dap = st.dap || {})[qk] = st.dap[qk] === v.slice(i + 1) ? '' : v.slice(i + 1); st.cur[bk] = +n; return knCommit(); }
+  if (a === 'dungC') {
+    const [k, n, so] = v.split('|'), x = knExCua('x' + k); if ((st.exdone || {})[k] || KNA.cho !== +n) return;
+    const c = (st.ex = st.ex || {})[k] = st.ex[k] || {}; c[n] = so; KNA.cho = null; knCommit();
+    if (knAuStop(x)) knAuBam(x); return;
+  }
   if (a === 'exC') { const [k, n] = v.split('|'), val = v.split('|').slice(2).join('|'); if ((st.exdone || {})[k]) return; const c = (st.ex = st.ex || {})[k] = st.ex[k] || {}; c[n] = c[n] === val ? '' : val; return knCommit(); }
   if (a === 'nop-ex') {
     const x = knExCua('x' + v);
