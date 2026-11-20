@@ -764,6 +764,8 @@ button.tl-it:hover{border-color:var(--brand)}
 .rl-txt td,.rl-paper td{border:1px solid var(--line);padding:6px 10px;vertical-align:top}
 .rl-txt.ts p{font-family:var(--font-body);font-size:calc(15px * var(--rl-co,1));line-height:1.65}
 mark.rl-hl{background:#FFF2A8;color:#141414;border-radius:2px;padding:0 1px}
+.rl-tbq{margin:0}
+.rl-q mark.rl-hl{padding:0;border-radius:0}
 mark.rl-ev{background:#FFE3CF;color:#141414;border-bottom:2.5px solid var(--brand);border-radius:2px}
 mark.rl-ev .tag{display:inline-block;font-family:var(--font-body);font-size:11px;font-weight:800;background:var(--brand);color:#141414;border-radius:999px;padding:0 7px;margin-right:4px;vertical-align:2px;cursor:pointer}
 mark.rl-ev.nhay{animation:rlnhay 1.2s 2}
@@ -3533,9 +3535,10 @@ function veDocRL() {
   const nVang = el('button', 'rl-tool'); nVang.append(el('i'), 'Tô vàng');
   const nGhi = el('button', 'rl-tool', '✎ Ghi chú');
   const nXoa = el('button', 'rl-tool', 'Xoá tô');
-  const set = k => { R.cong = R.cong === k ? '' : k; nVang.setAttribute('aria-pressed', String(R.cong === 'vang')); nGhi.setAttribute('aria-pressed', String(R.cong === 'ghi')); };
+  const set = k => { R.cong = R.cong === k ? '' : k; nVang.setAttribute('aria-pressed', String(R.cong === 'vang')); nGhi.setAttribute('aria-pressed', String(R.cong === 'ghi')); document.querySelectorAll('#rlQ .rl-vangq').forEach(b => b.setAttribute('aria-pressed', String(!!R.cong))); };
+  R.datCong = set;
   nVang.onclick = () => set('vang'); nGhi.onclick = () => set('ghi');
-  nXoa.onclick = () => { box.querySelectorAll('mark.rl-hl').forEach(m => m.replaceWith(...m.childNodes)); box.querySelectorAll('.rl-note').forEach(n => n.remove()); R.toCu = null; };
+  nXoa.onclick = () => { box.querySelectorAll('mark.rl-hl').forEach(m => m.replaceWith(...m.childNodes)); box.querySelectorAll('.rl-note').forEach(n => n.remove()); R.toCu = null; xoaToCau(); };
   const co = el('button', 'rl-tool', 'A− A+'); co.title = 'Cỡ chữ';
   co.onclick = e => { const r = co.getBoundingClientRect(); R.co = (e.clientX - r.left) < r.width / 2 ? Math.max(.85, R.co - .1) : Math.min(1.5, R.co + .1); R.co = Math.round(R.co * 100) / 100; store('rl_co', String(R.co)); $('rlBody').style.setProperty('--rl-co', R.co); };
   tb.append(nVang, nGhi, nXoa, el('div', 'sp'), co);
@@ -3581,6 +3584,50 @@ function toChu(txt, so) {
     ok.onclick = xong; ip.onkeydown = e => { if (e.key === 'Enter') xong(); if (e.key === 'Escape') { pop.remove(); } };
   }
   luuTo(txt, so);
+}
+/* ---------- tô vàng trong phần câu hỏi ---------- */
+// chỉ bọc từng đoạn chữ (không đụng ô điền / ô chọn), lưu vị trí theo ký tự để vẽ lại khi đổi phần
+const RLQ_BO = 'select, option, button, input, textarea, .nn, .num, .rl-tb, .rl-gt';
+function chuCauRL(box) {
+  const ds = [], w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement && n.parentElement.closest(RLQ_BO) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  let n, vt = 0; while ((n = w.nextNode())) { ds.push({ n: n, a: vt }); vt += n.data.length; }
+  return ds;
+}
+function bocToCau(n, a, b) { // bọc n.data[a..b) trong <mark>
+  if (b <= a) return;
+  if (b < n.data.length) n.splitText(b);
+  const g = a > 0 ? n.splitText(a) : n;
+  if (!g.data.trim()) return;
+  const m = el('mark', 'rl-hl'); g.replaceWith(m); m.append(g);
+}
+function apToCau(box, dsTo) {
+  dsTo.forEach(([a, b]) => {
+    chuCauRL(box).forEach(x => { const s = Math.max(a, x.a) - x.a, e = Math.min(b, x.a + x.n.data.length) - x.a; if (e > s) bocToCau(x.n, s, e); });
+  });
+}
+function toCau(box) {
+  const R = S.rl; if (!R.cong) return;
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const rg = sel.getRangeAt(0);
+  if (!box.contains(rg.commonAncestorContainer)) return;
+  let a = -1, b = -1;
+  chuCauRL(box).forEach(x => {
+    if (!rg.intersectsNode(x.n)) return;
+    const s = x.n === rg.startContainer ? rg.startOffset : 0, e = x.n === rg.endContainer ? rg.endOffset : x.n.data.length;
+    if (e <= s) return;
+    if (a < 0) a = x.a + s; b = x.a + e;
+  });
+  sel.removeAllRanges();
+  if (a < 0 || b <= a) return;
+  const so = R.de.phan[R.p].so;
+  R.toQ = R.toQ || {}; (R.toQ[so] = R.toQ[so] || []).push([a, b]);
+  apToCau(box, [[a, b]]);
+}
+function xoaToCau() {
+  const R = S.rl, box = $('rlQ'); if (!box) return;
+  box.querySelectorAll('mark.rl-hl').forEach(m => m.replaceWith(...m.childNodes)); box.normalize();
+  if (R.toQ) delete R.toQ[R.de.phan[R.p].so];
 }
 function luuTo(txt, so) { const R = S.rl; R.toCu = R.toCu || {}; R.toCu[so] = txt.innerHTML; }
 
@@ -3630,8 +3677,21 @@ function oInline(o) {
 function veCauRL() {
   const R = S.rl, de = R.de, p = de.phan[R.p], box = $('rlQ');
   box.innerHTML = '';
+  const tb = el('div', 'rl-tb rl-tbq');
+  const nV = el('button', 'rl-tool rl-vangq'); nV.append(el('i'), 'Tô vàng câu hỏi'); nV.setAttribute('aria-pressed', String(!!R.cong));
+  nV.onclick = () => { if (R.datCong) R.datCong(R.cong ? R.cong : 'vang'); else R.cong = R.cong ? '' : 'vang'; nV.setAttribute('aria-pressed', String(!!R.cong)); };
+  const nX = el('button', 'rl-tool', 'Xoá tô'); nX.onclick = xoaToCau;
+  tb.append(nV, nX); box.append(tb);
   if (R.mode === 'xem') box.append(veKetQuaRL());
   p.nhom.forEach(g => box.append(veNhomRL(g)));
+  if (R.toQ && R.toQ[p.so]) apToCau(box, R.toQ[p.so]);
+  if (!box.dataset.to) {
+    box.dataset.to = 1;
+    box.addEventListener('mouseup', () => setTimeout(() => toCau(box), 0));
+    box.addEventListener('touchend', () => setTimeout(() => toCau(box), 250));
+    // kéo bôi chữ trong một phương án thì không tính là bấm chọn phương án đó
+    box.addEventListener('click', e => { if (S.rl && S.rl.cong) { const sel = window.getSelection(); if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) { e.stopPropagation(); e.preventDefault(); } } }, true);
+  }
   if (R.mode === 'lam' && R.p < de.phan.length - 1) {
     const b = el('button', 'btn btn-dark', 'Sang ' + de.phan[R.p + 1].ten + ' →'); b.style.alignSelf = 'flex-end'; b.onclick = () => chonPhanRL(R.p + 1); box.append(b);
   }
@@ -5785,7 +5845,7 @@ function stvChon() {
   // bài kỹ năng: bôi đen chữ trong bài là highlight / gạch từ khóa, trừ khi em chọn bút "Ghi từ mới"
   if (id === 'scr-kn' && typeof KN !== 'undefined' && KN.st && !KN.ro && KN.st.pen !== 'tu' && [...$('knMain').querySelectorAll('[data-w]')].some(e => rg.intersectsNode(e))) return;
   // bài đọc/nghe: đang bật Tô vàng / Ghi chú thì bôi đen là để tô
-  if (id === 'scr-rl' && S.rl && S.rl.cong && $('rlDoc').contains(n)) return;
+  if (id === 'scr-rl' && S.rl && S.rl.cong && ($('rlDoc').contains(n) || $('rlQ').contains(n))) return;
   const tu = sel.toString().replace(/\s+/g, ' ').trim().replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '');
   if (!tu || tu.length > 50 || tu.split(' ').length > 5 || !/[A-Za-z]/.test(tu)) return;
   STV.chon = { tu: tu, cau: stvNguCanh(rg, tu) };
