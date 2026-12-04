@@ -1,7 +1,7 @@
 /* ============================ MENU TRONG SHEET ============================ */
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('🔥 Phòng thi')
+  const menu = SpreadsheetApp.getUi().createMenu('🔥 Phòng thi')
     .addItem('Khởi tạo / cập nhật cấu trúc', 'setup')
     .addItem('Đồng bộ kho đề ngay', 'dongBoNgay')
     .addItem('Đọc lại toàn bộ đề Nghe / Đọc', 'docLaiToanBo')
@@ -10,8 +10,9 @@ function onOpen() {
     .addItem('Mở trang Văn bản (chỉnh chữ trên web)', 'moVanBan')
     .addSeparator()
     .addItem('Mở folder kho đề', 'moKhoDe')
-    .addItem('Mở folder bài nộp', 'moFolder')
-    .addToUi();
+    .addItem('Mở folder bài nộp', 'moFolder');
+  if (sbCoCauHinh_()) menu.addSeparator().addItem('Supabase: đồng bộ học viên', 'sbDongBoHocSinh');
+  menu.addToUi();
 }
 
 function setup() {
