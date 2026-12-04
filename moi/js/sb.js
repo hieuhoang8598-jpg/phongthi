@@ -1,6 +1,6 @@
 // Kết nối Supabase: đăng nhập và đọc dữ liệu. Quyền xem dữ liệu do máy chủ quyết định (bảo mật theo dòng).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA } from './cau-hinh.js';
+import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA, R2_URL } from './cau-hinh.js';
 
 export const sb = createClient(SB_URL, SB_KHOA, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'plb-moi-phien' },
@@ -77,4 +77,18 @@ export async function layBaiNop() {
 export async function layLuaTraiLop() {
   try { return await chay(sb.rpc('lua_trai_lop')); }
   catch (e) { console.warn('lua_trai_lop', e); return null; }
+}
+
+/** Link nghe có hạn (3 giờ) cho 1 file của đề, do máy chủ tệp cấp sau khi kiểm tra quyền */
+export async function linkNghe(deId, khoa) {
+  if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Phiên đăng nhập đã hết. Em đăng nhập lại nhé.');
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky', { method: 'POST', headers: { authorization: 'Bearer ' + data.session.access_token, 'content-type': 'application/json' }, body: JSON.stringify({ de_id: deId, khoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa lấy được file nghe. Em thử lại nhé.');
+  return j.url;
 }

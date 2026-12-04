@@ -11,7 +11,7 @@ export async function taiDe(id) {
   if (error) throw new Error('Chưa mở được đề. Em thử lại nhé.');
   if (!data.length || !data[0].de) throw new Error('Đề này không còn mở cho em.');
   const de = data[0].de;
-  de.maKho = data[0].ma_de; de.tenKho = data[0].ten; de.khoa = data[0].khoa;
+  de.id = id; de.maKho = data[0].ma_de; de.tenKho = data[0].ten; de.khoa = data[0].khoa;
   boNho.set(id, de);
   return de;
 }
@@ -41,16 +41,16 @@ export function tenPhamVi(v) {
 export function deTheoPhamVi(de, pv) {
   const v = phamVi(de, pv), nhomId = v.nhom.map((g) => g.id), audio = [];
   if (de.loai === 'Listening') {
-    const ids = de.audioId || [], cong = de.congKhai || [];
+    const ids = de.audioId || [], r2 = de.audioR2 || [];
     const motFile = ids.filter(Boolean).length === 1 && ids[0];
     v.phan.forEach((p) => {
       const i = p.so - 1;
-      if (motFile) audio.push({ so: p.so, id: ids[0], cong: !!cong[0], batDau: (de.moc || [])[i] ?? null, ketThuc: (de.moc || [])[i + 1] ?? null });
-      else audio.push({ so: p.so, id: ids[i] || '', cong: !!cong[i], batDau: null, ketThuc: null });
+      if (motFile) audio.push({ so: p.so, id: ids[0], r2: r2[0] || '', batDau: (de.moc || [])[i] ?? null, ketThuc: (de.moc || [])[i + 1] ?? null });
+      else audio.push({ so: p.so, id: ids[i] || '', r2: r2[i] || '', batDau: null, ketThuc: null });
     });
   }
   return {
-    ma: de.maKho, ten: de.ten || de.tenKho || de.maKho, loai: de.loai, pv: v.pv, kieu: v.kieu, tenPv: tenPhamVi(v),
+    deId: de.id, ma: de.maKho, ten: de.ten || de.tenKho || de.maKho, loai: de.loai, pv: v.pv, kieu: v.kieu, tenPv: tenPhamVi(v),
     soLanNghe: de.soLanNghe || 0, audio,
     phan: v.phan.map((p) => ({
       so: p.so, ten: p.ten, chuDe: p.chuDe, baiDoc: de.loai === 'Reading' ? p.baiDoc : [], coTranscript: !!p.coTranscript,

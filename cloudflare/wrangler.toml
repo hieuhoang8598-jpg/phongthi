@@ -1,0 +1,14 @@
+# Máy chủ tệp của Phòng làm bài (Cloudflare Worker + kho R2 riêng tư).
+# Đẩy lên tự động bằng .github/workflows/day-cloudflare.yml khi Merge.
+name = "phong-lam-bai-tep"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[[r2_buckets]]
+binding = "KHO"
+bucket_name = "phong-lam-bai"
+
+[vars]
+SB_URL = "https://rpcdsvxtylijbsfdizxr.supabase.co"
+SB_KHOA_CONG_KHAI = "sb_publishable_5_FahRY_kBo2IcKVZwLNOA_rouw5FaP"
