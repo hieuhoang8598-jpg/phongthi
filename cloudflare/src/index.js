@@ -39,12 +39,13 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
-    if (!env.KHOA_DAY) return json(req, { loi: 'Máy chủ tệp chưa cài khóa.' }, 500);
+    const KHOA_DAY = String(env.KHOA_DAY || '').trim(); // bỏ dấu cách thừa khi dán
+    if (!KHOA_DAY) return json(req, { loi: 'Máy chủ tệp chưa cài khóa.' }, 500);
 
     // ---- Apps Script: đẩy / kiểm tra file ----
     // (Apps Script không gửi được HEAD nên hỏi "đã có chưa" bằng GET kèm x-khoa-day)
     if (url.pathname.startsWith('/f/') && (req.method === 'PUT' || ((req.method === 'HEAD' || req.method === 'GET') && req.headers.has('x-khoa-day')))) {
-      if (!bangNhau(req.headers.get('x-khoa-day') || '', env.KHOA_DAY)) return json(req, { loi: 'Sai khóa.' }, 401);
+      if (!bangNhau(req.headers.get('x-khoa-day') || '', KHOA_DAY)) return json(req, { loi: 'Sai khóa.' }, 401);
       const khoa = decodeURIComponent(url.pathname.slice(3));
       if (!khoaHopLe(khoa)) return json(req, { loi: 'Tên file không hợp lệ.' }, 400);
       if (req.method !== 'PUT') { const o = await env.KHO.head(khoa); return json(req, { co: !!o, size: o ? o.size : 0 }, o ? 200 : 404); }
@@ -69,7 +70,7 @@ export default {
       const ds = await r.json();
       if (!ds.length || !Array.isArray(ds[0].ds) || !ds[0].ds.includes(khoa)) return json(req, { loi: 'Em chưa được nghe file này.' }, 403);
       const h = Math.floor(Date.now() / 1000) + HAN_LINK_GIAY;
-      const s = await hmac(env.KHOA_DAY, 'nghe|' + khoa + '|' + h);
+      const s = await hmac(KHOA_DAY, 'nghe|' + khoa + '|' + h);
       return json(req, { url: url.origin + '/f/' + khoa.split('/').map(encodeURIComponent).join('/') + '?h=' + h + '&s=' + s, han: h });
     }
 
@@ -78,22 +79,28 @@ export default {
       const khoa = decodeURIComponent(url.pathname.slice(3));
       const h = Number(url.searchParams.get('h')), s = url.searchParams.get('s') || '';
       if (!khoaHopLe(khoa) || !h || h < Date.now() / 1000) return new Response('Link nghe đã hết hạn, em tải lại trang nhé.', { status: 403, headers: cors(req) });
-      if (!bangNhau(s, await hmac(env.KHOA_DAY, 'nghe|' + khoa + '|' + h))) return new Response('Link không hợp lệ.', { status: 403, headers: cors(req) });
-      const range = req.headers.get('range');
-      const o = await env.KHO.get(khoa, range ? { range: req.headers } : {});
-      if (!o) return new Response('Không có file.', { status: 404, headers: cors(req) });
-      const hd = new Headers(cors(req));
-      o.writeHttpMetadata(hd);
-      hd.set('accept-ranges', 'bytes'); hd.set('etag', o.httpEtag); hd.set('cache-control', 'private, max-age=3600');
-      if (range && o.range) {
-        const rg = o.range;
-        const bd = 'suffix' in rg ? o.size - rg.suffix : (rg.offset ?? 0);
-        const dai = 'suffix' in rg ? rg.suffix : (rg.length ?? (o.size - bd));
-        hd.set('content-range', 'bytes ' + bd + '-' + (bd + dai - 1) + '/' + o.size); hd.set('content-length', String(dai));
-        return new Response(req.method === 'HEAD' ? null : o.body, { status: 206, headers: hd });
+      if (!bangNhau(s, await hmac(KHOA_DAY, 'nghe|' + khoa + '|' + h))) return new Response('Link không hợp lệ.', { status: 403, headers: cors(req) });
+      const meta = await env.KHO.head(khoa);
+      if (!meta) return new Response('Không có file.', { status: 404, headers: cors(req) });
+      const tong = meta.size;
+      // tự đọc header Range (bytes=a-b | bytes=a- | bytes=-n) để trả Content-Range chính xác
+      let bd = 0, kt = tong - 1, coRange = false;
+      const m = (req.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+      if (m && (m[1] || m[2])) {
+        coRange = true;
+        if (m[1]) { bd = Number(m[1]); kt = m[2] ? Math.min(Number(m[2]), tong - 1) : tong - 1; }
+        else { bd = Math.max(0, tong - Number(m[2])); kt = tong - 1; }
+        if (bd > kt || bd >= tong) return new Response(null, { status: 416, headers: { ...cors(req), 'content-range': 'bytes */' + tong } });
       }
-      hd.set('content-length', String(o.size));
-      return new Response(req.method === 'HEAD' ? null : o.body, { status: 200, headers: hd });
+      const hd = new Headers(cors(req));
+      meta.writeHttpMetadata(hd);
+      hd.set('accept-ranges', 'bytes'); hd.set('etag', meta.httpEtag); hd.set('cache-control', 'private, max-age=3600');
+      hd.set('content-length', String(kt - bd + 1));
+      if (coRange) hd.set('content-range', 'bytes ' + bd + '-' + kt + '/' + tong);
+      if (req.method === 'HEAD') return new Response(null, { status: coRange ? 206 : 200, headers: hd });
+      const o = await env.KHO.get(khoa, coRange ? { range: { offset: bd, length: kt - bd + 1 } } : {});
+      if (!o) return new Response('Không có file.', { status: 404, headers: cors(req) });
+      return new Response(o.body, { status: coRange ? 206 : 200, headers: hd });
     }
 
     return json(req, { loi: 'Không có đường dẫn này.' }, 404);
