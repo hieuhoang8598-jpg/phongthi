@@ -45,7 +45,7 @@ export async function moBaiNL(S, d, pv, goc) {
   const nhap = docNhap(S, d.ma);
   const conNhap = nhap && nhap.pv === de.pv && !(de.kieu === 'full' && Date.now() - nhap.t0 > 3 * 3600e3);
   let co = 1; try { co = Number(localStorage.getItem('plb:co')) || 1; } catch (e) { }
-  R = { S, d, de, tl: conNhap ? nhap.tl || {} : {}, t0: conNhap ? nhap.t0 : Date.now(), to: conNhap ? nhap.to || {} : {}, xemLai: new Set(conNhap ? nhap.xemLai || [] : []), p: 0, cur: null, co, goc };
+  R = { S, d, de, tl: conNhap ? nhap.tl || {} : {}, t0: conNhap ? nhap.t0 : Date.now(), to: conNhap ? nhap.to || {} : {}, toCau: conNhap ? nhap.toCau || {} : {}, xemLai: new Set(conNhap ? nhap.xemLai || [] : []), p: 0, cur: null, co, goc };
   veKhung();
 }
 
@@ -55,6 +55,7 @@ export function dungBai() {
   clearInterval(R.tick);
   if (R.au) { try { R.au.el.pause(); R.au.el.src = ''; } catch (e) { } }
   document.removeEventListener('selectionchange', R.theoChon);
+  document.removeEventListener('mousedown', R.bamNgoai);
   window.removeEventListener('pagehide', luuTo);
   dongMenu();
   R = null;
@@ -63,7 +64,7 @@ export function dungBai() {
 function luuNhap() {
   if (!R) return;
   try {
-    localStorage.setItem(khoaNhap(R.S, R.d.ma), JSON.stringify({ pv: R.de.pv, tenPv: R.de.tenPv, tl: R.tl, t0: R.t0, to: R.to, xemLai: [...R.xemLai] }));
+    localStorage.setItem(khoaNhap(R.S, R.d.ma), JSON.stringify({ pv: R.de.pv, tenPv: R.de.tenPv, tl: R.tl, t0: R.t0, to: R.to, toCau: R.toCau, xemLai: [...R.xemLai] }));
     const s = document.getElementById('thi-luu'); if (s) s.textContent = 'Đã lưu nháp trên máy lúc ' + new Date().toTimeString().slice(0, 5);
   } catch (e) { }
 }
@@ -88,7 +89,7 @@ function veKhung() {
       h('div', { class: 'thi-dong-ho' }, h('span', { id: 'thi-gio-nhan', style: 'font-size:12px;color:#D8CCC2' }, ''), dongHo),
       nutNop),
     h('div', { class: 'thi-cong' }, tabs, h('span', { style: 'flex:1' }),
-      h('span', { class: 'mo' }, de.loai === 'Reading' ? 'Bôi đen chữ trong bài: chọn Highlight hoặc Note' : 'Transcript hiện sau khi nộp bài'),
+      h('span', { class: 'mo' }, de.loai === 'Reading' ? 'Bôi đen chữ trong bài hoặc câu hỏi: chọn Highlight / Note' : 'Bôi đen chữ trong câu hỏi: chọn Highlight / Note'),
       h('button', { class: 'nut', type: 'button', style: 'min-height:36px', title: 'Đánh dấu câu đang làm để xem lại', onclick: () => { if (R.cur == null) return bao('Em bấm vào một câu trước nhé.'); R.xemLai.has(R.cur) ? R.xemLai.delete(R.cur) : R.xemLai.add(R.cur); luuNhap(); veNav(); } }, '⚑ Xem lại'),
       h('button', { class: 'nut', type: 'button', style: 'min-height:36px', 'aria-label': 'Chữ nhỏ hơn', onclick: () => doiCo(-0.1) }, 'A−'),
       h('button', { class: 'nut', type: 'button', style: 'min-height:36px', 'aria-label': 'Chữ to hơn', onclick: () => doiCo(0.1) }, 'A+')),
@@ -97,10 +98,17 @@ function veKhung() {
       h('article', { class: 'thi-doc', id: 'thi-doc', 'aria-label': de.loai === 'Reading' ? 'Bài đọc' : 'Transcript' }),
       h('section', { class: 'thi-cau', id: 'thi-cau', 'aria-label': 'Câu hỏi' })),
     h('nav', { class: 'thi-duoi', 'aria-label': 'Chuyển câu' }, h('div', { id: 'thi-so', class: 'thi-so' }), h('span', { style: 'flex:1' }), h('span', { id: 'thi-dem', class: 'phu', style: 'font-size:13px' }))));
+  const cauHop = document.getElementById('thi-cau');
+  cauHop.addEventListener('mouseup', () => setTimeout(moMenuChon, 0));
+  cauHop.addEventListener('keyup', (e) => { if (e.shiftKey) setTimeout(moMenuChon, 0); });
+  cauHop.addEventListener('click', (e) => { const m = e.target.closest('mark.hl'); if (m && window.getSelection().isCollapsed) { e.stopPropagation(); moMenuDanhDau(m); } }, true);
   veDoc(); veCau(); veNav(); chayGio();
   if (de.loai === 'Listening') moNghe();
-  R.theoChon = () => { if (!window.getSelection().toString()) setTimeout(() => { if (!window.getSelection().toString() && !document.querySelector('.ghi-o')) dongMenu(); }, 150); };
+  // hộp Highlight / Note theo vùng chọn: bỏ chọn thì tắt. Hộp của chỗ đã tô / ô ghi note: bấm ra ngoài mới tắt.
+  R.theoChon = () => { if (!window.getSelection().toString()) setTimeout(() => { if (!window.getSelection().toString()) document.querySelectorAll('.chon-menu.theo-chon').forEach((m) => m.remove()); }, 150); };
+  R.bamNgoai = (e) => { if (!e.target.closest('.chon-menu') && !e.target.closest('mark.hl')) dongMenu(); };
   document.addEventListener('selectionchange', R.theoChon);
+  document.addEventListener('mousedown', R.bamNgoai);
   window.addEventListener('pagehide', luuTo);
 }
 
@@ -177,37 +185,85 @@ function viTriMenu(rect, menu) {
   menu.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, rect.left + rect.width / 2 - w / 2)) + 'px';
   menu.style.top = (rect.top > 70 ? rect.top - menu.offsetHeight - 8 : rect.bottom + 8) + 'px';
 }
-function nodeChuTrong(range, goc) {
+// Bài đọc: lưu cả đoạn HTML đã tô. Câu hỏi: lưu vị trí chữ (đầu, cuối) vì câu hỏi luôn được vẽ lại từ đề.
+const BO_QUA = 'button, select, option, input, textarea, label.pa, .nhom-nut, .so-cau, .nhan-ghi';
+function nodeChu(goc, loc) {
   const ds = [], w = document.createTreeWalker(goc, NodeFilter.SHOW_TEXT);
-  while (w.nextNode()) { const n = w.currentNode; if (range.intersectsNode(n) && n.data.trim()) ds.push(n); }
+  while (w.nextNode()) { const n = w.currentNode; if (n.data.trim() && !(loc && n.parentElement.closest(BO_QUA))) ds.push(n); }
   return ds;
 }
-function boc(range, goc, ghiChu) {
-  const ds = nodeChuTrong(range, goc), id = 'g' + Date.now().toString(36);
+function bocNode(ds, khoang, id, ghiChu) {
   ds.forEach((n, i) => {
-    let a = 0, b = n.data.length;
-    if (n === range.startContainer) a = range.startOffset;
-    if (n === range.endContainer) b = range.endOffset;
+    const [a, b] = khoang(n);
     if (a >= b) return;
     const giua = n.splitText(a); giua.splitText(b - a);
     const m = h('mark', { class: 'hl' + (ghiChu ? ' ghi' : ''), 'data-id': id, title: ghiChu || null });
     if (ghiChu) m.dataset.note = ghiChu;
     giua.replaceWith(m); m.append(giua);
-    if (ghiChu && i === ds.length - 1) m.after(h('sup', { class: 'nhan-ghi', 'data-id': id, contenteditable: 'false' }, 'Note'));
+    if (ghiChu && i === ds.length - 1) m.after(h('sup', { class: 'nhan-ghi', 'data-id': id }, 'Note'));
   });
 }
+const idMoi = () => 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function boc(range, goc, ghiChu) { // bài đọc
+  const ds = nodeChu(goc, false).filter((n) => range.intersectsNode(n));
+  bocNode(ds, (n) => [n === range.startContainer ? range.startOffset : 0, n === range.endContainer ? range.endOffset : n.data.length], idMoi(), ghiChu);
+}
+/** Vị trí (đầu, cuối) của vùng chọn trong chữ của câu hỏi, bỏ qua chữ trong nút / ô nhập */
+function viTriCau(range) {
+  let pos = 0, dau = null, cuoi = null;
+  nodeChu(document.getElementById('thi-cau'), true).forEach((n) => {
+    if (range.intersectsNode(n)) {
+      const a = n === range.startContainer ? range.startOffset : 0, b = n === range.endContainer ? range.endOffset : n.data.length;
+      if (a < b) { if (dau == null) dau = pos + a; cuoi = pos + b; }
+    }
+    pos += n.data.length;
+  });
+  return dau == null ? null : [dau, cuoi];
+}
+function apToCau() {
+  const ds = (R.toCau[R.de.phan[R.p].so] || []).slice().sort((x, y) => y.a - x.a);
+  ds.forEach((t) => {
+    let pos = 0;
+    const can = [];
+    nodeChu(document.getElementById('thi-cau'), true).forEach((n) => {
+      const a = Math.max(t.a, pos), b = Math.min(t.b, pos + n.data.length);
+      if (a < b) can.push([n, a - pos, b - pos]);
+      pos += n.data.length;
+    });
+    const kh = new Map(can.map(([n, a, b]) => [n, [a, b]]));
+    bocNode(can.map((x) => x[0]), (n) => kh.get(n), t.id, t.note || '');
+  });
+}
+function themToCau(range, ghiChu) {
+  const vt = viTriCau(range); if (!vt) return;
+  const so = R.de.phan[R.p].so;
+  (R.toCau[so] = R.toCau[so] || []).push({ a: vt[0], b: vt[1], note: ghiChu || '', id: idMoi() });
+  luuNhap(); veCau();
+}
+function vungChon(sel) {
+  for (const id of ['thi-chu', 'thi-cau']) {
+    const g = document.getElementById(id);
+    if (g && g.contains(sel.anchorNode) && g.contains(sel.focusNode)) return id;
+  }
+  return null;
+}
 function moMenuChon() {
+  document.querySelectorAll('.chon-menu.theo-chon').forEach((m) => m.remove());
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || !sel.toString().trim()) return; // chỉ bấm, không bôi: giữ nguyên hộp của chỗ đã tô
   dongMenu();
-  const sel = window.getSelection(), chu = document.getElementById('thi-chu');
-  if (!sel || sel.isCollapsed || !chu || !chu.contains(sel.anchorNode) || !chu.contains(sel.focusNode)) return;
+  const vung = vungChon(sel);
+  if (!vung || (vung === 'thi-chu' && R.de.loai !== 'Reading')) return;
+  if (sel.anchorNode.parentElement && sel.anchorNode.parentElement.closest('input, textarea, select')) return;
   const range = sel.getRangeAt(0), rect = range.getBoundingClientRect();
-  if (!sel.toString().trim()) return;
-  const menu = h('div', { class: 'chon-menu', role: 'menu', 'aria-label': 'Với phần chữ đang chọn' },
-    h('button', { type: 'button', role: 'menuitem', class: 'vang', onclick: () => { boc(range, chu); sel.removeAllRanges(); dongMenu(); luuTo(); } }, 'Highlight'),
-    h('button', { type: 'button', role: 'menuitem', onclick: () => moGhiChu(range, rect) }, 'Note'));
+  if (vung === 'thi-cau' && !viTriCau(range)) return;
+  const to = (ghiChu) => { if (vung === 'thi-chu') { boc(range, document.getElementById('thi-chu'), ghiChu); luuTo(); } else themToCau(range, ghiChu); };
+  const menu = h('div', { class: 'chon-menu theo-chon', role: 'menu', 'aria-label': 'Với phần chữ đang chọn' },
+    h('button', { type: 'button', role: 'menuitem', class: 'vang', onclick: () => { to(''); sel.removeAllRanges(); dongMenu(); } }, 'Highlight'),
+    h('button', { type: 'button', role: 'menuitem', onclick: () => moGhiChu(rect, null, (t) => to(t)) }, 'Note'));
   viTriMenu(rect, menu);
 }
-function moGhiChu(range, rect, m) {
+function moGhiChu(rect, m, luu) {
   dongMenu();
   const o = h('textarea', { rows: 3, 'aria-label': 'Ghi chú', placeholder: 'Ghi chú của em…' }, m ? m.dataset.note : '');
   const menu = h('div', { class: 'chon-menu ghi-o', role: 'dialog', 'aria-label': 'Ghi chú' }, o,
@@ -215,23 +271,29 @@ function moGhiChu(range, rect, m) {
       h('button', { type: 'button', onclick: dongMenu }, 'Hủy'),
       h('button', { type: 'button', class: 'vang', onclick: () => {
         const t = o.value.trim(); if (!t) return dongMenu();
-        if (m) document.querySelectorAll('mark[data-id="' + m.dataset.id + '"]').forEach((x) => { x.dataset.note = t; x.title = t; });
-        else boc(range, document.getElementById('thi-chu'), t);
-        window.getSelection().removeAllRanges(); dongMenu(); luuTo();
+        luu(t); window.getSelection().removeAllRanges(); dongMenu();
       } }, 'Lưu')));
   viTriMenu(rect, menu); o.focus();
 }
 function moMenuDanhDau(m) {
   dongMenu();
-  const id = m.dataset.id, rect = m.getBoundingClientRect();
+  const id = m.dataset.id, rect = m.getBoundingClientRect(), trongCau = !!m.closest('#thi-cau');
+  const so = R.de.phan[R.p].so;
+  const suaCau = (fn) => { R.toCau[so] = fn(R.toCau[so] || []); luuNhap(); veCau(); dongMenu(); };
   const boHet = () => {
+    if (trongCau) return suaCau((ds) => ds.filter((t) => t.id !== id));
     document.querySelectorAll('#thi-chu [data-id="' + id + '"]').forEach((x) => x.tagName === 'SUP' ? x.remove() : x.replaceWith(...x.childNodes));
     document.getElementById('thi-chu').normalize(); dongMenu();
-    const so = R.de.phan[R.p].so; R.to[so] = document.getElementById('thi-chu').innerHTML; luuNhap();
+    R.to[so] = document.getElementById('thi-chu').innerHTML; luuNhap();
+  };
+  const suaNote = (t) => {
+    if (trongCau) return suaCau((ds) => ds.map((x) => x.id === id ? { ...x, note: t } : x));
+    document.querySelectorAll('#thi-chu mark[data-id="' + id + '"]').forEach((x) => { x.dataset.note = t; x.title = t; });
+    luuTo();
   };
   const menu = h('div', { class: 'chon-menu', role: 'menu' },
     m.dataset.note ? h('span', { class: 'ghi-noi-dung' }, m.dataset.note) : null,
-    m.dataset.note ? h('button', { type: 'button', onclick: () => moGhiChu(null, rect, m) }, 'Sửa note') : null,
+    m.dataset.note ? h('button', { type: 'button', onclick: () => moGhiChu(rect, m, suaNote) }, 'Sửa note') : null,
     h('button', { type: 'button', onclick: boHet }, 'Bỏ ' + (m.dataset.note ? 'note' : 'highlight')));
   viTriMenu(rect, menu);
 }
@@ -324,6 +386,7 @@ function veCau() {
   const p = R.de.phan[R.p], hop = document.getElementById('thi-cau');
   hop.replaceChildren(...p.nhom.map(veNhom),
     R.p < R.de.phan.length - 1 ? h('button', { class: 'nut', type: 'button', style: 'align-self:flex-end', onclick: () => chonPhan(R.p + 1) }, 'Sang ' + R.de.phan[R.p + 1].ten + ' →') : null);
+  apToCau();
 }
 function chonCau(n) { R.cur = n; veNav(); }
 
