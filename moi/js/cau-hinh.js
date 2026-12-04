@@ -4,7 +4,7 @@ export const SB_URL = 'https://rpcdsvxtylijbsfdizxr.supabase.co';
 export const SB_KHOA = 'sb_publishable_5_FahRY_kBo2IcKVZwLNOA_rouw5FaP';
 
 // Máy chủ tệp (Cloudflare Worker): audio, ảnh, ghi âm. Điền sau khi Worker được đẩy lên lần đầu.
-export const R2_URL = '';
+export const R2_URL = 'https://phong-lam-bai-tep.hieuhoang8598.workers.dev';
 
 // Phải khớp với SB trong apps-script/18-supabase.gs
 export const MIEN_EMAIL = 'hv.lopthayhieu.invalid';
