@@ -1,0 +1,6 @@
+# Cấu hình Supabase cho phần máy chủ (Edge Functions). Dự án: rpcdsvxtylijbsfdizxr
+project_id = "rpcdsvxtylijbsfdizxr"
+
+[functions.nop-bai]
+# Hàm tự kiểm tra đăng nhập bên trong (getUser), nên không cần cổng kiểm tra JWT
+verify_jwt = false

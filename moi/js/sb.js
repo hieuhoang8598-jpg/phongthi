@@ -92,3 +92,17 @@ export async function linkNghe(deId, khoa) {
   if (!r.ok) throw new Error(j.loi || 'Chưa lấy được file nghe. Em thử lại nhé.');
   return j.url;
 }
+
+/** Gọi máy chủ chấm bài (Supabase Edge Function nop-bai) */
+async function goiChamBai(body) {
+  let r;
+  try { r = await sb.functions.invoke('nop-bai', { body }); } catch (e) { throw loiMang(e); }
+  if (r.error) {
+    let loi = '';
+    try { loi = (await r.error.context.json()).loi; } catch (e) { }
+    throw new Error(loi || 'Không kết nối được máy chủ chấm bài. Em thử lại nhé, bài vẫn còn trên máy.');
+  }
+  return r.data;
+}
+export const nopBaiNL = (deId, pv, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop', de_id: deId, pv, tra_loi: traLoi, giay_lam: giayLam });
+export const xemBaiNL = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
