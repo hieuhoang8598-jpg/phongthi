@@ -174,7 +174,7 @@ function sbDayDe_(gioiHanMs) {
   const banDe = SB_BAN_DE + (sbR2Cfg_() ? '-r2' : ''); // vừa khai báo R2 → đẩy lại cả kho để chép audio
   const dayHet = props.getProperty('SB_BAN_DE') !== banDe;
   const tren = {};
-  sbGoi_('get', '/rest/v1/de?select=id,ma_de,khoa,file_id,file_sua_luc,mo,loi,nhom,ten,so_cau,ma_cu&limit=5000')
+  sbGoi_('get', '/rest/v1/de?select=id,ma_de,khoa,file_id,file_sua_luc,mo,loi,nhom,ten,so_cau,ma_cu,ids:noi_dung->de->audioId,r2:noi_dung->de->audioR2&limit=5000')
     .forEach(function (d) { tren[d.ma_de + '|' + d.khoa] = d; });
 
   const daCo = {};
@@ -192,7 +192,9 @@ function sbDayDe_(gioiHanMs) {
       loi: norm_(r.Loi), ma_cu: dsMaCu_(r.MaCu), cap_nhat: new Date().toISOString(),
     };
     const cu = tren[k];
-    const giongNhau = cu && !dayHet && cu.file_id === dong.file_id && cu.mo === dong.mo && cu.loi === dong.loi &&
+    // đề nghe còn file chưa có trên R2 (lần trước chép lỗi) → đẩy lại khi đã khai báo R2
+    const thieuAudio = cu && loai === 'Listening' && sbR2Cfg_() && (cu.ids || []).some(function (id, i) { return id && !(cu.r2 || [])[i]; });
+    const giongNhau = cu && !dayHet && !thieuAudio && cu.file_id === dong.file_id && cu.mo === dong.mo && cu.loi === dong.loi &&
       cu.nhom === dong.nhom && cu.ten === dong.ten && cu.so_cau === dong.so_cau &&
       String(cu.ma_cu || []) === String(dong.ma_cu) && (cu.file_sua_luc ? new Date(cu.file_sua_luc).getTime() : 0) === (Number(r.Modified) || 0);
     if (giongNhau) return;
@@ -216,6 +218,7 @@ function sbDayDe_(gioiHanMs) {
     try { sbGoi_('patch', '/rest/v1/de?id=eq.' + d.id, { mo: false }, { Prefer: 'return=minimal' }); kq.an++; }
     catch (e) { kq.loi.push(d.ma_de + ': ' + e.message); }
   });
+  kq.loi = kq.loi.concat(SB_LOI_R2.splice(0));
   if (dayHet && !kq.conLai && !kq.loi.length) props.setProperty('SB_BAN_DE', banDe);
   return kq;
 }
@@ -246,6 +249,7 @@ function sbR2Cfg_() {
   const url = norm_(p.getProperty('R2_URL')).replace(/\/+$/, ''), khoa = norm_(p.getProperty('R2_KHOA_DAY'));
   return url && khoa ? { url: url, khoa: khoa } : null;
 }
+const SB_LOI_R2 = []; // lỗi chép audio trong lượt đẩy này, hiện trong hộp Đồng bộ
 function sbDayAudioR2_(ids) {
   const c = sbR2Cfg_();
   if (!c) return [];
@@ -258,14 +262,17 @@ function sbDayAudioR2_(ids) {
       const f = DriveApp.getFileById(id);
       khoa = 'de/' + id + '-' + f.getLastUpdated().getTime() + '.mp3';
       const dau = { 'x-khoa-day': c.khoa };
-      const co = UrlFetchApp.fetch(c.url + '/f/' + khoa, { method: 'head', headers: dau, muteHttpExceptions: true }).getResponseCode();
-      if (co !== 200) {
+      const hoi = UrlFetchApp.fetch(c.url + '/f/' + khoa, { method: 'get', headers: dau, muteHttpExceptions: true });
+      const co = hoi.getResponseCode();
+      if (co === 401) throw new Error('máy chủ tệp từ chối khóa: R2_KHOA_DAY trong Apps Script phải giống hệt GitHub Secrets');
+      if (co !== 200 && co !== 404) throw new Error('máy chủ tệp báo ' + co + ': ' + hoi.getContentText().slice(0, 120));
+      if (co === 404) {
         if (f.getSize() > 48 * 1024 * 1024) throw new Error('file audio lớn hơn 48 MB, thầy nén nhỏ lại giúp em');
         const blob = f.getBlob();
         const r = UrlFetchApp.fetch(c.url + '/f/' + khoa, { method: 'put', headers: dau, contentType: blob.getContentType() || 'audio/mpeg', payload: blob.getBytes(), muteHttpExceptions: true });
         if (r.getResponseCode() !== 200) throw new Error('máy chủ tệp báo ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 120));
       }
-    } catch (e) { console.error('R2 ' + id + ': ' + e.message); khoa = ''; }
+    } catch (e) { console.error('R2 ' + id + ': ' + e.message); SB_LOI_R2.push('Audio ' + id + ': ' + e.message); khoa = ''; }
     daDay[id] = khoa;
     return khoa;
   });

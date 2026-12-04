@@ -42,11 +42,12 @@ export default {
     if (!env.KHOA_DAY) return json(req, { loi: 'Máy chủ tệp chưa cài khóa.' }, 500);
 
     // ---- Apps Script: đẩy / kiểm tra file ----
-    if (url.pathname.startsWith('/f/') && (req.method === 'PUT' || (req.method === 'HEAD' && req.headers.has('x-khoa-day')))) {
+    // (Apps Script không gửi được HEAD nên hỏi "đã có chưa" bằng GET kèm x-khoa-day)
+    if (url.pathname.startsWith('/f/') && (req.method === 'PUT' || ((req.method === 'HEAD' || req.method === 'GET') && req.headers.has('x-khoa-day')))) {
       if (!bangNhau(req.headers.get('x-khoa-day') || '', env.KHOA_DAY)) return json(req, { loi: 'Sai khóa.' }, 401);
       const khoa = decodeURIComponent(url.pathname.slice(3));
       if (!khoaHopLe(khoa)) return json(req, { loi: 'Tên file không hợp lệ.' }, 400);
-      if (req.method === 'HEAD') { const o = await env.KHO.head(khoa); return new Response(null, { status: o ? 200 : 404 }); }
+      if (req.method !== 'PUT') { const o = await env.KHO.head(khoa); return json(req, { co: !!o, size: o ? o.size : 0 }, o ? 200 : 404); }
       const loai = req.headers.get('content-type') || 'application/octet-stream';
       await env.KHO.put(khoa, req.body, { httpMetadata: { contentType: loai, cacheControl: 'private, max-age=86400' } });
       return json(req, { ok: true, khoa });
