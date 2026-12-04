@@ -1,6 +1,7 @@
 // Màn làm bài Nghe / Đọc: chọn phạm vi → làm bài (bài đọc trái, câu hỏi phải, thanh câu dưới).
 // Bôi đen chữ trong bài đọc → Highlight / Note, như thi IELTS trên máy.
 import { h, bao } from './giao-dien.js';
+import { linkNghe } from './sb.js';
 import { taiDe, deTheoPhamVi, TF_CHON, khoaNhieu, tatCaO, daTraLoi, soTuQua } from './de-nl.js';
 import { baiCuaDe } from './trang-chu.js';
 
@@ -374,14 +375,14 @@ function chayGio() {
 function dsBang() {
   const a = R.de.audio || [];
   if (!a.length || !a.some((x) => x.id)) return [];
-  if (a.every((x) => x.id === a[0].id)) return [{ id: a[0].id, cong: a[0].cong, tu: a[0].batDau || 0, den: R.de.kieu === 'full' ? null : a[0].ketThuc }];
-  return a.filter((x) => x.id).map((x) => ({ id: x.id, cong: x.cong, tu: 0, den: null, so: x.so }));
+  if (a.every((x) => x.id === a[0].id)) return [{ id: a[0].id, r2: a[0].r2, tu: a[0].batDau || 0, den: R.de.kieu === 'full' ? null : a[0].ketThuc }];
+  return a.filter((x) => x.id).map((x) => ({ id: x.id, r2: x.r2, tu: 0, den: null, so: x.so }));
 }
 function moNghe() {
   const hop = document.getElementById('thi-nghe'), ds = dsBang();
   const trangThai = h('span', { class: 'phu', style: 'font-size:13px' }, 'Đang tải audio…');
   if (!ds.length) { hop.replaceChildren(h('span', { class: 'phu' }, 'Đề này chưa có file nghe. Em báo thầy nhé.')); return; }
-  if (ds.some((x) => !x.cong)) { hop.replaceChildren(h('span', { class: 'loi' }, 'File nghe của đề chưa mở công khai nên web mới chưa phát được. Em báo thầy nhé.')); return; }
+  if (ds.some((x) => !x.r2)) { hop.replaceChildren(h('span', { class: 'loi' }, 'File nghe của đề này chưa được chép lên máy chủ mới. Em báo thầy bấm Đồng bộ kho đề nhé.')); return; }
   const full = R.de.kieu === 'full', gioiHan = R.de.soLanNghe || (full ? 1 : 0);
   const A = R.au = { ds, i: 0, el: new Audio(), lan: 0, xong: false };
   A.el.preload = 'auto';
@@ -389,10 +390,14 @@ function moNghe() {
   const lui = full ? null : h('button', { class: 'nut', type: 'button', 'aria-label': 'Lùi 5 giây' }, '−5s');
   const thanh = h('div', { class: 'thanh', style: 'flex:1;max-width:none;height:10px;background:var(--ke-2);cursor:' + (full ? 'default' : 'pointer') }, h('div', { style: 'width:0' }));
   const gio = h('span', { class: 'so', style: 'font-size:20px;min-width:110px;text-align:right' }, '00:00 / --:--');
-  hop.replaceChildren(nut, lui, thanh, gio, trangThai, gioiHan ? h('span', { class: 'chip do' }, gioiHan === 1 ? 'Chỉ nghe 1 lần' : 'Nghe tối đa ' + gioiHan + ' lần') : null);
-  const nap = (i) => new Promise((res) => {
+  hop.replaceChildren(...[nut, lui, thanh, gio, trangThai, gioiHan ? h('span', { class: 'chip do' }, gioiHan === 1 ? 'Chỉ nghe 1 lần' : 'Nghe tối đa ' + gioiHan + ' lần') : null].filter(Boolean));
+  A.link = {};
+  const nap = (i) => new Promise(async (res) => {
     A.i = i; const tr = ds[i];
-    A.el.src = 'https://drive.google.com/uc?export=download&id=' + encodeURIComponent(tr.id);
+    try { A.link[tr.r2] = A.link[tr.r2] || await linkNghe(R.de.deId, tr.r2); }
+    catch (e) { trangThai.textContent = e.message; return res(false); }
+    if (!R || R.au !== A) return res(false);
+    A.el.src = A.link[tr.r2];
     const xong = (ok) => { clearTimeout(t); res(ok); };
     const t = setTimeout(() => xong(false), 20000);
     A.el.onloadedmetadata = () => { try { A.el.currentTime = tr.tu || 0; } catch (e) { } xong(true); };
@@ -431,7 +436,7 @@ function moNghe() {
   if (!full) thanh.onclick = (e) => { const r = thanh.getBoundingClientRect(); A.el.currentTime = (ds[A.i].tu || 0) + Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * doDai(); };
   nap(0).then((ok) => {
     if (!R || R.au !== A) return;
-    if (!ok) { trangThai.textContent = 'Chưa tải được audio. Em kiểm tra mạng rồi tải lại trang nhé.'; return; }
+    if (!ok) { if (!trangThai.textContent || trangThai.textContent === 'Đang tải audio…') trangThai.textContent = 'Chưa tải được audio. Em kiểm tra mạng rồi tải lại trang nhé.'; return; }
     nut.disabled = false; trangThai.textContent = full ? 'Bấm ▶ khi em sẵn sàng. Băng chạy liền các section.' : 'Sẵn sàng';
   });
 }
