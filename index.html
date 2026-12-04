@@ -1465,7 +1465,22 @@ mark.k-seg.xong{background:var(--ok-soft);box-shadow:inset 0 -2px 0 var(--ok)}
 <script>
 /* ====== TUỲ CHỈNH ====== */
 // Dán link Ứng dụng web của Apps Script (đuôi /exec) vào giữa hai dấu nháy:
-const API_URL = 'https://script.google.com/macros/s/AKfycbxzjgjx9tZjgx9U62A23EHYLcbyPSeQ_l4UIQ_OyHBIzyhKeabpXOMKWKRKa4k0r_vp/exec';
+const API_URL_THAT = 'https://script.google.com/macros/s/AKfycbxzjgjx9tZjgx9U62A23EHYLcbyPSeQ_l4UIQ_OyHBIzyhKeabpXOMKWKRKa4k0r_vp/exec';
+// Bản thử: mở web với đuôi ?ban=thu → dùng máy chủ thử (Sheet BẢN THỬ, dữ liệu giả). Học viên dùng địa chỉ thường.
+const API_URL_THU = 'https://script.google.com/macros/s/AKfycbwUAhVRT-mN5xOwee6iLADXFiNUuQ0MO_ifwTrkQeF-3joHUGZDbybbT6eEfcckUAvM/exec';
+const BAN_THU = /[?&]ban=thu(&|$)/.test(location.search);
+const API_URL = BAN_THU ? API_URL_THU : API_URL_THAT;
+const TIEN_TO_LUU = BAN_THU ? 'thu:' : ''; // bản thử nhớ đăng nhập, bài nháp riêng, không lẫn với bản thật
+if (BAN_THU) {
+  document.title = '[BẢN THỬ] ' + document.title;
+  const ganNhanThu = () => {
+    const b = document.createElement('div');
+    b.textContent = 'BẢN THỬ · dữ liệu giả';
+    b.style.cssText = 'position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:99999;background:#c0392b;color:#fff;font:600 12px/1.4 sans-serif;padding:3px 12px;border-radius:0 0 8px 8px;pointer-events:none';
+    document.body.appendChild(b);
+  };
+  if (document.body) ganNhanThu(); else document.addEventListener('DOMContentLoaded', ganNhanThu);
+}
 
 const KHOA_DAN = true;      // true = không cho dán (paste) chữ vào ô viết bài Writing
 const CHO_GHI_LAI = true;   // true = được ghi âm lại trước khi nộp
@@ -1487,12 +1502,14 @@ const hh = n => String(n).padStart(2, '0');
 
 function store(k, v) { // localStorage: nhớ trên máy
   try {
+    k = TIEN_TO_LUU + k;
     if (v === undefined) return localStorage.getItem(k);
     if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v);
   } catch (e) { return null; }
 }
 function phien(k, v) { // sessionStorage: nhớ trong tab này
   try {
+    k = TIEN_TO_LUU + k;
     if (v === undefined) return sessionStorage.getItem(k);
     if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v);
   } catch (e) { return null; }
@@ -3328,7 +3345,7 @@ const TEN_PHAN_NL = l => l === 'Listening' ? 'section' : 'passage';
 const TF_CHON = { tf: ['TRUE', 'FALSE', 'NOT GIVEN'], yn: ['YES', 'NO', 'NOT GIVEN'] };
 const rlKeyNhap = (ma, pv) => 'rl_' + S.ma + '_' + ma + '/' + pv;
 function rlCoNhap(maDe) {
-  try { const p = 'rl_' + S.ma + '_' + maDe + '/'; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(p) === 0 && localStorage.getItem(k) !== '{}') return true; } } catch (e) { }
+  try { const p = TIEN_TO_LUU + 'rl_' + S.ma + '_' + maDe + '/'; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf(p) === 0 && localStorage.getItem(k) !== '{}') return true; } } catch (e) { }
   return false;
 }
 const rlDaLam = (maDe, pv) => S.daNop[maDe + '/' + pv];
