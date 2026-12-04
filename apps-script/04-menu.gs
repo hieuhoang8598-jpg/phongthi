@@ -11,7 +11,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Mở folder kho đề', 'moKhoDe')
     .addItem('Mở folder bài nộp', 'moFolder');
-  if (sbCoCauHinh_()) menu.addSeparator().addItem('Supabase: đồng bộ học viên', 'sbDongBoHocSinh');
+  if (sbCoCauHinh_()) menu.addSeparator().addItem('Supabase: đồng bộ học viên', 'sbDongBoHocSinh').addItem('Supabase: đẩy đề', 'sbDayDe');
   menu.addToUi();
 }
 
@@ -91,9 +91,10 @@ function dongBoNgay() {
     return;
   }
   const loi = readTable_(CONFIG.SHEET_KHO).filter(function (r) { return norm_(r.Loi); });
-  SpreadsheetApp.getUi().alert(loi.length
+  const sb = sbDayDeNeuCo_(120000);
+  SpreadsheetApp.getUi().alert((loi.length
     ? 'Đã đồng bộ. Có ' + loi.length + ' file cần sửa — xem cột "Loi" trong trang KhoDe.'
-    : 'Đã đồng bộ, tất cả file đều đọc tốt!');
+    : 'Đã đồng bộ, tất cả file đều đọc tốt!') + sb);
   SpreadsheetApp.getActive().getSheetByName(CONFIG.SHEET_KHO).activate();
 }
 

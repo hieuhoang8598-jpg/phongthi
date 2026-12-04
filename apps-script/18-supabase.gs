@@ -132,3 +132,105 @@ function ngaySB_(v) {
   const m = norm_(v).match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   return m ? m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2) : null;
 }
+
+/* ---------- Đẩy đề (2.4) ----------
+ * Sau mỗi lần Đồng bộ Kho đề: đề mới / đã sửa / đổi tick "Mo" được đẩy lên bảng de (phần học viên xem)
+ * và de_dap_an (đáp án, transcript, toàn bộ đề gốc — chỉ máy chủ đọc). File đã xóa khỏi Kho đề → ẩn (mo = false).
+ */
+const SB_BAN_DE = 1; // tăng khi đổi cách đẩy đề → lần sau đẩy lại tất cả
+
+function sbLoaiDe_(r) {
+  const l = norm_(r.Loai);
+  return l === 'Reading' || l === 'Listening' || l === KN_LOAI ? l : 'Bài tập';
+}
+
+/** Tách đề thành phần học viên xem (congKhai) và phần riêng (rieng). */
+function sbTachDe_(r, bangKN) {
+  const loai = sbLoaiDe_(r);
+  if (loai === 'Bài tập') {
+    const items = JSON.parse(r.Data || '[]');
+    return { congKhai: { items: items.map(publicQ_) }, rieng: { items: items } };
+  }
+  const de = docCacheNL_(norm_(r.Cache));
+  if (loai === KN_LOAI) {
+    de.khoa = r.Khoa; de.maKho = norm_(r.MaDe); de.tenKho = norm_(r.Ten);
+    const tt = tomTatKN_(de); tt.kyNang = tt.kyNang || kyNangKN_(norm_(r.MaDe) + ' ' + norm_(r.Ten) + ' ' + (de.ten || ''));
+    return { congKhai: { tomTat: tt, de: deKN_(de) }, rieng: { de: de } };
+  }
+  const tt = ganKyNang_(tomTatNL_(de), bangKN, r.Khoa);
+  const xem = JSON.parse(JSON.stringify(de));
+  delete xem.dapAn; delete xem.loi;
+  (xem.phan || []).forEach(function (p) { p.coTranscript = !!(p.transcript && p.transcript.length); delete p.transcript; });
+  return { congKhai: { tomTat: tt, de: xem }, rieng: { de: de } };
+}
+
+function sbIso_(ms) { return Number(ms) ? new Date(Number(ms)).toISOString() : null; }
+
+/** gioiHanMs: thời gian tối đa (còn lại thì lần Đồng bộ sau đẩy tiếp). Trả { day, an, conLai, loi[] } */
+function sbDayDe_(gioiHanMs) {
+  const batDau = Date.now(), kq = { day: 0, an: 0, conLai: 0, loi: [] };
+  const props = PropertiesService.getScriptProperties();
+  const dayHet = props.getProperty('SB_BAN_DE') !== String(SB_BAN_DE);
+  const tren = {};
+  sbGoi_('get', '/rest/v1/de?select=id,ma_de,khoa,file_id,file_sua_luc,mo,loi,nhom,ten,so_cau,ma_cu&limit=5000')
+    .forEach(function (d) { tren[d.ma_de + '|' + d.khoa] = d; });
+
+  const daCo = {};
+  let bangKN = null;
+  readTable_(CONFIG.SHEET_KHO).forEach(function (r) {
+    const ma = norm_(r.MaDe), khoa = norm_(r.Khoa);
+    if (!ma || !khoa) return;
+    const k = ma + '|' + khoa;
+    if (daCo[k]) return; // trùng mã: chỉ dòng trên cùng (giống web cũ)
+    daCo[k] = 1;
+    const loai = sbLoaiDe_(r), soCau = Number(r.SoCau) || 0;
+    const dong = {
+      ma_de: ma, khoa: khoa, loai: loai, nhom: norm_(r.Nhom) || 'Bài về nhà', ten: norm_(r.Ten), so_cau: soCau,
+      mo: laTrue_(r.Mo) && soCau > 0, file_id: norm_(r.FileId), file_sua_luc: sbIso_(r.Modified),
+      loi: norm_(r.Loi), ma_cu: dsMaCu_(r.MaCu), cap_nhat: new Date().toISOString(),
+    };
+    const cu = tren[k];
+    const giongNhau = cu && !dayHet && cu.file_id === dong.file_id && cu.mo === dong.mo && cu.loi === dong.loi &&
+      cu.nhom === dong.nhom && cu.ten === dong.ten && cu.so_cau === dong.so_cau &&
+      String(cu.ma_cu || []) === String(dong.ma_cu) && (cu.file_sua_luc ? new Date(cu.file_sua_luc).getTime() : 0) === (Number(r.Modified) || 0);
+    if (giongNhau) return;
+    if (Date.now() - batDau > gioiHanMs) { kq.conLai++; return; }
+    try {
+      let tach = { congKhai: {}, rieng: {} };
+      if (soCau > 0) tach = sbTachDe_(r, bangKN || (bangKN = bangKyNang_()));
+      dong.noi_dung = tach.congKhai;
+      const ra = sbGoi_('post', '/rest/v1/de?on_conflict=ma_de,khoa&select=id', [dong],
+        { Prefer: 'resolution=merge-duplicates,return=representation' });
+      sbGoi_('post', '/rest/v1/de_dap_an?on_conflict=de_id', [{ de_id: ra[0].id, dap_an: tach.rieng }],
+        { Prefer: 'resolution=merge-duplicates,return=minimal' });
+      kq.day++;
+    } catch (e) { kq.loi.push(ma + ' (' + khoa + '): ' + e.message); }
+  });
+
+  // file không còn trong Kho đề → ẩn (giữ lại vì bài nộp cũ còn trỏ tới)
+  Object.keys(tren).forEach(function (k) {
+    const d = tren[k];
+    if (daCo[k] || !d.mo) return;
+    try { sbGoi_('patch', '/rest/v1/de?id=eq.' + d.id, { mo: false }, { Prefer: 'return=minimal' }); kq.an++; }
+    catch (e) { kq.loi.push(d.ma_de + ': ' + e.message); }
+  });
+  if (dayHet && !kq.conLai && !kq.loi.length) props.setProperty('SB_BAN_DE', String(SB_BAN_DE));
+  return kq;
+}
+
+/** Gọi sau Đồng bộ Kho đề. Không có cấu hình Supabase → trả '' (Sheet thật không đổi gì). */
+function sbDayDeNeuCo_(gioiHanMs) {
+  if (!sbCoCauHinh_()) return '';
+  try {
+    const kq = sbDayDe_(gioiHanMs);
+    return '\n\nSupabase: đẩy ' + kq.day + ' đề' + (kq.an ? ', ẩn ' + kq.an + ' đề đã xóa' : '') +
+      (kq.conLai ? ', còn ' + kq.conLai + ' đề lần sau đẩy tiếp' : '') +
+      (kq.loi.length ? '\nLỗi:\n' + kq.loi.slice(0, 10).join('\n') : '');
+  } catch (e) { return '\n\nSupabase: lỗi ' + e.message; }
+}
+
+/** Menu: chỉ đẩy đề (không đọc lại Kho đề) */
+function sbDayDe() {
+  const msg = sbDayDeNeuCo_(300000);
+  SpreadsheetApp.getUi().alert('Supabase · đẩy đề', msg.trim() || 'Sheet này chưa khai báo Supabase.', SpreadsheetApp.getUi().ButtonSet.OK);
+}

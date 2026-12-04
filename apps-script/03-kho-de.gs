@@ -143,6 +143,7 @@ function dongBoTiep() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'dongBoTiep') ScriptApp.deleteTrigger(t); });
   const kq = dongBo_(280000) || {};
   if (kq.conLai) henDongBoTiep_();
+  else sbDayDeNeuCo_(60000);
 }
 /** Menu: đọc lại toàn bộ đề Nghe / Đọc (dùng khi web vừa nâng cách đọc đề) */
 function docLaiToanBo() {
