@@ -1,0 +1,115 @@
+# Đẩy code máy chủ (apps-script/) lên Google Apps Script.
+#
+# - Tự chạy khi thầy Merge một Pull Request có sửa apps-script/ vào main → đẩy lên BẢN THẬT.
+# - Chạy tay (tab Actions → "Đẩy Apps Script" → Run workflow) → chọn nhánh + nơi đẩy.
+#   Bản thật chỉ nhận code từ nhánh main.
+#
+# Khóa cần dán trong Settings → Secrets and variables → Actions (thầy tự dán, xem apps-script/README.md):
+#   CLASPRC_JSON          nội dung file .clasprc.json sau khi đăng nhập clasp
+#   SCRIPT_ID_THAT        Mã tập lệnh (Script ID) của Apps Script thật
+#   DEPLOYMENT_ID_THAT    Mã triển khai (Deployment ID) đang chạy của bản thật
+#   SCRIPT_ID_THU         Script ID của bản thử
+#   DEPLOYMENT_ID_THU     Deployment ID của bản thử
+
+name: Đẩy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths: ['apps-script/**', '!apps-script/README.md']
+  workflow_dispatch:
+    inputs:
+      noi_day:
+        description: 'Đẩy lên đâu'
+        type: choice
+        options: [ban-thu, ban-that]
+        default: ban-thu
+
+concurrency:
+  group: day-apps-script
+  cancel-in-progress: false
+
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Chọn nơi đẩy
+        id: chon
+        env:
+          SU_KIEN: ${{ github.event_name }}
+          NOI_DAY: ${{ github.event.inputs.noi_day }}
+          NHANH: ${{ github.ref_name }}
+        run: |
+          if [ "$SU_KIEN" = "push" ]; then NOI="ban-that"; else NOI="$NOI_DAY"; fi
+          if [ "$NOI" = "ban-that" ] && [ "$NHANH" != "main" ]; then
+            echo "::error::Bản thật chỉ nhận code từ nhánh main. Nhánh '$NHANH' hãy đẩy lên ban-thu."
+            exit 1
+          fi
+          echo "noi=$NOI" >> "$GITHUB_OUTPUT"
+          echo "Đẩy nhánh $NHANH lên $NOI"
+
+      - name: Kiểm tra cú pháp
+        run: |
+          cat apps-script/[0-9]*.gs > /tmp/all.js
+          node --check /tmp/all.js
+          grep -n "const PHIEN_BAN" apps-script/00-cau-hinh.gs
+
+      - name: Cài clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Đăng nhập clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then echo "::error::Chưa có khóa CLASPRC_JSON trong GitHub Secrets."; exit 1; fi
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+
+      - name: Chuẩn bị file
+        env:
+          NOI: ${{ steps.chon.outputs.noi }}
+          ID_THAT: ${{ secrets.SCRIPT_ID_THAT }}
+          ID_THU: ${{ secrets.SCRIPT_ID_THU }}
+        run: |
+          if [ "$NOI" = "ban-that" ]; then SCRIPT_ID="$ID_THAT"; else SCRIPT_ID="$ID_THU"; fi
+          if [ -z "$SCRIPT_ID" ]; then echo "::error::Chưa có Script ID cho $NOI trong GitHub Secrets."; exit 1; fi
+          # Lấy appsscript.json (cài đặt dự án: múi giờ, Drive API, quyền web) đang có trên Apps Script, giữ nguyên.
+          mkdir -p /tmp/keo && cd /tmp/keo
+          printf '{"scriptId":"%s"}' "$SCRIPT_ID" > .clasp.json
+          clasp pull
+          test -f appsscript.json || { echo "::error::Không lấy được appsscript.json"; exit 1; }
+          # Thư mục đẩy: 18 file .gs + appsscript.json. clasp push thay toàn bộ file trên Apps Script.
+          mkdir -p /tmp/day
+          cp "$GITHUB_WORKSPACE"/apps-script/[0-9]*.gs /tmp/day/
+          cp appsscript.json /tmp/day/
+          cd /tmp/day
+          THU_TU=$(ls [0-9]*.gs | sed 's/.*/"&"/' | paste -sd, -)
+          printf '{"scriptId":"%s","rootDir":".","filePushOrder":[%s]}' "$SCRIPT_ID" "$THU_TU" > .clasp.json
+          ls -1
+
+      - name: Đẩy code
+        working-directory: /tmp/day
+        run: clasp push --force
+
+      - name: Cập nhật bản triển khai (giữ nguyên địa chỉ máy chủ)
+        working-directory: /tmp/day
+        env:
+          NOI: ${{ steps.chon.outputs.noi }}
+          ID_THAT: ${{ secrets.DEPLOYMENT_ID_THAT }}
+          ID_THU: ${{ secrets.DEPLOYMENT_ID_THU }}
+        run: |
+          if [ "$NOI" = "ban-that" ]; then DEPLOYMENT_ID="$ID_THAT"; else DEPLOYMENT_ID="$ID_THU"; fi
+          if [ -z "$DEPLOYMENT_ID" ]; then echo "::error::Chưa có Deployment ID cho $NOI."; exit 1; fi
+          PB=$(grep -o "const PHIEN_BAN = '[^']*'" "$GITHUB_WORKSPACE"/apps-script/00-cau-hinh.gs | cut -d"'" -f2)
+          clasp deploy -i "$DEPLOYMENT_ID" -d "$PB · ${GITHUB_SHA::7}"
+
+      - name: Xóa khóa
+        if: always()
+        run: rm -f ~/.clasprc.json
