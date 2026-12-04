@@ -174,7 +174,7 @@ function sbDayDe_(gioiHanMs) {
   const banDe = SB_BAN_DE + (sbR2Cfg_() ? '-r2' : ''); // vừa khai báo R2 → đẩy lại cả kho để chép audio
   const dayHet = props.getProperty('SB_BAN_DE') !== banDe;
   const tren = {};
-  sbGoi_('get', '/rest/v1/de?select=id,ma_de,khoa,file_id,file_sua_luc,mo,loi,nhom,ten,so_cau,ma_cu,ids:noi_dung->de->audioId,r2:noi_dung->de->audioR2&limit=5000')
+  sbGoi_('get', '/rest/v1/de?select=' + encodeURIComponent('id,ma_de,khoa,file_id,file_sua_luc,mo,loi,nhom,ten,so_cau,ma_cu,ids:noi_dung->de->audioId,r2:noi_dung->de->audioR2') + '&limit=5000')
     .forEach(function (d) { tren[d.ma_de + '|' + d.khoa] = d; });
 
   const daCo = {};
