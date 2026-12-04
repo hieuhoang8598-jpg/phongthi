@@ -55,6 +55,18 @@ function caBangChung(de: any, v: any, kq: any) {
   return kq;
 }
 
+/** Bài đọc / transcript dạng chữ thường (để web tô vùng bằng chứng) + câu nào thuộc phần nào */
+function baiCua(de: any, v: any) {
+  const phanCua: Record<string, number> = {};
+  const bai = v.phan.map((p: any) => {
+    p.nhom.forEach((g: any) => g.o.forEach((o: any) => { phanCua[o.n] = p.so; }));
+    const doan = ((de.loai === 'Reading' ? p.baiDoc : p.transcript) || []).filter((b: any) => b.k === 'p')
+      .map((b: any) => (b.r || []).map((x: any) => x.t || '').join('')).filter((t: string) => t.trim());
+    return { so: p.so, ten: p.ten || (de.loai === 'Reading' ? 'Passage ' : 'Section ') + p.so, chuDe: p.chuDe || '', doan };
+  });
+  return { bai, phanCua };
+}
+
 const transcriptCua = (de: any, v: any) => de.loai === 'Listening' ? v.phan.map((p: any) => ({ so: p.so, transcript: p.transcript || [] })) : [];
 
 Deno.serve(async (req) => {
@@ -108,7 +120,7 @@ Deno.serve(async (req) => {
         diem: kq.band != null ? String(kq.band) : kq.dung + '/' + kq.tong, dang_cau: kq.theoDang, tra_loi: traLoi,
       }).select('ma_bai, nop_luc').single();
       if (error) throw new Loi('Chưa lưu được bài. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
-      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, kq, transcript: transcriptCua(de, v), giay_lam: Number(body.giay_lam) || 0 });
+      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, kq, ...baiCua(de, v), transcript: transcriptCua(de, v), giay_lam: Number(body.giay_lam) || 0 });
     }
 
     if (body.hanh_dong === 'xem') {
@@ -121,7 +133,7 @@ Deno.serve(async (req) => {
       const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
       const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);
       const v = phamViNL_(de, pv);
-      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
+      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, ...baiCua(de, v), tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
         transcript: transcriptCua(de, v), nop_luc: bn.nop_luc, giay_lam: bn.giay_lam, thoi_gian: phutGiay(bn.giay_lam) });
     }
 

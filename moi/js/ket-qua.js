@@ -30,6 +30,44 @@ function veBangChung(bc) {
   return i < 0 ? bc.cau : [bc.cau.slice(0, i), h('mark', null, bc.tu), bc.cau.slice(i + bc.tu.length)];
 }
 
+function svgKinh() { const t = document.createElement('template'); t.innerHTML = KINH; return t.content.firstChild; }
+const KINH = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>';
+
+/* ---------- Khung bài đọc / transcript bên phải: tô vùng chứa thông tin ---------- */
+const tuCua = (t) => t.match(/[\p{L}\p{N}]+/gu) || [];
+const thoat = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function timVung(doan, bc) {
+  const tu = tuCua(typeof bc === 'string' ? bc : bc.cau);
+  if (!tu.length) return null;
+  const thu = [tu, tu.slice(0, 8), tu.slice(-8)].filter((x, i) => i === 0 || tu.length > 8);
+  for (const ds of thu) {
+    const re = new RegExp(ds.map(thoat).join('[^\\p{L}\\p{N}]+'), 'iu');
+    for (let i = 0; i < doan.length; i++) { const m = re.exec(doan[i]); if (m) return { i, tu: m.index, den: m.index + m[0].length }; }
+  }
+  return null;
+}
+export function dongBai() { document.querySelector('.khung-bai')?.remove(); document.body.classList.remove('co-khung-bai'); }
+/** n: câu cần tô (null = chỉ mở bài); soPhan: mở phần này */
+function moBai(dl, n, soPhan) {
+  dongBai();
+  const so = soPhan ?? (n != null ? dl.phanCua[n] : dl.bai[0]?.so);
+  const p = dl.bai.find((x) => x.so === so) || dl.bai[0];
+  if (!p) return;
+  const vung = n != null ? timVung(p.doan, dl.kq.bangChung[n]) : null;
+  const doan = p.doan.map((t, i) => h('p', null, vung && vung.i === i ? [t.slice(0, vung.tu), h('mark', { class: 'vung-bc', id: 'vung-bc' }, t.slice(vung.tu, vung.den)), t.slice(vung.den)] : t));
+  const khung = h('aside', { class: 'khung-bai', 'aria-label': p.ten },
+    h('div', { class: 'khung-bai-dau' },
+      h('div', { style: 'flex:1' }, h('p', { class: 'nhan-nho', style: 'margin:0' }, p.ten + (n != null ? ' · câu ' + n : '')), p.chuDe ? h('b', null, p.chuDe) : null),
+      dl.bai.length > 1 ? h('div', { class: 'loc' }, dl.bai.map((x) => h('button', { type: 'button', 'aria-pressed': String(x.so === p.so),
+        onclick: () => moBai(dl, null, x.so) }, String(x.so)))) : null,
+      h('button', { class: 'nut', type: 'button', 'aria-label': 'Đóng', onclick: dongBai }, '✕')),
+    vung || n == null ? null : h('p', { class: 'phu', style: 'margin:0 0 12px' }, 'Chưa định vị được câu này trong bài, em xem bằng chứng bên trái nhé.'),
+    h('div', { class: 'thi-chu' }, doan));
+  document.body.append(khung); document.body.classList.add('co-khung-bai');
+  const m = document.getElementById('vung-bc');
+  if (m) m.scrollIntoView({ block: 'center' });
+}
+
 function dsCau(dl, chiSai) {
   const so = Object.keys(dl.kq.kq).map(Number).sort((a, b) => a - b).filter((n) => !chiSai || !dl.kq.kq[n].dung);
   if (!so.length) return h('p', { class: 'trong' }, 'Em đúng hết rồi, giỏi quá!');
@@ -40,21 +78,16 @@ function dsCau(dl, chiSai) {
         h('b', { class: 'so' }, String(n)), h('span', { style: 'font-weight:600;color:' + (c.dung ? 'var(--ok)' : 'var(--sai)') }, c.dung ? 'Đúng' : 'Sai')),
       h('div', { class: 'tl' },
         h('span', null, 'Em chọn: ', h('b', null, tl || '(bỏ trống)')),
-        c.dung ? null : h('span', null, 'Đáp án: ', h('b', null, c.dapAn || '—'))),
+        c.dung ? null : h('span', null, 'Đáp án: ', h('b', null, c.dapAn || '—')),
+        bc && dl.bai ? h('button', { class: 'nut-kinh', type: 'button', title: 'Xem chỗ có thông tin trong bài', 'aria-label': 'Xem chỗ có thông tin của câu ' + n + ' trong bài',
+          onclick: () => moBai(dl, n) }, svgKinh()) : null),
       bc ? h('p', { class: 'bang-chung' }, h('span', { class: 'nhan-bc' }, 'Bằng chứng'), veBangChung(bc)) : null);
   }));
 }
 
-function veTranscript(dl) {
-  const ds = (dl.transcript || []).filter((p) => (p.transcript || []).length);
-  if (!ds.length) return null;
-  return h('section', { class: 'nhom-the' }, h('h2', null, 'Transcript'), ds.map((p) =>
-    h('details', { class: 'transcript' }, h('summary', null, 'Section ' + p.so),
-      h('div', { class: 'thi-chu' }, p.transcript.filter((b) => b.k === 'p' || b.r).map((b) => h('p', null, chuRuns(b.r)))))));
-}
-
 export async function veKetQua(S, maBai, noi) {
   const khung = h('div', { class: 'khung', style: 'padding-top:32px;padding-bottom:56px;display:flex;flex-direction:column;gap:24px;max-width:960px' });
+  dongBai();
   noi.replaceChildren(khung);
   let dl = vuaNop.get(maBai);
   if (!dl) {
@@ -89,7 +122,7 @@ export async function veKetQua(S, maBai, noi) {
     h('section', { class: 'nhom-the' },
       h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap' }, h('h2', { style: 'margin:0' }, 'Từng câu'), nutLoc),
       hopCau),
-    veTranscript(dl),
+    dl.bai && dl.bai.some((x) => x.doan.length) ? h('div', null, h('button', { class: 'nut', type: 'button', onclick: () => moBai(dl, null) }, (d.loai || b.loai) === 'Listening' ? 'Mở transcript' : 'Mở bài đọc')) : null,
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
       ma ? h('a', { class: 'nut chinh', href: '#/lam/' + encodeURIComponent(ma) }, 'Làm lại đề này') : null,
       h('a', { class: 'nut', href: '#/kho-de' }, 'Chọn đề khác'))].filter(Boolean));

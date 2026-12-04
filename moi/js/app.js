@@ -5,7 +5,7 @@ import { tinhLua } from './lua.js';
 import { veTrangChu } from './trang-chu.js';
 import { veKhoDe } from './kho-de.js';
 import { veChonPhamVi, moBaiNL, dungBai } from './lam-nl.js';
-import { veKetQua } from './ket-qua.js';
+import { veKetQua, dongBai } from './ket-qua.js';
 import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
 
@@ -68,7 +68,7 @@ function deTheoMa(ma) {
 }
 
 function veTrang() {
-  dungBai();
+  dungBai(); dongBai();
   const [, r = 'hom-nay', ma, pv] = location.hash.split('/').map(decodeURIComponent);
   if (r === 'lam' && pv) { // màn làm bài: toàn màn hình, không có thanh menu
     const d = deTheoMa(ma);
