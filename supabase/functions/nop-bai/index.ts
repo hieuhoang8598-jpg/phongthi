@@ -28,6 +28,33 @@ class Loi extends Error { status: number; constructor(msg: string, status = 400)
 const phutGiay = (s: number) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
 
 /** Transcript chỉ trả sau khi nộp (Listening) */
+/** Bằng chứng tự tìm: thay chữ đáp án bằng cả câu trong bài đọc / transcript chứa nó (thầy ghi sẵn bằng chứng thì giữ nguyên) */
+function caBangChung(de: any, v: any, kq: any) {
+  v.phan.forEach((p: any) => {
+    const doan = ((de.loai === 'Reading' ? p.baiDoc : p.transcript) || []).filter((b: any) => b.k === 'p')
+      .map((b: any) => (b.r || []).map((x: any) => x.t || '').join('')).filter((t: string) => t.trim());
+    let tu = 0; // đáp án IELTS đi theo thứ tự bài: tìm tiếp từ đoạn của câu trước
+    p.nhom.forEach((g: any) => g.o.forEach((o: any) => {
+      const muc = de.dapAn[o.n], bc = kq.bangChung[o.n];
+      if (!muc || muc.bc) return;
+      if (muc.gt) { kq.bangChung[o.n] = muc.gt; return; } // "8 NOT GIVEN // câu trong bài": phần sau // là bằng chứng
+      if (typeof bc !== 'string') return;
+      const can = bc.toLowerCase();
+      for (let k = 0; k < doan.length; k++) {
+        const i = (tu + k) % doan.length, vt = doan[i].toLowerCase().indexOf(can);
+        if (vt < 0) continue;
+        const cau = doan[i].split(/(?<=[.!?…])\s+/);
+        let dem = 0, chon = doan[i];
+        for (const c of cau) { if (vt >= dem && vt < dem + c.length + 1) { chon = c; break; } dem += c.length + 1; }
+        const tuDau = chon.toLowerCase().indexOf(can);
+        kq.bangChung[o.n] = tuDau > -1 ? { cau: chon.trim(), tu: chon.substr(tuDau, can.length) } : { cau: chon.trim() };
+        tu = i; return;
+      }
+    }));
+  });
+  return kq;
+}
+
 const transcriptCua = (de: any, v: any) => de.loai === 'Listening' ? v.phan.map((p: any) => ({ so: p.so, transcript: p.transcript || [] })) : [];
 
 Deno.serve(async (req) => {
@@ -73,7 +100,7 @@ Deno.serve(async (req) => {
       const traLoi = body.tra_loi && typeof body.tra_loi === 'object' ? body.tra_loi : {};
       if (JSON.stringify(traLoi).length > 45000) throw new Loi('Bài làm quá dài.');
       let v; try { v = phamViNL_(de, body.pv); } catch (e) { throw new Loi((e as Error).message); }
-      const kq = ketQuaNL_(de, v, traLoi);
+      const kq = caBangChung(de, v, ketQuaNL_(de, v, traLoi));
       const { data: bn, error } = await may.from('bai_nop').insert({
         ma_hs: hs.ma_hs, lop: hs.lop, khoa: de.khoa, de_id: body.de_id, ma_de: de.maKho + '/' + v.pv, loai: de.loai,
         phan: tenPhamVi_(de, v), giay_lam: Math.max(0, Math.round(Number(body.giay_lam) || 0)),
@@ -94,7 +121,7 @@ Deno.serve(async (req) => {
       const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
       const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);
       const v = phamViNL_(de, pv);
-      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, tra_loi: bn.tra_loi || {}, kq: ketQuaNL_(de, v, bn.tra_loi || {}),
+      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
         transcript: transcriptCua(de, v), nop_luc: bn.nop_luc, giay_lam: bn.giay_lam, thoi_gian: phutGiay(bn.giay_lam) });
     }
 

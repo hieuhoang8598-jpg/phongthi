@@ -226,3 +226,5 @@ input.qua { border-color: var(--sai) !important; background: var(--sai-nhat) !im
 details.transcript { background: var(--trang); border: 1px solid var(--ke); border-radius: var(--bo-2); padding: 12px 16px; }
 details.transcript summary { cursor: pointer; font-weight: 600; }
 details.transcript .thi-chu { margin-top: 10px; }
+.bang-chung .nhan-bc { display: block; font-family: var(--f-than); font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--chu-phu); margin-bottom: 2px; }
+.bang-chung mark { background: var(--cam-nhat); color: inherit; font-weight: 700; padding: 0 2px; border-radius: 3px; }

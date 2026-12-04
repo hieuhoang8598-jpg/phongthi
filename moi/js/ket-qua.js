@@ -22,6 +22,14 @@ function theDang(theoDang) {
     })));
 }
 
+/** Câu bằng chứng, tô đậm chữ đáp án nếu máy tìm thấy */
+function veBangChung(bc) {
+  if (typeof bc === 'string') return bc;
+  if (!bc.tu) return bc.cau;
+  const i = bc.cau.indexOf(bc.tu);
+  return i < 0 ? bc.cau : [bc.cau.slice(0, i), h('mark', null, bc.tu), bc.cau.slice(i + bc.tu.length)];
+}
+
 function dsCau(dl, chiSai) {
   const so = Object.keys(dl.kq.kq).map(Number).sort((a, b) => a - b).filter((n) => !chiSai || !dl.kq.kq[n].dung);
   if (!so.length) return h('p', { class: 'trong' }, 'Em đúng hết rồi, giỏi quá!');
@@ -33,8 +41,7 @@ function dsCau(dl, chiSai) {
       h('div', { class: 'tl' },
         h('span', null, 'Em chọn: ', h('b', null, tl || '(bỏ trống)')),
         c.dung ? null : h('span', null, 'Đáp án: ', h('b', null, c.dapAn || '—'))),
-      bc ? h('p', { class: 'bang-chung' }, 'Bằng chứng: “', bc, '”') : null,
-      c.gt ? h('p', { class: 'giai-thich' }, c.gt) : null);
+      bc ? h('p', { class: 'bang-chung' }, h('span', { class: 'nhan-bc' }, 'Bằng chứng'), veBangChung(bc)) : null);
   }));
 }
 
