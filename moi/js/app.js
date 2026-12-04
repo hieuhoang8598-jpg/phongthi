@@ -4,6 +4,8 @@ import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaT
 import { tinhLua } from './lua.js';
 import { veTrangChu } from './trang-chu.js';
 import { veKhoDe } from './kho-de.js';
+import { veChonPhamVi, moBaiNL, dungBai } from './lam-nl.js';
+import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
 
 const S = { hs: null, khoa: '', de: [], baiNop: [], lua: null, luaTrai: null };
@@ -60,10 +62,24 @@ function thanhTren() {
       h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, (S.hs.lop || S.khoa) + ' · Đăng xuất')))));
 }
 
+function deTheoMa(ma) {
+  return S.de.find((d) => d.ma === ma && d.khoa === S.khoa) || S.de.find((d) => d.ma === ma || d.maCu.includes(ma));
+}
+
 function veTrang() {
+  dungBai();
+  const [, r = 'hom-nay', ma, pv] = location.hash.split('/').map(decodeURIComponent);
+  if (r === 'lam' && pv) { // màn làm bài: toàn màn hình, không có thanh menu
+    const d = deTheoMa(ma);
+    if (d && laNL(d.loai)) return moBaiNL(S, d, pv, goc);
+  }
   const noi = h('main', { id: 'noi-dung' });
   goc.replaceChildren(thanhTren(), noi);
-  const r = location.hash.split('/')[1] || 'hom-nay';
+  if (r === 'lam') {
+    const d = deTheoMa(ma);
+    if (!d) { noi.append(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'trong' }, 'Không tìm thấy đề này, hoặc đề đã đóng. ', h('a', { href: '#/kho-de' }, 'Về Kho đề')))); return; }
+    if (laNL(d.loai)) return veChonPhamVi(S, d, noi);
+  }
   if (r === 'kho-de') return veKhoDe(S, noi);
   if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
   noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },
