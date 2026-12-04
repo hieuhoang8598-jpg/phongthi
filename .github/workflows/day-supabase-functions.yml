@@ -1,0 +1,37 @@
+# Đẩy máy chủ chấm bài (supabase/functions/) lên Supabase Edge Functions.
+# Tự chạy khi Merge có sửa supabase/functions/ hoặc supabase/config.toml; hoặc chạy tay ở tab Actions.
+# Khóa trong GitHub Secrets: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
+name: Đẩy máy chủ chấm bài Supabase
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/**', 'supabase/config.toml']
+  workflow_dispatch:
+
+concurrency:
+  group: day-supabase-functions
+  cancel-in-progress: false
+
+jobs:
+  day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm tra khóa
+        env:
+          T: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: '[ -n "$T" ] || { echo "::error::Thiếu SUPABASE_ACCESS_TOKEN trong GitHub Secrets"; exit 1; }'
+      - name: Kiểm tra code chấm trùng với Apps Script
+        run: |
+          cp supabase/functions/_shared/cham-nl.js /tmp/cu.js
+          python3 supabase/functions/tao-cham-nl.py
+          diff -q /tmp/cu.js supabase/functions/_shared/cham-nl.js || { echo "::error::cham-nl.js khác Apps Script — chạy tao-cham-nl.py rồi Merge lại"; exit 1; }
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Đẩy hàm
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: supabase functions deploy nop-bai --project-ref rpcdsvxtylijbsfdizxr --use-api

@@ -1,0 +1,146 @@
+// Máy chủ nộp bài + xem lại bài (Supabase Edge Function).
+// Chấm trên máy chủ bằng đúng code chấm của Apps Script (../_shared/cham-nl.js), nên học viên không sửa được điểm
+// và không đọc được đáp án trước khi nộp.
+//
+// POST { hanh_dong: 'nop', de_id, pv, tra_loi, giay_lam }  → { ma_bai, kq, transcript }
+// POST { hanh_dong: 'xem', ma_bai }                        → { ma_bai, de_id, pv, tra_loi, kq, transcript, nop_luc, giay_lam }
+import { createClient } from 'npm:@supabase/supabase-js@2';
+import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
+
+const NGUON = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
+const URL_SB = Deno.env.get('SUPABASE_URL')!;
+const KHOA_CONG_KHAI = Deno.env.get('SUPABASE_ANON_KEY')!;
+const KHOA_BI_MAT = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+
+function cors(req: Request) {
+  const o = req.headers.get('origin') || '';
+  return {
+    'access-control-allow-origin': NGUON.includes(o) ? o : NGUON[0],
+    'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
+    'access-control-allow-methods': 'POST, OPTIONS',
+    vary: 'origin',
+  };
+}
+const tra = (req: Request, obj: unknown, status = 200) =>
+  new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...cors(req) } });
+class Loi extends Error { status: number; constructor(msg: string, status = 400) { super(msg); this.status = status; } }
+
+const phutGiay = (s: number) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
+
+/** Transcript chỉ trả sau khi nộp (Listening) */
+/** Bằng chứng tự tìm: thay chữ đáp án bằng cả câu trong bài đọc / transcript chứa nó (thầy ghi sẵn bằng chứng thì giữ nguyên) */
+function caBangChung(de: any, v: any, kq: any) {
+  v.phan.forEach((p: any) => {
+    const doan = ((de.loai === 'Reading' ? p.baiDoc : p.transcript) || []).filter((b: any) => b.k === 'p')
+      .map((b: any) => (b.r || []).map((x: any) => x.t || '').join('')).filter((t: string) => t.trim());
+    let tu = 0; // đáp án IELTS đi theo thứ tự bài: tìm tiếp từ đoạn của câu trước
+    p.nhom.forEach((g: any) => g.o.forEach((o: any) => {
+      const muc = de.dapAn[o.n], bc = kq.bangChung[o.n];
+      if (!muc || muc.bc) return;
+      if (muc.gt) { kq.bangChung[o.n] = muc.gt; return; } // "8 NOT GIVEN // câu trong bài": phần sau // là bằng chứng
+      if (typeof bc !== 'string') return;
+      const can = bc.toLowerCase();
+      for (let k = 0; k < doan.length; k++) {
+        const i = (tu + k) % doan.length, vt = doan[i].toLowerCase().indexOf(can);
+        if (vt < 0) continue;
+        const cau = doan[i].split(/(?<=[.!?…])\s+/);
+        let dem = 0, chon = doan[i];
+        for (const c of cau) { if (vt >= dem && vt < dem + c.length + 1) { chon = c; break; } dem += c.length + 1; }
+        const tuDau = chon.toLowerCase().indexOf(can);
+        kq.bangChung[o.n] = tuDau > -1 ? { cau: chon.trim(), tu: chon.substr(tuDau, can.length) } : { cau: chon.trim() };
+        tu = i; return;
+      }
+    }));
+  });
+  return kq;
+}
+
+/** Bài đọc / transcript dạng chữ thường (để web tô vùng bằng chứng) + câu nào thuộc phần nào */
+function baiCua(de: any, v: any) {
+  const phanCua: Record<string, number> = {};
+  const bai = v.phan.map((p: any) => {
+    p.nhom.forEach((g: any) => g.o.forEach((o: any) => { phanCua[o.n] = p.so; }));
+    const doan = ((de.loai === 'Reading' ? p.baiDoc : p.transcript) || []).filter((b: any) => b.k === 'p')
+      .map((b: any) => (b.r || []).map((x: any) => x.t || '').join('')).filter((t: string) => t.trim());
+    return { so: p.so, ten: p.ten || (de.loai === 'Reading' ? 'Passage ' : 'Section ') + p.so, chuDe: p.chuDe || '', doan };
+  });
+  return { bai, phanCua };
+}
+
+const transcriptCua = (de: any, v: any) => de.loai === 'Listening' ? v.phan.map((p: any) => ({ so: p.so, transcript: p.transcript || [] })) : [];
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+  try {
+    if (req.method !== 'POST') throw new Loi('Yêu cầu không hợp lệ.', 405);
+    const auth = req.headers.get('authorization') || '';
+    if (!/^Bearer\s+\S+/.test(auth)) throw new Loi('Em cần đăng nhập.', 401);
+    const nguoi = createClient(URL_SB, KHOA_CONG_KHAI, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
+    const may = createClient(URL_SB, KHOA_BI_MAT, { auth: { persistSession: false } });
+    const { data: u, error: eu } = await nguoi.auth.getUser(auth.replace(/^Bearer\s+/, ''));
+    if (eu || !u?.user) throw new Loi('Phiên đăng nhập đã hết. Em đăng nhập lại nhé.', 401);
+
+    const { data: hsDs } = await may.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, dang_hoc').eq('user_id', u.user.id).limit(1);
+    const hs = hsDs?.[0];
+    const { data: thayDs } = await may.from('thay').select('email').eq('user_id', u.user.id).limit(1);
+    const laThay = !!thayDs?.length;
+    if (!hs && !laThay) throw new Loi('Tài khoản này chưa gắn với học viên nào.', 403);
+
+    const body = await req.json().catch(() => ({}));
+
+    /** Đề gốc (có đáp án) — chỉ sau khi chắc chắn người hỏi được xem đề này */
+    const layDeGoc = async (deId: string, kiemQuyen: boolean) => {
+      if (!/^[0-9a-f-]{36}$/.test(String(deId))) throw new Loi('Yêu cầu không hợp lệ.');
+      if (kiemQuyen) { // bảo mật theo dòng: học viên chỉ thấy đề đang mở, đúng khóa, đúng lớp
+        const { data } = await nguoi.from('de').select('id').eq('id', deId).limit(1);
+        if (!data?.length) throw new Loi('Đề này không còn mở cho em.', 403);
+      }
+      const [{ data: d }, { data: da }] = await Promise.all([
+        may.from('de').select('id, ma_de, khoa, loai').eq('id', deId).single(),
+        may.from('de_dap_an').select('dap_an').eq('de_id', deId).single(),
+      ]);
+      const de = da?.dap_an?.de;
+      if (!d || !de || !de.dapAn) throw new Loi('Đề này chưa sẵn sàng để chấm. Em báo thầy nhé.', 409);
+      de.maKho = d.ma_de; de.khoa = d.khoa;
+      return de;
+    };
+
+    if (body.hanh_dong === 'nop') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
+      const de = await layDeGoc(body.de_id, true);
+      if (de.loai !== 'Reading' && de.loai !== 'Listening') throw new Loi('Loại bài này chưa nộp được trên web mới.');
+      const traLoi = body.tra_loi && typeof body.tra_loi === 'object' ? body.tra_loi : {};
+      if (JSON.stringify(traLoi).length > 45000) throw new Loi('Bài làm quá dài.');
+      let v; try { v = phamViNL_(de, body.pv); } catch (e) { throw new Loi((e as Error).message); }
+      const kq = caBangChung(de, v, ketQuaNL_(de, v, traLoi));
+      const { data: bn, error } = await may.from('bai_nop').insert({
+        ma_hs: hs.ma_hs, lop: hs.lop, khoa: de.khoa, de_id: body.de_id, ma_de: de.maKho + '/' + v.pv, loai: de.loai,
+        phan: tenPhamVi_(de, v), giay_lam: Math.max(0, Math.round(Number(body.giay_lam) || 0)),
+        ket_qua: kq.dung + '/' + kq.tong + ' câu', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(),
+        diem: kq.band != null ? String(kq.band) : kq.dung + '/' + kq.tong, dang_cau: kq.theoDang, tra_loi: traLoi,
+      }).select('ma_bai, nop_luc').single();
+      if (error) throw new Loi('Chưa lưu được bài. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
+      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, kq, ...baiCua(de, v), transcript: transcriptCua(de, v), giay_lam: Number(body.giay_lam) || 0 });
+    }
+
+    if (body.hanh_dong === 'xem') {
+      let q = may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, tra_loi, nop_luc, giay_lam, loai').eq('ma_bai', String(body.ma_bai || '')).limit(1);
+      if (!laThay) q = q.eq('ma_hs', hs!.ma_hs);
+      const { data: bnDs } = await q;
+      const bn = bnDs?.[0];
+      if (!bn) throw new Loi('Không tìm thấy bài này.', 404);
+      if (!bn.de_id) throw new Loi('Bài này nộp ở web cũ, chưa xem lại được trên web mới.', 409);
+      const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
+      const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);
+      const v = phamViNL_(de, pv);
+      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, ...baiCua(de, v), tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
+        transcript: transcriptCua(de, v), nop_luc: bn.nop_luc, giay_lam: bn.giay_lam, thoi_gian: phutGiay(bn.giay_lam) });
+    }
+
+    throw new Loi('Yêu cầu không hợp lệ.');
+  } catch (e) {
+    const l = e instanceof Loi ? e : new Loi('Máy chủ gặp lỗi. Em thử lại sau ít phút nhé.', 500);
+    if (!(e instanceof Loi)) console.error(e);
+    return tra(req, { loi: l.message }, l.status);
+  }
+});

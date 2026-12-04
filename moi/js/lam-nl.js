@@ -1,7 +1,9 @@
 // Màn làm bài Nghe / Đọc: chọn phạm vi → làm bài (bài đọc trái, câu hỏi phải, thanh câu dưới).
 // Bôi đen chữ trong bài đọc → Highlight / Note, như thi IELTS trên máy.
-import { h, bao } from './giao-dien.js';
-import { linkNghe } from './sb.js';
+import { h, bao, hoi, cho } from './giao-dien.js';
+import { linkNghe, nopBaiNL, layBaiNop } from './sb.js';
+import { tinhLua } from './lua.js';
+import { nhoKetQua } from './ket-qua.js';
 import { taiDe, deTheoPhamVi, TF_CHON, khoaNhieu, tatCaO, daTraLoi, soTuQua } from './de-nl.js';
 import { baiCuaDe } from './trang-chu.js';
 
@@ -62,7 +64,7 @@ export function dungBai() {
 }
 
 function luuNhap() {
-  if (!R) return;
+  if (!R || R.daNop) return;
   try {
     localStorage.setItem(khoaNhap(R.S, R.d.ma), JSON.stringify({ pv: R.de.pv, tenPv: R.de.tenPv, tl: R.tl, t0: R.t0, to: R.to, toCau: R.toCau, xemLai: [...R.xemLai] }));
     const s = document.getElementById('thi-luu'); if (s) s.textContent = 'Đã lưu nháp trên máy lúc ' + new Date().toTimeString().slice(0, 5);
@@ -506,7 +508,25 @@ function moNghe() {
 
 /* ---------- Nộp bài (phần 3) ---------- */
 async function nop() {
+  if (R.dangNop) return;
   luuTo(); luuNhap();
   const all = tatCaO(R.de), thieu = all.filter((x) => !daTraLoi(x.o, R.tl)).length;
-  bao((thieu ? 'Còn ' + thieu + ' câu chưa làm. ' : '') + 'Nộp bài trên web mới sắp xong, bài của em đã được lưu nháp trên máy.', 6);
+  const ok = await hoi({ tieuDe: 'Nộp bài nhé?', co: 'Nộp bài', khong: 'Làm tiếp',
+    noiDung: thieu ? 'Em còn ' + thieu + ' câu chưa làm. Nộp rồi thì không sửa được nữa.' : 'Em đã làm hết ' + all.length + ' câu. Nộp rồi thì không sửa được nữa.' });
+  if (!ok || !R) return;
+  const r = R; r.dangNop = true; cho(true, 'Đang nộp và chấm bài…');
+  try {
+    const giay = Math.round((Date.now() - r.t0) / 1000);
+    const dl = await nopBaiNL(r.d.id, r.de.pv, r.tl, giay);
+    r.daNop = true;
+    try { localStorage.removeItem(khoaNhap(r.S, r.d.ma)); } catch (e) { }
+    const cuiCu = r.S.lua ? r.S.lua.cui : 0;
+    try { r.S.baiNop = await layBaiNop(); r.S.lua = tinhLua(r.S.baiNop); } catch (e) { }
+    dl.cui = r.S.lua ? Math.max(0, r.S.lua.cui - cuiCu) : 0;
+    dl.de_id = r.d.id; dl.pv = r.de.pv; dl.tra_loi = r.tl;
+    nhoKetQua(dl.ma_bai, dl);
+    if (R === r) { location.hash = '#/ket-qua/' + encodeURIComponent(dl.ma_bai); }
+  } catch (e) {
+    bao(e.message, 8);
+  } finally { r.dangNop = false; cho(false); }
 }

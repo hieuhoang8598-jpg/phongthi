@@ -59,3 +59,17 @@ export const chuKyNang = (loai, kyNang) => {
   const l = loai === 'Kỹ năng' ? (kyNang || 'Reading') : loai;
   return { Listening: 'L', Reading: 'R', Writing: 'W', Speaking: 'S' }[l] || 'B';
 };
+
+/** Hộp hỏi xác nhận (thay cho confirm của trình duyệt). Trả về true / false. */
+export function hoi({ tieuDe, noiDung, co = 'Đồng ý', khong = 'Thôi' }) {
+  return new Promise((xong) => {
+    const dong = (v) => { nen.remove(); document.removeEventListener('keydown', phim); xong(v); };
+    const phim = (e) => { if (e.key === 'Escape') dong(false); };
+    const nutCo = h('button', { class: 'nut chinh', type: 'button', onclick: () => dong(true) }, co);
+    const nen = h('div', { class: 'hop-nen', onclick: (e) => { if (e.target === nen) dong(false); } },
+      h('div', { class: 'hop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hop-tieu-de' },
+        h('h2', { id: 'hop-tieu-de' }, tieuDe), noiDung ? h('p', { class: 'phu' }, noiDung) : null,
+        h('div', { class: 'hop-nut' }, h('button', { class: 'nut', type: 'button', onclick: () => dong(false) }, khong), nutCo)));
+    document.body.append(nen); document.addEventListener('keydown', phim); nutCo.focus();
+  });
+}
