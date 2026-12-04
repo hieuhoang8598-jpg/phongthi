@@ -5,7 +5,7 @@ import { tinhLua } from './lua.js';
 import { veTrangChu } from './trang-chu.js';
 import { veKhoDe } from './kho-de.js';
 import { veChonPhamVi, moBaiNL, dungBai } from './lam-nl.js';
-import { veKetQua, dongBai } from './ket-qua.js';
+import { veKetQua } from './ket-qua.js';
 import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
 
@@ -68,8 +68,9 @@ function deTheoMa(ma) {
 }
 
 function veTrang() {
-  dungBai(); dongBai();
+  dungBai();
   const [, r = 'hom-nay', ma, pv] = location.hash.split('/').map(decodeURIComponent);
+  if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
   if (r === 'lam' && pv) { // màn làm bài: toàn màn hình, không có thanh menu
     const d = deTheoMa(ma);
     if (d && laNL(d.loai)) return moBaiNL(S, d, pv, goc);
@@ -81,7 +82,6 @@ function veTrang() {
     if (!d) { noi.append(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'trong' }, 'Không tìm thấy đề này, hoặc đề đã đóng. ', h('a', { href: '#/kho-de' }, 'Về Kho đề')))); return; }
     if (laNL(d.loai)) return veChonPhamVi(S, d, noi);
   }
-  if (r === 'ket-qua' && ma) return veKetQua(S, ma, noi);
   if (r === 'kho-de') return veKhoDe(S, noi);
   if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
   noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },

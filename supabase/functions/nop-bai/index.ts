@@ -96,12 +96,14 @@ Deno.serve(async (req) => {
         if (!data?.length) throw new Loi('Đề này không còn mở cho em.', 403);
       }
       const [{ data: d }, { data: da }] = await Promise.all([
-        may.from('de').select('id, ma_de, khoa, loai').eq('id', deId).single(),
+        may.from('de').select('id, ma_de, khoa, loai, ten, pub:noi_dung->de').eq('id', deId).single(),
         may.from('de_dap_an').select('dap_an').eq('de_id', deId).single(),
       ]);
       const de = da?.dap_an?.de;
       if (!d || !de || !de.dapAn) throw new Loi('Đề này chưa sẵn sàng để chấm. Em báo thầy nhé.', 409);
       de.maKho = d.ma_de; de.khoa = d.khoa;
+      // đề học viên được xem (không có đáp án), để web vẽ lại nguyên đề khi xem bài
+      Object.defineProperty(de, 'congKhai', { value: d.pub ? { ...d.pub, id: d.id, maKho: d.ma_de, tenKho: d.ten, khoa: d.khoa } : null });
       return de;
     };
 
@@ -120,7 +122,7 @@ Deno.serve(async (req) => {
         diem: kq.band != null ? String(kq.band) : kq.dung + '/' + kq.tong, dang_cau: kq.theoDang, tra_loi: traLoi,
       }).select('ma_bai, nop_luc').single();
       if (error) throw new Loi('Chưa lưu được bài. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
-      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, kq, ...baiCua(de, v), transcript: transcriptCua(de, v), giay_lam: Number(body.giay_lam) || 0 });
+      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, kq, ...baiCua(de, v), de: de.congKhai, transcript: transcriptCua(de, v), giay_lam: Number(body.giay_lam) || 0 });
     }
 
     if (body.hanh_dong === 'xem') {
@@ -133,7 +135,7 @@ Deno.serve(async (req) => {
       const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
       const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);
       const v = phamViNL_(de, pv);
-      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, ...baiCua(de, v), tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
+      return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, pv, ...baiCua(de, v), de: de.congKhai, tra_loi: bn.tra_loi || {}, kq: caBangChung(de, v, ketQuaNL_(de, v, bn.tra_loi || {})),
         transcript: transcriptCua(de, v), nop_luc: bn.nop_luc, giay_lam: bn.giay_lam, thoi_gian: phutGiay(bn.giay_lam) });
     }
 
