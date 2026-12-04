@@ -1,0 +1,99 @@
+// Khung web mới: đăng nhập, thanh menu, chuyển trang theo địa chỉ (#/hom-nay, #/kho-de…).
+import { h, bao, cho, chuTat } from './giao-dien.js';
+import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaTraiLop, sb } from './sb.js';
+import { tinhLua } from './lua.js';
+import { veTrangChu } from './trang-chu.js';
+import { veKhoDe } from './kho-de.js';
+import { MAU_KHOA } from './cau-hinh.js';
+
+const S = { hs: null, khoa: '', de: [], baiNop: [], lua: null, luaTrai: null };
+const goc = document.getElementById('app');
+
+const TRANG = [
+  ['#/hom-nay', 'Hôm nay'], ['#/kho-de', 'Kho đề'], ['#/tien-trinh', 'Tiến trình cá nhân'], ['#/lop', 'Lớp mình'],
+];
+
+/* ---------- Đăng nhập ---------- */
+function veDangNhap(loi) {
+  const loiE = h('p', { class: 'loi', role: 'alert', hidden: !loi }, loi || '');
+  const ma = h('input', { id: 'ma', name: 'ma', autocomplete: 'username', autocapitalize: 'characters', spellcheck: 'false', required: true });
+  const pin = h('input', { id: 'pin', name: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', required: true });
+  const nut = h('button', { class: 'nut chinh', type: 'submit', style: 'width:100%;min-height:52px;font-size:16px' }, 'Vào làm bài');
+  const form = h('form', { class: 'form-dn', onsubmit: async (e) => {
+    e.preventDefault(); loiE.hidden = true; nut.disabled = true; nut.textContent = 'Đang vào…';
+    try { await dangNhap(ma.value, pin.value); await vao(); }
+    catch (err) { loiE.textContent = err.message; loiE.hidden = false; nut.disabled = false; nut.textContent = 'Vào làm bài'; }
+  } },
+    h('p', { class: 'nhan-nho' }, 'Phòng làm bài'),
+    h('h2', null, 'Đăng nhập'),
+    loiE,
+    h('div', { class: 'o' }, h('label', { for: 'ma' }, 'Mã học sinh'), ma),
+    h('div', { class: 'o' }, h('label', { for: 'pin' }, 'Mật khẩu'), pin),
+    nut,
+    h('p', { class: 'mo', style: 'margin:8px 0 0' }, 'Quên mã hoặc mật khẩu? Nhắn thầy qua Zalo.'));
+  goc.replaceChildren(h('div', { class: 'dang-nhap' },
+    h('div', { class: 'trai' },
+      h('img', { src: 'img/logo-ngang_nen-den.png', alt: 'Lớp thầy Hiếu', style: 'height:56px;width:auto;align-self:flex-start;margin-left:-8px' }),
+      h('h1', null, 'Học là', h('br'), h('span', null, 'phải hành.')),
+      h('p', { style: 'margin:0;color:#D8CCC2;max-width:380px' }, 'Làm bài về nhà, luyện đề Nghe / Đọc, xem điểm và giữ lửa mỗi tuần.')),
+    h('div', { class: 'phai' }, form)));
+  ma.focus();
+}
+
+/* ---------- Khung sau khi đăng nhập ---------- */
+function thanhTren() {
+  const hien = location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay';
+  const chonKhoa = S.hs.khoa.length > 1 ? h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:13px' },
+    h('span', { style: 'width:10px;height:10px;border-radius:999px;background:' + MAU_KHOA[S.khoa] }),
+    h('select', { 'aria-label': 'Khóa học', style: 'min-height:40px;border:1px solid var(--ke);border-radius:999px;padding:0 12px;background:#fff',
+      onchange: (e) => { S.khoa = e.target.value; try { localStorage.setItem('plb:khoa:' + S.hs.maHS, S.khoa); } catch (x) { } veTrang(); } },
+      S.hs.khoa.map((k) => h('option', { value: k, selected: k === S.khoa }, k)))) : null;
+  return h('header', { class: 'thanh-tren' }, h('div', { class: 'khung' },
+    h('a', { href: '#/hom-nay', 'aria-label': 'Trang chủ' }, h('img', { src: 'img/logo-ngang_nen-sang.png', alt: 'Lớp thầy Hiếu' })),
+    h('nav', { class: 'menu', 'aria-label': 'Mục chính' }, TRANG.map(([href, chu]) => h('a', { href, 'aria-current': href === hien ? 'page' : null }, chu))),
+    chonKhoa,
+    h('button', { class: 'ai', type: 'button', title: 'Đăng xuất', onclick: async () => {
+      if (!confirm('Em muốn đăng xuất?')) return;
+      await dangXuat(); location.hash = ''; veDangNhap();
+    } },
+      h('span', { class: 'anh', 'aria-hidden': 'true' }, chuTat(S.hs.hoTen)),
+      h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, (S.hs.lop || S.khoa) + ' · Đăng xuất')))));
+}
+
+function veTrang() {
+  const noi = h('main', { id: 'noi-dung' });
+  goc.replaceChildren(thanhTren(), noi);
+  const r = location.hash.split('/')[1] || 'hom-nay';
+  if (r === 'kho-de') return veKhoDe(S, noi);
+  if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
+  noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },
+    h('p', { class: 'trong' }, 'Phần này thầy đang làm, em quay lại sau nhé. ', h('a', { href: '#/hom-nay' }, 'Về trang Hôm nay'))));
+}
+
+async function taiDuLieu() {
+  const [hs, de, baiNop, luaTrai] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop()]);
+  S.hs = hs; S.de = de; S.baiNop = baiNop; S.luaTrai = luaTrai;
+  S.lua = tinhLua(baiNop);
+  let nho = ''; try { nho = localStorage.getItem('plb:khoa:' + hs.maHS) || ''; } catch (e) { }
+  S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];
+}
+
+async function vao() {
+  cho(true, 'Đang mở lớp…');
+  try {
+    await taiDuLieu();
+    if (!location.hash) location.hash = '#/hom-nay';
+    veTrang();
+  } catch (e) {
+    await dangXuat().catch(() => { });
+    veDangNhap(e.message);
+  } finally { cho(false); }
+}
+
+window.addEventListener('hashchange', () => { if (S.hs) { veTrang(); window.scrollTo(0, 0); } });
+sb.auth.onAuthStateChange((su) => { if (su === 'SIGNED_OUT' && S.hs) { S.hs = null; veDangNhap('Phiên đăng nhập đã hết. Em đăng nhập lại nhé.'); } });
+
+(async () => {
+  try { (await phienHienTai()) ? await vao() : veDangNhap(); }
+  catch (e) { veDangNhap(); bao(e.message); }
+})();
