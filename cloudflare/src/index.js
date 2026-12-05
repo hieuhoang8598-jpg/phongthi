@@ -2,7 +2,7 @@
 //
 //   PUT  /f/<khóa>                 Apps Script đẩy file lên. Cần header x-khoa-day = KHOA_DAY.
 //   HEAD /f/<khóa>                 Apps Script hỏi file đã có chưa. Cần x-khoa-day.
-//   POST /ky   {de_id, khoa}       Web xin link nghe có hạn. Cần đăng nhập Supabase (Authorization: Bearer …);
+//   POST /ky   {de_id, khoa}       Web xin link nghe / xem ảnh đề có hạn. Cần đăng nhập Supabase (Authorization: Bearer …);
 //                                  chỉ cấp khi học viên được xem đề đó và file thuộc đề đó.
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
 //
@@ -62,13 +62,14 @@ export default {
       const deId = String(body.de_id || ''), khoa = String(body.khoa || '');
       if (!/^[0-9a-f-]{36}$/.test(deId) || !khoaHopLe(khoa)) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
       // hỏi Supabase bằng chính phiên của học viên: bảo mật theo dòng chỉ trả đề em được xem
-      const r = await fetch(env.SB_URL + '/rest/v1/de?select=ds:noi_dung->de->audioR2&id=eq.' + deId, {
+      const r = await fetch(env.SB_URL + '/rest/v1/de?select=ds:noi_dung->de->audioR2,anh:noi_dung->de->anhR2&id=eq.' + deId, {
         headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth },
       });
       if (r.status === 401) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
       if (!r.ok) return json(req, { loi: 'Chưa kiểm tra được quyền nghe. Em thử lại nhé.' }, 502);
       const ds = await r.json();
-      if (!ds.length || !Array.isArray(ds[0].ds) || !ds[0].ds.includes(khoa)) return json(req, { loi: 'Em chưa được nghe file này.' }, 403);
+      const thuocDe = ds.length && [ds[0].ds, ds[0].anh].some((x) => Array.isArray(x) && x.includes(khoa));
+      if (!thuocDe) return json(req, { loi: 'Em chưa được mở file này.' }, 403);
       const h = Math.floor(Date.now() / 1000) + HAN_LINK_GIAY;
       const s = await hmac(KHOA_DAY, 'nghe|' + khoa + '|' + h);
       return json(req, { url: url.origin + '/f/' + khoa.split('/').map(encodeURIComponent).join('/') + '?h=' + h + '&s=' + s, han: h });

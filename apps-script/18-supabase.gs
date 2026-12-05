@@ -141,7 +141,7 @@ const SB_BAN_DE = 2; // 2: thêm audio trên R2 // tăng khi đổi cách đẩy
 
 function sbLoaiDe_(r) {
   const l = norm_(r.Loai);
-  return l === 'Reading' || l === 'Listening' || l === KN_LOAI ? l : 'Bài tập';
+  return l === 'Reading' || l === 'Listening' || l === KN_LOAI || laWS_(l) ? l : 'Bài tập';
 }
 
 /** Tách đề thành phần học viên xem (congKhai) và phần riêng (rieng). */
@@ -152,6 +152,13 @@ function sbTachDe_(r, bangKN) {
     return { congKhai: { items: items.map(publicQ_) }, rieng: { items: items } };
   }
   const de = docCacheNL_(norm_(r.Cache));
+  if (laWS_(loai)) {
+    // ảnh đề → R2; gợi ý chấm chỉ nằm ở phần riêng (thầy / máy chủ)
+    de.anhR2 = sbDayAnhR2_(de, norm_(r.FileId) + '-' + (Number(r.Modified) || 0));
+    const xem = JSON.parse(JSON.stringify(de));
+    delete xem.goiY; delete xem.loi;
+    return { congKhai: { tomTat: tomTatWS_(de), de: xem }, rieng: { de: de } };
+  }
   if (loai === KN_LOAI) {
     de.khoa = r.Khoa; de.maKho = norm_(r.MaDe); de.tenKho = norm_(r.Ten);
     const tt = tomTatKN_(de); tt.kyNang = tt.kyNang || kyNangKN_(norm_(r.MaDe) + ' ' + norm_(r.Ten) + ' ' + (de.ten || ''));
