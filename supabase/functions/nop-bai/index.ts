@@ -119,6 +119,13 @@ Deno.serve(async (req) => {
       return { ...d.pub, id: d.id, maKho: d.ma_de, tenKho: d.ten, khoa: d.khoa, loai: d.loai };
     };
 
+    if (body.hanh_dong === 'goi_y') { // chỉ thầy: gợi ý chấm của đề W/S (học viên không bao giờ nhận phần này)
+      if (!laThay) throw new Loi('Chỉ thầy xem được gợi ý chấm.', 403);
+      if (!/^[0-9a-f-]{36}$/.test(String(body.de_id))) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data } = await may.from('de_dap_an').select('goi_y:dap_an->de->goiY').eq('de_id', body.de_id).limit(1);
+      return tra(req, { goi_y: data?.[0]?.goi_y || {} });
+    }
+
     if (body.hanh_dong === 'nop_ws') {
       if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
       const de = await layDeWS(body.de_id, true);

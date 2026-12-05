@@ -143,3 +143,29 @@ export async function linkGhiAm(dsKhoa) {
   return j.links || {};
 }
 export const nopBaiWS = (deId, bai, giayLam) => goiChamBai({ hanh_dong: 'nop_ws', de_id: deId, bai, giay_lam: giayLam });
+
+/* ---------- Thầy ---------- */
+export async function laThay() {
+  const ds = await chay(sb.from('thay').select('email, ten').limit(1));
+  return ds[0] || null;
+}
+export async function dangNhapGoogle() {
+  const den = location.origin + location.pathname;
+  const r = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: den, queryParams: { prompt: 'select_account' } } });
+  if (r.error) throw loiMang(r.error);
+}
+/** Bài Writing / Speaking (thầy xem tất cả) + tên học viên */
+export async function layBaiCham() {
+  const [bai, hs] = await Promise.all([
+    chay(sb.from('bai_nop').select('ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc')
+      .in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300)),
+    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop')),
+  ]);
+  const ten = Object.fromEntries(hs.map((x) => [x.ma_hs, x]));
+  return bai.map((b) => ({ ...b, ho_ten: (ten[b.ma_hs] || {}).ho_ten || b.ma_hs }));
+}
+export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
+export const layGoiY = (deId) => goiChamBai({ hanh_dong: 'goi_y', de_id: deId });
+export async function traBai(maBai, thay) {
+  return chay(sb.from('bai_nop').update(thay).eq('ma_bai', maBai).select('ma_bai'));
+}
