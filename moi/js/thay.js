@@ -1,0 +1,319 @@
+// Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
+// Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
+import { h, bao, cho, hoi, luc } from './giao-dien.js';
+import { dangXuat, layBaiCham, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
+import { taoBoSua } from './sua-de-xuat.js';
+import { htmlAnToan } from './ket-qua-ws.js';
+
+let T = null; // { goc, thay, ds }
+let C = null; // bài đang chấm
+
+const TIEU_CHI = {
+  'Task 1': ['Task Achievement', 'Coherence & Cohesion', 'Lexical Resource', 'Grammar'],
+  'Task 2': ['Task Response', 'Coherence & Cohesion', 'Lexical Resource', 'Grammar'],
+  Speaking: ['Fluency & Coherence', 'Lexical Resource', 'Grammar', 'Pronunciation'],
+};
+const lamTronXuong = (x) => Math.floor(x * 2 + 1e-9) / 2;
+const soBand = (v) => { const x = parseFloat(String(v || '').replace(',', '.')); return isNaN(x) || x < 0 || x > 9 ? null : x; };
+const khoaNhap = (ma) => 'plb:cham:' + ma;
+/** replaceChildren nhận cả mảng / null như h() */
+const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
+
+export async function moTrangThay(goc, thay) {
+  T = { goc, thay, ds: [] };
+  if (!/^#\/thay\//.test(location.hash)) location.hash = '#/thay/cho-cham';
+  await veThay();
+}
+export function dungThay() { luuNhapCham(); C = null; }
+
+export async function veThay() {
+  if (!T) return;
+  dungThay();
+  const [, , trang, ma] = location.hash.split('/').map(decodeURIComponent);
+  if (trang === 'cham' && ma) return moCham(ma);
+  const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
+  T.goc.replaceChildren(thanhThay(trang || 'cho-cham'), noi);
+  if (trang === 'hoc-vien' || trang === 'kho-de') {
+    noi.append(h('p', { class: 'trong' }, 'Phần này em đang làm (2.12 Quản lý học viên, 2.13 Kho đề).'));
+    return;
+  }
+  noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
+  try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
+  veDanhSach(noi);
+}
+
+function thanhThay(hien) {
+  const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
+  const muc = [['cho-cham', 'Chờ chấm'], ['hoc-vien', 'Học viên'], ['kho-de', 'Kho đề']];
+  return h('header', { class: 'thanh-thay' },
+    h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'Trang thầy'),
+    h('nav', { 'aria-label': 'Trang thầy', class: 'menu-thay' }, muc.map(([k, chu]) =>
+      h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, k === 'cho-cham' && cho ? h('span', { class: 'dem' }, String(cho)) : null))),
+    h('span', { style: 'flex:1' }),
+    h('span', { style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
+    h('button', { class: 'nut', type: 'button', style: 'min-height:36px', onclick: async () => { if (await hoi({ tieuDe: 'Đăng xuất?', co: 'Đăng xuất' })) { await dangXuat(); location.hash = ''; location.reload(); } } }, 'Đăng xuất'));
+}
+
+function veDanhSach(noi) {
+  const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm'), xong = T.ds.filter((b) => b.trang_thai === 'Đã chấm').slice(0, 30);
+  T.goc.querySelector('.thanh-thay').replaceWith(thanhThay('cho-cham'));
+  const dong = (b) => h('a', { class: 'dong-cham', href: '#/thay/cham/' + encodeURIComponent(b.ma_bai) },
+    h('span', { class: 'ky-nang ' + (b.loai === 'Writing' ? 'W' : 'S'), 'aria-hidden': 'true' }, b.loai === 'Writing' ? 'W' : 'S'),
+    h('span', { style: 'flex:1;min-width:0' },
+      h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
+      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua)),
+    h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
+      localStorage.getItem(khoaNhap(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
+    b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
+  dat(noi, 
+    h('h1', { class: 'tieu-de-trang' }, 'Chờ chấm ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + cho.length + ')')),
+    cho.length ? h('div', { class: 'ds-cham' }, cho.slice().reverse().map(dong)) : h('p', { class: 'trong' }, 'Hết bài chờ chấm rồi, thầy nghỉ tay nhé!'),
+    xong.length ? h('h2', { style: 'margin-top:32px' }, 'Đã chấm gần đây') : null,
+    xong.length ? h('div', { class: 'ds-cham' }, xong.map(dong)) : null);
+}
+
+/* ================= Màn chấm ================= */
+function luuNhapCham() {
+  if (!C || C.daTra) return;
+  try { localStorage.setItem(khoaNhap(C.maBai), JSON.stringify(layDuLieu())); } catch (e) { }
+}
+
+async function moCham(maBai) {
+  cho(true, 'Đang mở bài…');
+  let dl, goiY = {};
+  try {
+    dl = await xemBaiThay(maBai);
+    goiY = (await layGoiY(dl.de_id).catch(() => ({ goi_y: {} }))).goi_y || {};
+  } catch (e) { cho(false); bao(e.message, 6); location.hash = '#/thay/cho-cham'; return; }
+  cho(false);
+  if (!T.ds.length) try { T.ds = await layBaiCham(); } catch (e) { }
+  const b = T.ds.find((x) => x.ma_bai === maBai) || {};
+  let nhap = null; try { nhap = JSON.parse(localStorage.getItem(khoaNhap(maBai)) || 'null'); } catch (e) { }
+  const cu = dl.chi_tiet_diem || {};
+  C = { maBai, dl, b, goiY, laW: dl.loai === 'Writing', cur: 0, bo: {}, nx: {}, diem: {}, nhanXet: '', gopY: {} };
+  // dữ liệu ban đầu: nháp của thầy > bài đã chấm > trống
+  const viet = (dl.bai && dl.bai.viet) || [];
+  viet.forEach((v) => { C.nx[v.so] = (nhap && nhap.nx && nhap.nx[v.so]) || v.nx || []; });
+  C.htmlBai = Object.fromEntries(viet.map((v) => [v.so, (nhap && nhap.htmlBai && nhap.htmlBai[v.so]) || v.chua || null]));
+  C.diem = (nhap && nhap.diem) || (cu.de ? Object.fromEntries(cu.de.map((x) => [x.so, { band: x.band, tc: (x.tieuChi || []).map((t) => t.diem) }])) : cu.tieuChi ? { S: { band: cu.band, tc: cu.tieuChi.map((t) => t.diem) } } : {});
+  C.nhanXet = nhap ? nhap.nhanXet : dl.nhan_xet || '';
+  C.gopY = (nhap && nhap.gopY) || cu.gopY || {};
+  veCham();
+}
+
+function layDuLieu() {
+  if (C.laW) Object.entries(C.bo).forEach(([so, bo]) => { C.htmlBai[so] = bo.html(); });
+  const nx = document.getElementById('nx-chung');
+  if (nx) C.nhanXet = nx.innerHTML;
+  return { htmlBai: C.htmlBai, nx: C.nx, diem: C.diem, nhanXet: C.nhanXet, gopY: C.gopY };
+}
+
+function veCham() {
+  const { dl, b } = C, dsDe = (dl.de && dl.de.de) || [];
+  const tabs = C.laW && dsDe.length > 1 ? h('div', { class: 'loc', role: 'tablist' }, dsDe.map((x, i) => {
+    const v = (dl.bai.viet || []).find((y) => y.so === x.so) || {};
+    return h('button', { type: 'button', role: 'tab', 'aria-pressed': String(i === C.cur), 'aria-selected': String(i === C.cur), onclick: () => { layDuLieu(); C.cur = i; veCham(); } }, 'Đề ' + x.so + ' · ' + x.phan + ' · ' + (v.tu || 0) + ' từ');
+  })) : null;
+  T.goc.replaceChildren(h('div', { class: 'thi cham' },
+    h('header', { class: 'thi-tren' },
+      h('a', { href: '#/thay/cho-cham', class: 'thi-lui', 'aria-label': 'Về danh sách chờ chấm (bài chấm dở được lưu)' }, '←'),
+      h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
+        h('div', { class: 'so', style: 'font-size:20px;font-weight:800' }, (b.ho_ten || '') + ' · ' + (dl.de.maKho || '') + ' · ' + (dl.de.ten || dl.de.tenKho || '')),
+        h('div', { style: 'font-size:13px;color:#D8CCC2' }, dl.loai + ' · ' + dl.phan + ' · ' + dl.ket_qua + ' · nộp ' + luc(new Date(dl.nop_luc)) + (dl.trang_thai === 'Đã chấm' ? ' · đã trả bài, sửa lại được' : ''))),
+      h('span', { id: 'cham-luu', style: 'font-size:12px;color:#D8CCC2' }, '')),
+    h('div', { class: 'thi-cong' }, tabs,
+      C.laW ? h('span', { class: 'chip-de-xuat' }, '✎ Chế độ đề xuất') : null,
+      h('span', { class: 'phu' }, C.laW ? 'Gõ / xóa thẳng trong bài như Google Docs · bôi đen rồi bấm Nhận xét để ghi chú' : 'Nghe từng câu hoặc bấm Nghe liền cả bài · góp ý riêng từng câu nếu cần')),
+    h('div', { class: 'thi-than' },
+      h('article', { class: 'thi-doc', id: 'cham-trai' }),
+      h('aside', { class: 'thi-cau cham-phai', id: 'cham-phai' }))));
+  if (C.laW) veBaiWriting(); else veBaiSpeaking();
+  vePhai();
+}
+
+/* ---------- Writing: bài + chữa ---------- */
+function doanVanHtml(chu) {
+  const d = document.createElement('div');
+  String(chu || '').split(/\n+/).filter((x) => x.trim()).forEach((x) => { const p = document.createElement('p'); p.textContent = x; d.append(p); });
+  return d;
+}
+function veBaiWriting() {
+  const { dl } = C, dsDe = dl.de.de || [], x = dsDe[C.cur] || {};
+  const v = (dl.bai.viet || []).find((y) => y.so === x.so) || { so: x.so, chu: '' };
+  const trai = document.getElementById('cham-trai');
+  const bai = h('div', { class: 'thi-chu ws-bai-chua', id: 'bai-chua', 'aria-label': 'Bài viết của học viên (sửa trực tiếp ở chế độ đề xuất)' });
+  if (C.htmlBai[v.so]) bai.append(htmlAnToan(C.htmlBai[v.so])); else bai.append(...doanVanHtml(v.chu).childNodes);
+  let hen = 0;
+  const bo = taoBoSua(bai, { khiDoi: () => { clearTimeout(hen); hen = setTimeout(() => { luuNhapCham(); daLuu(); }, 800); } });
+  C.bo = { [v.so]: bo };
+  const nutNx = h('button', { class: 'nut nut-nx', type: 'button', hidden: true, onmousedown: (e) => e.preventDefault(), onclick: () => themNhanXet(v.so) }, '💬 Nhận xét');
+  T.nutNx = nutNx; T.bai = bai;
+  if (!T.ngheChon) { T.ngheChon = true; document.addEventListener('selectionchange', hienNutNx); }
+  dat(trai, 
+    h('details', { class: 'de-goc' }, h('summary', null, 'Đề bài: ' + (x.phan || '') + (x.tieuDe ? ' · ' + x.tieuDe : '')), h('div', { class: 'thi-chu', style: 'font-size:15px' }, veNoiDungDe(dl.de, x.noiDung || []))),
+    bai, nutNx, h('div', { id: 'ds-nx' }));
+  veDsNx(v.so);
+}
+function hienNutNx() {
+  const nutNx = T && T.nutNx, bai = T && T.bai;
+  if (!C || !nutNx || !bai || !bai.isConnected) return;
+  {
+    const s = getSelection();
+    const co = s.rangeCount && !s.isCollapsed && bai.contains(s.getRangeAt(0).commonAncestorContainer);
+    nutNx.hidden = !co;
+    if (co) { const r = s.getRangeAt(0).getBoundingClientRect(); nutNx.style.top = (r.top - 48) + 'px'; nutNx.style.left = Math.max(8, r.left) + 'px'; }
+  }
+}
+function veNoiDungDe(de, khoi) {
+  return khoi.map((k) => {
+    if (k.k === 'p') return h('p', null, (k.r || []).map((y) => y.t).join(''));
+    if (k.k === 'img' && k.r2) { const img = h('img', { alt: 'Hình trong đề', style: 'max-width:100%' }); linkNghe(de.id, k.r2).then((u) => { img.src = u; }).catch(() => { }); return img; }
+    return null;
+  });
+}
+function themNhanXet(so) {
+  const ds = C.nx[so] || (C.nx[so] = []);
+  const id = ds.reduce((m, n) => Math.max(m, n.id), 0) + 1;
+  if (!C.bo[so].gopY(id)) return;
+  ds.push({ id, html: '' });
+  veDsNx(so, id);
+}
+function veDsNx(so, moiId) {
+  const noi = document.getElementById('ds-nx'); if (!noi) return;
+  const ds = C.nx[so] || [];
+  dat(noi, ds.length ? h('p', { class: 'phu', style: 'margin:16px 0 6px;font-weight:700' }, 'Nhận xét trong bài') : null,
+    ds.map((n) => {
+      const o = oSoan(n.html, (html) => { n.html = html; luuNhapCham(); daLuu(); }, 'Nhận xét cho chỗ số ' + n.id);
+      if (n.id === moiId) o.dataset.moi = '1';
+      return h('div', { class: 'the-nx', id: 'the-nx-' + n.id },
+        h('span', { class: 'so-nx' }, String(n.id)), o,
+        h('button', { class: 'nut', type: 'button', style: 'min-height:32px;padding:0 10px', 'aria-label': 'Xóa nhận xét ' + n.id, onclick: () => { C.bo[so].boGopY(n.id); C.nx[so] = ds.filter((y) => y !== n); veDsNx(so); luuNhapCham(); } }, '✕'));
+    }));
+  const moi = noi.querySelector('[data-moi]');
+  if (moi) { delete moi.dataset.moi; moi.focus(); moi.scrollIntoView({ block: 'nearest' }); }
+}
+
+/** Ô soạn có định dạng: dán từ Docs / Word giữ in đậm, nghiêng, gạch chân, gạch đầu dòng */
+function oSoan(html, khiDoi, nhan) {
+  const o = h('div', { class: 'o-soan', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': nhan });
+  if (html) o.append(htmlAnToan(html));
+  o.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const dt = e.clipboardData, html2 = dt.getData('text/html');
+    const f = html2 ? htmlAnToan(html2.replace(/<!--[\s\S]*?-->/g, '')) : document.createTextNode(dt.getData('text/plain'));
+    const s = getSelection(); if (!s.rangeCount) return;
+    const r = s.getRangeAt(0); r.deleteContents();
+    const cuoi = f.lastChild; r.insertNode(f);
+    if (cuoi) { r.setStartAfter(cuoi); r.collapse(true); s.removeAllRanges(); s.addRange(r); }
+    khiDoi(o.innerHTML);
+  });
+  o.addEventListener('input', () => khiDoi(o.innerHTML));
+  o.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && /^[biu]$/i.test(e.key)) { e.preventDefault(); document.execCommand({ b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()]); khiDoi(o.innerHTML); }
+  });
+  return o;
+}
+
+/* ---------- Speaking: bản ghi + góp ý từng câu ---------- */
+function veBaiSpeaking() {
+  const { dl } = C, trai = document.getElementById('cham-trai');
+  const ds = [];
+  (dl.bai.noi || []).forEach((x) => (x.cau || []).forEach((c) => { if (c.khoa) ds.push({ x, c }); }));
+  const am = {};
+  const nutLien = h('button', { class: 'nut chinh', type: 'button', onclick: () => ngheLien(0) }, '▶ Nghe liền cả bài');
+  const ngheLien = (i) => {
+    const a = ds[i] && am[ds[i].c.khoa]; if (!a) return;
+    Object.values(am).forEach((y) => y.pause());
+    a.currentTime = 0; a.play().catch(() => { });
+    a.onended = () => { a.onended = null; ngheLien(i + 1); };
+    a.closest('.ban-ghi').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  dat(trai, 
+    h('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px' }, h('h2', { style: 'margin:0;flex:1' }, 'Bản ghi (' + ds.length + ' câu)'), nutLien),
+    ds.map(({ x, c }, i) => {
+      const cau = ((dl.de.de.find((y) => y.so === x.so) || {}).cauHoi || []).find((y) => y.n === c.n) || {};
+      const chu = cau.dong ? cau.dong.map((r) => r.map((y) => y.t).join('')).join(' · ') : (cau.r || []).map((y) => y.t).join('');
+      const a = h('audio', { controls: true, preload: 'none', style: 'width:100%;height:36px' });
+      am[c.khoa] = a;
+      a.addEventListener('play', () => Object.values(am).forEach((y) => { if (y !== a) y.pause(); }));
+      const k = x.so + '-' + c.n;
+      const gy = h('input', { class: 'o-gop-y', placeholder: 'Góp ý riêng cho câu này (không bắt buộc)', value: C.gopY[k] || '', 'aria-label': 'Góp ý câu ' + (i + 1),
+        oninput: (e) => { if (e.target.value.trim()) C.gopY[k] = e.target.value; else delete C.gopY[k]; luuNhapCham(); } });
+      return h('div', { class: 'ban-ghi' }, h('span', null, h('b', null, (i + 1) + ' · '), chu, h('span', { class: 'phu' }, ' · ' + (c.giay || 0) + ' giây')), a, gy);
+    }));
+  linkGhiAm(Object.keys(am)).then((l) => Object.entries(l).forEach(([k, u]) => { if (am[k]) am[k].src = u; })).catch((e) => bao(e.message, 6));
+}
+
+/* ---------- cột phải: gợi ý chấm, điểm, nhận xét, trả bài ---------- */
+function vePhai() {
+  const { dl } = C, phai = document.getElementById('cham-phai'), dsDe = dl.de.de || [];
+  const goiY = Object.keys(C.goiY || {}).length ? h('details', { class: 'the-diem' }, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Gợi ý chấm (từ file đề)'),
+    Object.entries(C.goiY).map(([so, khoi]) => h('div', { style: 'font-size:14px' }, Object.keys(C.goiY).length > 1 && so !== '0' ? h('b', null, 'Đề ' + so) : null,
+      (khoi || []).map((k) => k.k === 'p' ? h('p', { style: 'margin:6px 0' }, (k.r || []).map((y) => y.t).join('')) : k.k === 'h' ? h('b', null, k.t) : null)))) : null;
+  const tongEl = h('div', { class: 'the-diem tong-band' });
+  const tinhTong = () => {
+    let band = null, cong = null;
+    if (C.laW) {
+      const ds = dsDe.map((x) => ({ x, b: soBand((C.diem[x.so] || {}).band) })).filter((y) => y.b != null);
+      if (ds.length === dsDe.length && ds.length) {
+        const tg = (y) => (y.x.phan === 'Task 2' ? 2 : 1);
+        const tb = ds.reduce((s, y) => s + y.b * tg(y), 0) / ds.reduce((s, y) => s + tg(y), 0);
+        band = lamTronXuong(tb);
+        if (ds.length > 1) cong = ds.map((y) => y.x.phan + ' ' + y.b.toFixed(1) + (y.x.phan === 'Task 2' ? ' × ⅔' : ' × ⅓')).join(' + ') + ' = ' + tb.toFixed(2) + ' → ';
+      }
+    } else band = soBand((C.diem.S || {}).band);
+    C.tong = band;
+    tongEl.replaceChildren(h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap' },
+      h('span', { style: 'font-size:14px' }, cong || ('Band ' + dl.loai)), h('b', { class: 'so', style: 'font-size:32px;color:' + (C.laW ? 'var(--w)' : 'var(--s)') }, band != null ? band.toFixed(1) : '—')));
+  };
+  const oDiem = (khoa, ten, tieuChi) => {
+    const d = C.diem[khoa] || (C.diem[khoa] = { band: '', tc: [] });
+    const o = (gt, nhan, ghi, to) => h('input', { value: gt || '', inputmode: 'decimal', 'aria-label': nhan, class: 'o-diem' + (to ? ' to' : ''),
+      oninput: (e) => { ghi(e.target.value.trim()); e.target.classList.toggle('sai', !!e.target.value.trim() && soBand(e.target.value) == null); tinhTong(); luuNhapCham(); } });
+    return h('fieldset', { class: 'the-diem' }, h('legend', null, ten),
+      h('div', { class: 'luoi-diem' }, tieuChi.map((t, i) => [h('span', null, t), o(d.tc[i], ten + ' · ' + t, (v) => { d.tc[i] = v; })]),
+        h('b', null, 'Band ' + ten), o(d.band, 'Band ' + ten, (v) => { d.band = v; }, true)));
+  };
+  const nx = oSoan(C.nhanXet, (html) => { C.nhanXet = html; luuNhapCham(); daLuu(); }, 'Nhận xét chung');
+  nx.id = 'nx-chung';
+  const nutTra = h('button', { class: 'nut chinh', type: 'button', style: 'flex:1;min-height:48px', onclick: tra }, dl.trang_thai === 'Đã chấm' ? 'Lưu & trả lại bài' : 'Lưu & trả bài');
+  dat(phai, goiY,
+    C.laW ? dsDe.map((x) => oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
+    tongEl,
+    h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b', null, 'Nhận xét chung'), nx, h('span', { class: 'phu', style: 'font-size:12px' }, 'Dán được từ Google Docs / Word: giữ in đậm, nghiêng, gạch đầu dòng. Ctrl+B / I / U để định dạng.')),
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra),
+    h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Bài chấm dở tự lưu trên máy này. Trả bài xong học viên mới thấy điểm và phần chữa; bài tiếp theo tự mở.'));
+  tinhTong();
+}
+function daLuu() { const e = document.getElementById('cham-luu'); if (e) e.textContent = 'Đã lưu nháp trên máy ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+
+async function tra() {
+  const { dl } = C, dsDe = dl.de.de || [];
+  layDuLieu();
+  // kiểm điểm
+  const thieu = [];
+  if (C.laW) dsDe.forEach((x) => { if (soBand((C.diem[x.so] || {}).band) == null) thieu.push('band ' + (x.phan || 'Đề ' + x.so)); });
+  else if (soBand((C.diem.S || {}).band) == null) thieu.push('band Speaking');
+  if (thieu.length) return bao('Thầy chưa nhập ' + thieu.join(', ') + ' (số từ 0 đến 9).', 6);
+  const ok = await hoi({ tieuDe: 'Trả bài cho ' + (C.b.ho_ten || 'học viên') + '?', noiDung: 'Band ' + dl.loai + ': ' + C.tong.toFixed(1) + '. Học viên sẽ thấy điểm, phần chữa và nhận xét.', co: 'Trả bài' });
+  if (!ok) return;
+  const tc = (d, ten) => ten.map((t, i) => ({ ten: t, diem: (d.tc || [])[i] || '' })).filter((y) => y.diem);
+  let traLoi = dl.bai, ct;
+  if (C.laW) {
+    traLoi = { ...dl.bai, viet: (dl.bai.viet || []).map((v) => ({ ...v, chua: C.htmlBai[v.so] || undefined, nx: (C.nx[v.so] || []).filter((n) => n.html && n.html.replace(/<[^>]*>/g, '').trim()) })) };
+    ct = { band: C.tong.toFixed(1), de: dsDe.map((x) => ({ so: x.so, phan: x.phan, band: soBand(C.diem[x.so].band).toFixed(1), tieuChi: tc(C.diem[x.so], TIEU_CHI[x.phan] || TIEU_CHI['Task 2']) })) };
+  } else ct = { band: C.tong.toFixed(1), tieuChi: tc(C.diem.S, TIEU_CHI.Speaking), gopY: C.gopY };
+  cho(true, 'Đang trả bài…');
+  try {
+    const r = await traBai(C.maBai, { tra_loi: traLoi, chi_tiet_diem: ct, diem: C.tong.toFixed(1), nhan_xet: C.nhanXet || '', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(), da_xem: false });
+    if (!r || !r.length) throw new Error('Máy chủ không cho lưu. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+    C.daTra = true;
+    try { localStorage.removeItem(khoaNhap(C.maBai)); } catch (e) { }
+    bao('Đã trả bài cho ' + (C.b.ho_ten || 'học viên') + '.', 4);
+    const maXong = C.maBai;
+    T.ds = await layBaiCham().catch(() => T.ds);
+    const tiep = T.ds.filter((b) => b.trang_thai !== 'Đã chấm' && b.ma_bai !== maXong).slice(-1)[0]; // bài nộp sớm nhất
+    location.hash = tiep ? '#/thay/cham/' + encodeURIComponent(tiep.ma_bai) : '#/thay/cho-cham';
+  } catch (e) { bao(e.message, 8); }
+  finally { cho(false); }
+}
