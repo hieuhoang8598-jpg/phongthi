@@ -72,13 +72,13 @@ function dongBo_(gioiHan, docLaiHet) {
           } else if (laNLf) {
             try {
               const de = docFileNL_(f);
-              const laKN = de.loai === KN_LOAI;
+              const laKN = de.loai === KN_LOAI, laWS = laWS_(de.loai);
               if (de.ma && !laKN) row.MaDe = de.ma;
               if (de.ten && !laKN) row.Ten = de.ten;
               if (laKN && row.Ten === row.MaDe) row.Ten = tenDepKN_(row.Ten);
               row.Loai = de.loai; row.SoCau = de.soCau; row.Loi = de.loi.join('\n');
               row.Cache = ghiCacheNL_(id, de, old && old.Cache);
-              row.Data = JSON.stringify(laKN ? tomTatKN_(de) : tomTatNL_(de));
+              row.Data = JSON.stringify(laKN ? tomTatKN_(de) : laWS ? tomTatWS_(de) : tomTatNL_(de));
             } catch (e) {
               row.Loai = ''; row.SoCau = 0; row.Loi = String((e && e.message) || e); row.Data = ''; row.Cache = old ? old.Cache : '';
             }

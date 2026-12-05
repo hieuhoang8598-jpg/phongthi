@@ -165,6 +165,7 @@ function docCacheNL_(cacheId) {
 /** Đọc 1 file Docs đề nghe / đọc → { de, tomTat, loi } */
 function docFileNL_(f) {
   let els = docElsNL_(f);
+  if (sbCoCauHinh_() && laFileWS_(els)) return phanTichWS_(els); // đề Writing / Speaking (chỉ web mới)
   if (laFileKN_(els)) { const kn = phanTichKN_(els); ganAudioKN_(kn, f); return kn; } // bài kỹ năng (Pillar 1–3, Ex)
   const ocr = ocrDapAn_(els);
   els = ocr.els;
