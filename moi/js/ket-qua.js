@@ -2,9 +2,11 @@
 import { h } from './giao-dien.js';
 import { xemBaiNL } from './sb.js';
 import { moXemLai } from './lam-nl.js';
+import { veKetQuaWS } from './ket-qua-ws.js';
 
 const vuaNop = new Map(); // ma_bai → kết quả máy chủ vừa trả khi nộp (khỏi tải lại)
-export function nhoKetQua(maBai, dl) { vuaNop.set(maBai, dl); }
+const cuiVuaNop = new Map();
+export function nhoKetQua(maBai, dl, cui) { if (dl) vuaNop.set(maBai, dl); if (cui) cuiVuaNop.set(maBai, cui); }
 
 export async function veKetQua(S, maBai, goc) {
   let dl = vuaNop.get(maBai);
@@ -16,8 +18,9 @@ export async function veKetQua(S, maBai, goc) {
         h('p', { class: 'loi' }, e.message), h('a', { href: '#/hom-nay' }, '← Về trang Hôm nay')));
       return;
     }
-    vuaNop.set(maBai, dl);
+    if (dl.loai !== 'Writing' && dl.loai !== 'Speaking') vuaNop.set(maBai, dl);
   }
+  if (dl.loai === 'Writing' || dl.loai === 'Speaking') return veKetQuaWS(S, dl, goc, cuiVuaNop.get(maBai));
   if (!dl.de) {
     goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'loi' }, 'Chưa mở lại được đề của bài này. Em báo thầy nhé.'), h('a', { href: '#/hom-nay' }, '← Về trang Hôm nay')));
     return;

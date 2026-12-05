@@ -4,6 +4,8 @@
 //   HEAD /f/<khóa>                 Apps Script hỏi file đã có chưa. Cần x-khoa-day.
 //   POST /ky   {de_id, khoa}       Web xin link nghe / xem ảnh đề có hạn. Cần đăng nhập Supabase (Authorization: Bearer …);
 //                                  chỉ cấp khi học viên được xem đề đó và file thuộc đề đó.
+//   POST /ghi  (thân = file ghi âm) Học viên tải bản ghi Speaking lên. Cần đăng nhập; lưu vào ghi/<mã HS>/….
+//   POST /ky-ghi {khoa}            Link nghe lại bản ghi: chỉ chính học viên đó hoặc thầy.
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
 //
 // Bí mật: KHOA_DAY (đặt bằng GitHub Secrets → wrangler secret). Không có trong mã nguồn.
@@ -16,7 +18,7 @@ function cors(req) {
   return {
     'access-control-allow-origin': NGUON_DUOC_PHEP.includes(o) ? o : NGUON_DUOC_PHEP[0],
     'access-control-allow-methods': 'GET, HEAD, POST, OPTIONS',
-    'access-control-allow-headers': 'authorization, content-type, range',
+    'access-control-allow-headers': 'authorization, content-type, range, x-cau',
     'access-control-expose-headers': 'content-length, content-range, accept-ranges',
     vary: 'origin',
   };
@@ -33,6 +35,26 @@ function bangNhau(a, b) { // so sánh không lộ thời gian
   let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return d === 0;
 }
+const GHI_TOI_DA = 4 * 1024 * 1024; // 4 MB / câu (2 phút ghi âm ~ 1 MB)
+const DUOI_GHI = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/wav': 'wav' };
+
+/** Hỏi Supabase bằng phiên của người gọi: { maHS } nếu là học viên, { thay: true } nếu là thầy */
+async function aiDangGoi(env, auth) {
+  const goi = (duong) => fetch(env.SB_URL + '/rest/v1/' + duong, { headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth } });
+  const [a, b] = await Promise.all([goi('hoc_sinh?select=ma_hs,dang_hoc&limit=2'), goi('thay?select=email&limit=1')]);
+  if (a.status === 401 || b.status === 401) return { hetPhien: true };
+  if (!a.ok || !b.ok) return { loi: true };
+  const hs = await a.json(), th = await b.json();
+  if (th.length) return { thay: true };
+  if (hs.length === 1) return { maHS: hs[0].ma_hs, dangHoc: hs[0].dang_hoc };
+  return {};
+}
+async function linkKy(url, KHOA_DAY, khoa) {
+  const h = Math.floor(Date.now() / 1000) + HAN_LINK_GIAY;
+  const s = await hmac(KHOA_DAY, 'nghe|' + khoa + '|' + h);
+  return { url: url.origin + '/f/' + khoa.split('/').map(encodeURIComponent).join('/') + '?h=' + h + '&s=' + s, han: h };
+}
+
 const khoaHopLe = (k) => /^[a-z0-9][a-z0-9/_.-]{2,200}$/i.test(k) && !k.includes('..');
 
 export default {
@@ -70,9 +92,42 @@ export default {
       const ds = await r.json();
       const thuocDe = ds.length && [ds[0].ds, ds[0].anh].some((x) => Array.isArray(x) && x.includes(khoa));
       if (!thuocDe) return json(req, { loi: 'Em chưa được mở file này.' }, 403);
-      const h = Math.floor(Date.now() / 1000) + HAN_LINK_GIAY;
-      const s = await hmac(KHOA_DAY, 'nghe|' + khoa + '|' + h);
-      return json(req, { url: url.origin + '/f/' + khoa.split('/').map(encodeURIComponent).join('/') + '?h=' + h + '&s=' + s, han: h });
+      return json(req, await linkKy(url, KHOA_DAY, khoa));
+    }
+
+    // ---- Học viên tải bản ghi Speaking ----
+    if (url.pathname === '/ghi' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      const loai = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!DUOI_GHI[loai]) return json(req, { loi: 'Định dạng ghi âm không hỗ trợ.' }, 400);
+      if (Number(req.headers.get('content-length') || 0) > GHI_TOI_DA) return json(req, { loi: 'Bản ghi quá dài.' }, 413);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
+      if (!ai.maHS || !ai.dangHoc) return json(req, { loi: 'Tài khoản này chưa được nộp bài.' }, 403);
+      const du = await req.arrayBuffer();
+      if (!du.byteLength) return json(req, { loi: 'Bản ghi trống, em ghi lại nhé.' }, 400);
+      if (du.byteLength > GHI_TOI_DA) return json(req, { loi: 'Bản ghi quá dài.' }, 413);
+      const khoa = 'ghi/' + ai.maHS + '/' + new Date().toISOString().slice(0, 10) + '/' + crypto.randomUUID() + '.' + DUOI_GHI[loai];
+      await env.KHO.put(khoa, du, { httpMetadata: { contentType: loai, cacheControl: 'private, max-age=86400' } });
+      return json(req, { khoa, size: du.byteLength });
+    }
+
+    // ---- Link nghe lại bản ghi: chính học viên đó hoặc thầy ----
+    if (url.pathname === '/ky-ghi' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const ds = (Array.isArray(body.khoa) ? body.khoa : [body.khoa]).map(String).slice(0, 60);
+      if (!ds.length || !ds.every((k) => khoaHopLe(k) && k.startsWith('ghi/'))) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
+      if (!ai.thay && !(ai.maHS && ds.every((k) => k.startsWith('ghi/' + ai.maHS + '/')))) return json(req, { loi: 'Em chưa được nghe bản ghi này.' }, 403);
+      const links = {};
+      for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
+      return json(req, { links });
     }
 
     // ---- Phát file theo link có hạn ----
