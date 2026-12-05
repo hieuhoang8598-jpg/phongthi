@@ -106,3 +106,40 @@ async function goiChamBai(body) {
 }
 export const nopBaiNL = (deId, pv, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop', de_id: deId, pv, tra_loi: traLoi, giay_lam: giayLam });
 export const xemBaiNL = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
+
+/* ---------- Writing / Speaking ---------- */
+/** Đề W/S đầy đủ (phần học viên xem) */
+export async function taiDeWS(id) {
+  const ds = await chay(sb.from('de').select('id, ma_de, ten, khoa, loai, de:noi_dung->de').eq('id', id).limit(1));
+  if (!ds.length || !ds[0].de) throw new Error('Không mở được đề này, hoặc đề đã đóng.');
+  const d = ds[0];
+  return { ...d.de, id: d.id, maKho: d.ma_de, tenKho: d.ten || d.ma_de, khoa: d.khoa, loai: d.loai };
+}
+async function phienToken() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Phiên đăng nhập đã hết. Em đăng nhập lại nhé.');
+  return data.session.access_token;
+}
+/** Tải 1 bản ghi Speaking lên máy chủ tệp → khóa file */
+export async function taiGhiAm(blob) {
+  if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ghi', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': (blob.type || 'audio/webm').split(';')[0] }, body: blob });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa tải được bản ghi lên. Em thử lại nhé.');
+  return j.khoa;
+}
+/** Link nghe lại các bản ghi (của chính em, hoặc thầy) → { khoa: url } */
+export async function linkGhiAm(dsKhoa) {
+  if (!dsKhoa.length) return {};
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky-ghi', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ khoa: dsKhoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa mở được bản ghi. Em thử lại nhé.');
+  return j.links || {};
+}
+export const nopBaiWS = (deId, bai, giayLam) => goiChamBai({ hanh_dong: 'nop_ws', de_id: deId, bai, giay_lam: giayLam });

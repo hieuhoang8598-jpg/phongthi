@@ -6,6 +6,7 @@ import { veTrangChu } from './trang-chu.js';
 import { veKhoDe } from './kho-de.js';
 import { veChonPhamVi, moBaiNL, dungBai } from './lam-nl.js';
 import { veKetQua } from './ket-qua.js';
+import { moBaiWS, dungBaiWS } from './lam-ws.js';
 import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
 
@@ -68,9 +69,13 @@ function deTheoMa(ma) {
 }
 
 function veTrang() {
-  dungBai();
+  dungBai(); dungBaiWS();
   const [, r = 'hom-nay', ma, pv] = location.hash.split('/').map(decodeURIComponent);
   if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
+  if (r === 'lam' && ma) { // Writing / Speaking: vào thẳng màn làm bài toàn màn hình
+    const d = deTheoMa(ma);
+    if (d && (d.loai === 'Writing' || d.loai === 'Speaking')) return moBaiWS(S, d, goc);
+  }
   if (r === 'lam' && pv) { // màn làm bài: toàn màn hình, không có thanh menu
     const d = deTheoMa(ma);
     if (d && laNL(d.loai)) return moBaiNL(S, d, pv, goc);

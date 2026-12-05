@@ -16,13 +16,18 @@ export function coNhap(maHS, d) {
 }
 export function trangThaiDe(S, d) {
   if (coNhap(S.hs.maHS, d)) return { k: 'do', chu: 'Đang làm dở' };
-  const n = baiCuaDe(d, S.baiNop).length;
+  const ds = baiCuaDe(d, S.baiNop), n = ds.length;
+  if (n && (d.loai === 'Writing' || d.loai === 'Speaking')) return { k: 'xong', chu: ds[0].trangThai === 'Đã chấm' ? 'Band ' + ds[0].diem : 'Chờ thầy chấm' };
   if (n) return { k: 'xong', chu: laNL(d.loai) ? 'Đã luyện ' + n + ' lần' : 'Đã nộp' };
   return { k: 'chua', chu: 'Chưa làm' };
 }
 export function moTaDe(d) {
   if (laNL(d.loai) && d.tt && d.tt.phan) return d.tt.phan.length + ' ' + TEN_PHAN[d.loai] + ' · ' + d.soCau + ' câu';
   if (d.loai === 'Kỹ năng') return 'Bài về nhà kỹ năng · ' + d.soCau + ' câu';
+  if ((d.loai === 'Writing' || d.loai === 'Speaking') && d.tt && d.tt.de) {
+    const ds = d.tt.de;
+    return d.loai + ' ' + ds.map((x) => x.phan).join(' + ') + (d.loai === 'Speaking' ? ' · ' + ds.reduce((s, x) => s + (x.soCau || 0), 0) + ' câu' : ' · ' + (d.tt.thoiGian || 0) + ' phút');
+  }
   return d.loai + ' · ' + d.soCau + ' câu';
 }
 export function theDe(S, d, noi) {

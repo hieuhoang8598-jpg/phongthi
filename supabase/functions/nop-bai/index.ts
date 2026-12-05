@@ -107,6 +107,62 @@ Deno.serve(async (req) => {
       return de;
     };
 
+    /** Đề Writing / Speaking: phần học viên xem (không có gợi ý chấm) */
+    const layDeWS = async (deId: string, kiemQuyen: boolean) => {
+      if (!/^[0-9a-f-]{36}$/.test(String(deId))) throw new Loi('Yêu cầu không hợp lệ.');
+      if (kiemQuyen) {
+        const { data } = await nguoi.from('de').select('id').eq('id', deId).limit(1);
+        if (!data?.length) throw new Loi('Đề này không còn mở cho em.', 403);
+      }
+      const { data: d } = await may.from('de').select('id, ma_de, khoa, loai, ten, pub:noi_dung->de').eq('id', deId).single();
+      if (!d || !d.pub || !['Writing', 'Speaking'].includes(d.loai)) throw new Loi('Đề này chưa sẵn sàng. Em báo thầy nhé.', 409);
+      return { ...d.pub, id: d.id, maKho: d.ma_de, tenKho: d.ten, khoa: d.khoa, loai: d.loai };
+    };
+
+    if (body.hanh_dong === 'nop_ws') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
+      const de = await layDeWS(body.de_id, true);
+      const dsDe = Array.isArray(de.de) ? de.de : [];
+      const bai = body.bai && typeof body.bai === 'object' ? body.bai : {};
+      const ghiAm: string[] = [];
+      let ketQua = '', phan = dsDe.map((x: any) => x.phan).filter(Boolean).join(' + ');
+      if (de.loai === 'Writing') {
+        let tong = 0;
+        const viet = dsDe.map((x: any) => {
+          const chu = String((bai.viet || {})[x.so] || '').slice(0, 20000);
+          const tu = (chu.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+          tong += tu;
+          return { so: x.so, phan: x.phan, chu, tu };
+        });
+        if (!viet.some((v: any) => v.tu > 0)) throw new Loi('Bài viết còn trống, em viết rồi mới nộp nhé.');
+        bai.viet = viet;
+        ketQua = viet.map((v: any) => (dsDe.length > 1 ? v.phan + ': ' : '') + v.tu + ' từ').join(' · ');
+      } else {
+        const tienTo = 'ghi/' + hs.ma_hs + '/';
+        let soCau = 0, daGhi = 0;
+        const noi = dsDe.map((x: any) => {
+          const cau = (x.cauHoi || []).map((c: any) => {
+            soCau++;
+            const g = ((bai.noi || {})[x.so] || {})[c.n] || {};
+            const khoa = typeof g.khoa === 'string' && g.khoa.startsWith(tienTo) && /^[a-z0-9/_.-]+$/i.test(g.khoa) ? g.khoa : '';
+            if (khoa) { daGhi++; ghiAm.push(khoa); }
+            return { n: c.n, part: c.part, khoa, giay: Math.max(0, Math.min(600, Math.round(Number(g.giay) || 0))) };
+          });
+          return { so: x.so, phan: x.phan, cau };
+        });
+        if (!daGhi) throw new Loi('Em chưa ghi âm câu nào.');
+        bai.noi = noi;
+        ketQua = daGhi + '/' + soCau + ' câu';
+      }
+      const { data: bn, error } = await may.from('bai_nop').insert({
+        ma_hs: hs.ma_hs, lop: hs.lop, khoa: de.khoa, de_id: de.id, ma_de: de.maKho, loai: de.loai, phan,
+        giay_lam: Math.max(0, Math.round(Number(body.giay_lam) || 0)), ket_qua: ketQua, trang_thai: 'Chưa chấm',
+        tra_loi: bai, ghi_am: ghiAm,
+      }).select('ma_bai, nop_luc').single();
+      if (error) throw new Loi('Chưa lưu được bài. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
+      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc });
+    }
+
     if (body.hanh_dong === 'nop') {
       if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
       const de = await layDeGoc(body.de_id, true);
@@ -126,12 +182,20 @@ Deno.serve(async (req) => {
     }
 
     if (body.hanh_dong === 'xem') {
-      let q = may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, tra_loi, nop_luc, giay_lam, loai').eq('ma_bai', String(body.ma_bai || '')).limit(1);
+      let q = may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, tra_loi, nop_luc, giay_lam, loai, phan, ket_qua, trang_thai, diem, nhan_xet, chi_tiet_diem, cham_luc').eq('ma_bai', String(body.ma_bai || '')).limit(1);
       if (!laThay) q = q.eq('ma_hs', hs!.ma_hs);
       const { data: bnDs } = await q;
       const bn = bnDs?.[0];
       if (!bn) throw new Loi('Không tìm thấy bài này.', 404);
       if (!bn.de_id) throw new Loi('Bài này nộp ở web cũ, chưa xem lại được trên web mới.', 409);
+      if (bn.loai === 'Writing' || bn.loai === 'Speaking') {
+        const daCham = bn.trang_thai === 'Đã chấm';
+        const ra: any = { ma_bai: bn.ma_bai, de_id: bn.de_id, loai: bn.loai, phan: bn.phan, ket_qua: bn.ket_qua, nop_luc: bn.nop_luc,
+          giay_lam: bn.giay_lam, trang_thai: bn.trang_thai, de: await layDeWS(bn.de_id, false), bai: bn.tra_loi || {} };
+        if (daCham || laThay) { ra.diem = bn.diem; ra.nhan_xet = bn.nhan_xet; ra.chi_tiet_diem = bn.chi_tiet_diem; ra.cham_luc = bn.cham_luc; }
+        else if (ra.bai) ra.bai = { viet: ra.bai.viet?.map((v: any) => ({ so: v.so, phan: v.phan, chu: v.chu, tu: v.tu })), noi: ra.bai.noi }; // chưa trả bài: không gửi phần chữa
+        return tra(req, ra);
+      }
       const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
       const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);
       const v = phamViNL_(de, pv);
