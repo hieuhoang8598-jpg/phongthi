@@ -45,10 +45,68 @@ async function chay(q) {
 }
 
 export async function layHocSinh() {
-  const ds = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa').limit(1));
+  // chưa chạy SQL hành trình (cột mới chưa có) → đọc như cũ, web vẫn chạy
+  const ds = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh').limit(1))
+    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa').limit(1)));
   if (!ds.length) throw new Error('Tài khoản này chưa gắn với học viên nào. Em nhắn thầy nhé.');
   const h = ds[0];
-  return { maHS: h.ma_hs, hoTen: h.ho_ten, lop: h.lop || '', khoa: h.khoa && h.khoa.length ? h.khoa : KHOA.slice() };
+  return { maHS: h.ma_hs, hoTen: h.ho_ten, lop: h.lop || '', khoa: h.khoa && h.khoa.length ? h.khoa : KHOA.slice(), khoaGoc: h.khoa || [],
+    mucTieu: h.muc_tieu != null ? Number(h.muc_tieu) : null, ngayThi: h.ngay_thi || null, anh: h.anh || null };
+}
+
+/* ---------- Hành trình học: mốc khóa + các lần thầy đánh giá ---------- */
+export async function layKhoaHoc() {
+  const ds = await chay(sb.from('khoa_hoc').select('ten, thu_tu, moc_band, moc_nen_tang').order('thu_tu'))
+    .catch(() => chay(sb.from('khoa_hoc').select('ten, thu_tu').order('thu_tu')));
+  return ds.map((k) => ({ ten: k.ten, thuTu: k.thu_tu, mocBand: k.moc_band != null ? Number(k.moc_band) : null, mocNenTang: k.moc_nen_tang != null ? Number(k.moc_nen_tang) : null }));
+}
+const soHoacNull = (x) => (x == null ? null : Number(x));
+export const docDanhGia = (d) => ({ id: d.id, maHS: d.ma_hs, khoa: d.khoa, lan: d.lan, ngay: d.ngay, nhanXet: d.nhan_xet || '',
+  l: soHoacNull(d.l), r: soHoacNull(d.r), w: soHoacNull(d.w), s: soHoacNull(d.s), overall: soHoacNull(d.overall),
+  nguPhap: soHoacNull(d.ngu_phap), nguAm: soHoacNull(d.ngu_am), tuVung: soHoacNull(d.tu_vung) });
+const COT_DG = 'id, ma_hs, khoa, lan, ngay, l, r, w, s, overall, ngu_phap, ngu_am, tu_vung, nhan_xet';
+/** Các lần thầy đánh giá (học viên: chỉ của mình; thầy: truyền mã HS) */
+export async function layDanhGia(maHS) {
+  let q = sb.from('danh_gia').select(COT_DG).order('ngay', { ascending: true }).order('tao_luc', { ascending: true });
+  if (maHS) q = q.eq('ma_hs', maHS);
+  return (await chay(q)).map(docDanhGia);
+}
+
+/* ---------- Ảnh đại diện ---------- */
+/** Đổi ảnh: 'google' | 'r2:anh/…' | 'chu:0'…'chu:5' → giá trị mới */
+export async function doiAnh(kieu) {
+  let r;
+  try { r = await sb.rpc('doi_anh', { kieu }); } catch (e) { throw loiMang(e); }
+  if (r.error) throw new Error(/[À-ỹ]/.test(r.error.message) ? r.error.message : 'Chưa đổi được ảnh. Em thử lại nhé.');
+  return r.data;
+}
+/** Tải ảnh (đã thu nhỏ) lên máy chủ tệp → khóa R2 */
+export async function taiAnh(blob) {
+  if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
+  let r;
+  try {
+    r = await fetch(R2_URL + '/anh', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': blob.type }, body: blob });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa tải được ảnh lên. Em thử lại nhé.');
+  return j.khoa;
+}
+/** Link xem ảnh đại diện lưu ở R2 → { khoa: url } */
+export async function linkAnh(dsKhoa) {
+  if (!dsKhoa.length || !R2_URL) return {};
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky-anh', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ khoa: dsKhoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  return r.ok ? j.links || {} : {};
+}
+/** Ảnh trong tài khoản Google đang đăng nhập (nếu có) */
+export async function anhGoogle() {
+  const { data } = await sb.auth.getUser().catch(() => ({ data: {} }));
+  const m = (data && data.user && data.user.user_metadata) || {};
+  const u = m.avatar_url || m.picture || '';
+  return /^https:\/\//.test(u) ? u : null;
 }
 
 /** Danh sách đề (chỉ phần tóm tắt, không tải nội dung đề) */
@@ -186,7 +244,8 @@ export const suaHocVien = (maHS, d) => goiQuanLy({ hanh_dong: 'sua_hs', ma_hs: m
 export const themLop = (ma, khoa) => goiQuanLy({ hanh_dong: 'them_lop', ma, khoa });
 export async function layHocVienThay() {
   const [hs, lop, bai, lan] = await Promise.all([
-    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id').order('ma_hs')),
+    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id, muc_tieu, ngay_thi, anh').order('ma_hs'))
+      .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id').order('ma_hs'))),
     chay(sb.from('lop').select('ma, khoa, dang_hoc').order('ma')),
     chay(sb.from('bai_nop').select('ma_hs, de_id').limit(50000)),
     chay(sb.rpc('lan_dang_nhap_cuoi')).catch(() => []),
@@ -215,4 +274,42 @@ export async function dongBoKhoDe() {
   if (!j) throw new Error('Máy chủ đồng bộ không trả lời. Thầy thử lại sau ít phút nhé.');
   if (!j.ok) throw new Error(String(j.error || 'Đồng bộ chưa được.').replace(/\s*\[.*\]$/, ''));
   return j.data;
+}
+
+/* ---------- Thầy: hành trình học ---------- */
+/** Sửa trực tiếp mục tiêu / ngày thi / ảnh của học viên (bảo mật theo dòng: chỉ thầy) */
+export async function suaHoSo(maHS, thay) {
+  const r = await chay(sb.from('hoc_sinh').update(thay).eq('ma_hs', maHS).select('ma_hs'));
+  if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+}
+const loiDG = (e) => {
+  const m = String((e && e.message) || e || '');
+  if (/band_hop_le/.test(m)) return new Error('Band phải từ 0 đến 9, bước 0.5 (vd 5.5).');
+  if (/thang_10/.test(m)) return new Error('Điểm Nhóm lửa phải từ 0 đến 10.');
+  if (/co_diem/.test(m)) return new Error('Thầy nhập ít nhất một điểm nhé.');
+  return e instanceof Error ? e : new Error(m);
+};
+const dongDG = (d) => ({ ma_hs: d.maHS, khoa: d.khoa, lan: d.lan, ngay: d.ngay, nhan_xet: d.nhanXet || '',
+  l: d.l, r: d.r, w: d.w, s: d.s, ngu_phap: d.nguPhap, ngu_am: d.nguAm, tu_vung: d.tuVung });
+/** Thêm (không có id) hoặc sửa 1 lần đánh giá */
+export async function luuDanhGia(d) {
+  try {
+    const q = d.id ? sb.from('danh_gia').update(dongDG(d)).eq('id', d.id) : sb.from('danh_gia').insert(dongDG(d));
+    const r = await chay(q.select(COT_DG));
+    if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+    return docDanhGia(r[0]);
+  } catch (e) { throw loiDG(e); }
+}
+/** Lưu một lúc nhiều lần đánh giá (nhập cả lớp) */
+export async function luuDanhGiaNhieu(ds) {
+  try { return (await chay(sb.from('danh_gia').insert(ds.map(dongDG)).select(COT_DG))).map(docDanhGia); }
+  catch (e) { throw loiDG(e); }
+}
+export async function xoaDanhGia(id) {
+  await chay(sb.from('danh_gia').delete().eq('id', id));
+}
+/** Đổi mốc của 1 khóa */
+export async function suaMocKhoa(ten, thay) {
+  const r = await chay(sb.from('khoa_hoc').update(thay).eq('ten', ten).select('ten'));
+  if (!r.length) throw new Error('Không lưu được mốc. Thầy kiểm tra đã chạy file SQL mới chưa.');
 }

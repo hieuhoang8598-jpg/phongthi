@@ -10,12 +10,15 @@ import { veKetQua } from './ket-qua.js';
 import { moBaiWS, dungBaiWS } from './lam-ws.js';
 import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
+import { veTienTrinh, quenTienTrinh } from './tien-trinh.js';
+import { avatarLua } from './avatar.js';
+import { moHoSo } from './ho-so-em.js';
 
 const S = { hs: null, khoa: '', de: [], baiNop: [], lua: null, luaTrai: null };
 const goc = document.getElementById('app');
 
 const TRANG = [
-  ['#/hom-nay', 'Hôm nay'], ['#/kho-de', 'Kho đề'], ['#/tien-trinh', 'Tiến trình cá nhân'], ['#/lop', 'Lớp mình'],
+  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'],
 ];
 
 /* ---------- Đăng nhập ---------- */
@@ -67,12 +70,10 @@ function thanhTren() {
     h('a', { href: '#/hom-nay', 'aria-label': 'Trang chủ' }, h('img', { src: 'img/logo-ngang_nen-sang.png', alt: 'Lớp thầy Hiếu' })),
     h('nav', { class: 'menu', 'aria-label': 'Mục chính' }, TRANG.map(([href, chu]) => h('a', { href, 'aria-current': href === hien ? 'page' : null }, chu))),
     chonKhoa,
-    h('button', { class: 'ai', type: 'button', title: 'Đăng xuất', onclick: async () => {
-      if (!confirm('Em muốn đăng xuất?')) return;
-      await dangXuat(); location.hash = ''; veDangNhap();
-    } },
-      h('span', { class: 'anh', 'aria-hidden': 'true' }, chuTat(S.hs.hoTen)),
-      h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, (S.hs.lop || S.khoa) + ' · Đăng xuất')))));
+    h('button', { class: 'ai', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': 'Hồ sơ của em: ' + S.hs.hoTen + ', ' + S.lua.ten + ', ' + S.lua.cui + ' củi',
+      onclick: () => moHoSo(S, veTrang) },
+      avatarLua({ hoTen: S.hs.hoTen, anh: S.hs.anh, cap: S.lua.cap, phanTram: S.lua.phanTram, kichThuoc: 46 }),
+      h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, S.lua.ten + ' · ' + S.lua.cui + ' củi')))));
 }
 
 function deTheoMa(ma) {
@@ -99,14 +100,15 @@ function veTrang() {
     if (laNL(d.loai)) return veChonPhamVi(S, d, noi);
   }
   if (r === 'kho-de') return veKhoDe(S, noi);
+  if (r === 'tien-trinh') return veTienTrinh(S, noi, ma);
   if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
   noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },
-    h('p', { class: 'trong' }, 'Phần này thầy đang làm, em quay lại sau nhé. ', h('a', { href: '#/hom-nay' }, 'Về trang Hôm nay'))));
+    h('p', { class: 'trong' }, 'Phần này thầy đang làm, em quay lại sau nhé. ', h('a', { href: '#/hom-nay' }, 'Về trang Today'))));
 }
 
 async function taiDuLieu() {
   const [hs, de, baiNop, luaTrai] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop()]);
-  S.hs = hs; S.de = de; S.baiNop = baiNop; S.luaTrai = luaTrai;
+  S.hs = hs; S.de = de; S.baiNop = baiNop; S.luaTrai = luaTrai; quenTienTrinh();
   S.lua = tinhLua(baiNop);
   let nho = ''; try { nho = localStorage.getItem('plb:khoa:' + hs.maHS) || ''; } catch (e) { }
   S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];

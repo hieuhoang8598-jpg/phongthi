@@ -1,6 +1,8 @@
 // Trang "Hôm nay": dải ngọn lửa, bài cần làm, bài vừa chấm, band gần đây, lửa trại lớp.
 import { h, svg, THU, ngayNgan, luc, so, tenGoi, chuKyNang } from './giao-dien.js';
-import { hinhLua, NEN_CAP, QUANG } from './ngon-lua.js';
+import { NEN_CAP } from './ngon-lua.js';
+import { avatarLua } from './avatar.js';
+import { moDoiAnh } from './ho-so-em.js';
 import { LUA } from './cau-hinh.js';
 import { laNL, laFull } from './lua.js';
 
@@ -41,13 +43,16 @@ export function theDe(S, d, noi) {
     h('span', { class: 'nut' + (noi ? ' chinh' : ''), 'aria-hidden': 'true' }, st.k === 'do' ? 'Làm tiếp' : st.k === 'xong' ? 'Làm lại' : 'Bắt đầu'));
 }
 
-function daiLua(L) {
+function daiLua(L, S) {
   const toi = L.cap >= 5;
   const nen = NEN_CAP[L.cap - 1];
   return h('section', { class: 'dai-lua' + (toi ? ' toi' : ''), style: 'background:' + nen, 'aria-labelledby': 'h-lua' },
     h('div', { class: 'khung' },
       h('div', { class: 'tren' },
-        h('div', { class: 'vong', style: 'box-shadow:' + QUANG[L.cap - 1] }, svg(hinhLua(L.cap))),
+        h('div', { class: 'vong-anh' },
+          avatarLua({ hoTen: S.hs.hoTen, anh: S.hs.anh, cap: L.cap, phanTram: L.phanTram, kichThuoc: 230,
+            nhan: 'Ảnh của em trong khung lửa cấp ' + L.cap + ' ' + L.ten + ', ' + L.phanTram + '% tới cấp sau' }),
+          h('button', { class: 'nut-chu', type: 'button', onclick: () => moDoiAnh(S, () => window.dispatchEvent(new HashChangeEvent('hashchange'))) }, 'Đổi ảnh')),
         h('div', { class: 'giua' },
           h('p', { class: 'nhan-nho' }, 'Ngọn lửa của em · cấp ' + L.cap + '/6'),
           h('h2', { id: 'h-lua' }, L.ten),
@@ -133,7 +138,7 @@ export function veTrangChu(S, noi) {
     : 'Chào ' + tenGoi(S.hs.hoTen) + ', em làm hết bài về nhà rồi';
 
   noi.replaceChildren(
-    daiLua(L),
+    daiLua(L, S),
     h('div', { class: 'khung hai-cot' },
       h('section', { class: 'cot-chinh', 'aria-labelledby': 'h-homnay' },
         h('div', null,
