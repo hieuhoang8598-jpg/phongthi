@@ -36,14 +36,20 @@ function dongBo_(gioiHan, docLaiHet) {
     const sh = ensureSheet_(ss, CONFIG.SHEET_KHO, HEADERS.KhoDe);
     ensureHeaders_(sh, HEADERS.KhoDe);
     const cu = {};
-    readTable_(CONFIG.SHEET_KHO).forEach(function (r) { if (r.FileId) cu[r.FileId] = r; });
+    readTable_(CONFIG.SHEET_KHO).forEach(function (r) { if (r.FileId) cu[r.FileId + '|' + r.Khoa] = r; });
 
     const kho = getKhoFolder_();
+    // Thư mục "Chung" (nếu thầy tạo): mỗi file trong đó tự có mặt ở MỌI khóa, như thể có lối tắt ở từng khóa
+    const itChung = kho.getFoldersByName(CONFIG.KHO_CHUNG), fChung = itChung.hasNext() ? itChung.next() : null;
+    const conChung = function (nhom) { if (!fChung) return null; const i = fChung.getFoldersByName(nhom); return i.hasNext() ? i.next() : null; };
+    const daDoc = {}; // file chung đã đọc ở khóa trước trong lượt này → dùng lại, không đọc lại
     const rows = [];
     CONFIG.KHOA.forEach(function (khoa) {
       const fK = getSubFolder_(kho, khoa);
       CONFIG.NHOM.forEach(function (nhom) {
-        const it = getSubFolder_(fK, nhom).getFiles();
+        [getSubFolder_(fK, nhom), conChung(nhom)].forEach(function (thuMuc, laChung) {
+        if (!thuMuc) return;
+        const it = thuMuc.getFiles();
         while (it.hasNext()) {
           const loiTat = it.next();
           let f = loiTat;
@@ -53,7 +59,7 @@ function dongBo_(gioiHan, docLaiHet) {
           }
           const laNLf = laFileNL_(f.getMimeType());
           if (f.isTrashed() || !(laFileDe_(f.getMimeType()) || laNLf)) continue;
-          const id = loiTat.getId(), mod = f.getLastUpdated().getTime(), old = cu[id];
+          const id = loiTat.getId(), mod = f.getLastUpdated().getTime(), old = cu[id + '|' + khoa];
           const ten = loiTat.getName().replace(/\.(xlsx|xls|docx)$/i, '').trim();
           const m = ten.match(/^(\S+)\s+(.+)$/);
           const row = {
@@ -63,6 +69,8 @@ function dongBo_(gioiHan, docLaiHet) {
           if (old && Number(old.Modified) === mod && old.Khoa === khoa && old.Nhom === nhom && !(laNLf && !banNLMoi_(old.Data) && (docLaiHet || norm_(old.Loi) || !Number(old.SoCau)))) {
             row.SoCau = old.SoCau; row.CapNhat = old.CapNhat; row.Loi = old.Loi; row.Data = old.Data;
             row.Loai = old.Loai; row.Cache = old.Cache; if (laNLf && norm_(old.MaDe)) { row.MaDe = old.MaDe; row.Ten = old.Ten; }
+          } else if (laChung && daDoc[id] && daDoc[id].Modified === mod) { // file chung vừa đọc cho khóa trước
+            ['MaDe', 'Ten', 'SoCau', 'CapNhat', 'Loi', 'Data', 'Loai', 'Cache'].forEach(function (h) { row[h] = daDoc[id][h]; });
           } else if (Date.now() - batDau > gioiHan) { // hết giờ: giữ bản cũ (nếu có), lần sau đọc tiếp
             conLai++;
             if (old) {
@@ -96,8 +104,10 @@ function dongBo_(gioiHan, docLaiHet) {
           const maCu = dsMaCu_(old && old.MaCu);
           if (old && norm_(old.MaDe) && norm_(old.MaDe) !== row.MaDe && maCu.indexOf(norm_(old.MaDe)) === -1) maCu.push(norm_(old.MaDe));
           row.MaCu = maCu.filter(function (x) { return x !== row.MaDe; }).join(', ');
+          if (laChung) daDoc[id] = row;
           rows.push(row);
         }
+        });
       });
     });
 
