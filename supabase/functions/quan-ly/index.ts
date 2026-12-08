@@ -152,6 +152,48 @@ Deno.serve(async (req) => {
       return tra(req, { ok: true });
     }
 
+    // ---- Thầy "Tải đề lên" trên web: trình duyệt đã đọc file, máy chủ chỉ kiểm tra và lưu ----
+    if (body.hanh_dong === 'luu_de') {
+      const maDe = String(body.ma_de || '').trim();
+      if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(maDe)) throw new Loi('Mã đề chỉ gồm chữ, số, dấu chấm, gạch ngang (VD V9-T4-R).');
+      const loai = String(body.loai || '');
+      if (!['Reading', 'Listening', 'Writing', 'Speaking'].includes(loai)) throw new Loi('Web mới chỉ nhận đề Reading, Listening, Writing, Speaking.');
+      const nhom = body.nhom === 'Practice' ? 'Practice' : 'Bài về nhà';
+      const dsKhoa = (Array.isArray(body.khoa) ? body.khoa : []).map(String).filter((k: string) => KHOA_HOC.includes(k));
+      if (!dsKhoa.length) throw new Loi('Thầy chọn ít nhất một khóa nhé.');
+      if (body.chi_kiem) { // hỏi trước khi tải file: mã đề này đã có ở khóa nào chưa
+        const { data: co } = await may.from('de').select('khoa').eq('ma_de', maDe).in('khoa', dsKhoa);
+        return tra(req, { trung: (co || []).map((d: any) => d.khoa) });
+      }
+      const congKhai = body.cong_khai && typeof body.cong_khai === 'object' ? body.cong_khai : null;
+      const rieng = body.rieng && typeof body.rieng === 'object' ? body.rieng : null;
+      if (!congKhai || !rieng || dsKhoa.some((k: string) => !congKhai[k] || typeof congKhai[k] !== 'object')) throw new Loi('Thiếu nội dung đề.');
+      if (JSON.stringify(body).length > 12 * 1024 * 1024) throw new Loi('Đề quá lớn (nhiều ảnh nặng). Thầy thu nhỏ ảnh trong file Word rồi tải lại nhé.');
+      const fileGoc = String(body.file_goc || '');
+      if (fileGoc && !/^tai\/goc\/[0-9-]{7}\/[0-9a-f-]{36}\.docx$/.test(fileGoc)) throw new Loi('Yêu cầu không hợp lệ.');
+      const soCau = Math.max(0, Math.min(500, Number(body.so_cau) || 0));
+      const ten = String(body.ten || '').slice(0, 200), loi = String(body.loi || '').slice(0, 2000);
+      const { data: cuDs } = await may.from('de').select('id, khoa, mo, loi, file_id').eq('ma_de', maDe).in('khoa', dsKhoa);
+      const cuTheoKhoa: Record<string, any> = Object.fromEntries((cuDs || []).map((d: any) => [d.khoa, d]));
+      const trung = dsKhoa.filter((k: string) => cuTheoKhoa[k]);
+      if (trung.length && !body.ghi_de) return tra(req, { trung });
+      const bay = new Date().toISOString(), ketQua: string[] = [];
+      for (const k of dsKhoa) {
+        const cu = cuTheoKhoa[k];
+        const dong: Record<string, unknown> = { ma_de: maDe, khoa: k, loai, nhom, ten, so_cau: soCau, loi, noi_dung: congKhai[k],
+          file_id: fileGoc || null, file_sua_luc: bay, cap_nhat: bay };
+        // tải lên = muốn giao đề: luôn Mở (kể cả khi thay bản cũ đang Đóng), miễn là đọc được câu hỏi
+        dong.mo = soCau > 0;
+        const r = cu ? await may.from('de').update(dong).eq('id', cu.id).select('id') : await may.from('de').insert(dong).select('id');
+        if (r.error || !r.data?.length) throw new Loi('Chưa lưu được đề (khóa ' + k + '). Thầy thử lại nhé.', 500);
+        const id = r.data[0].id;
+        const r2 = await may.from('de_dap_an').upsert({ de_id: id, dap_an: rieng }, { onConflict: 'de_id' });
+        if (r2.error) throw new Loi('Chưa lưu được đáp án (khóa ' + k + '). Thầy thử lại nhé.', 500);
+        ketQua.push(k);
+      }
+      return tra(req, { ok: true, khoa: ketQua });
+    }
+
     throw new Loi('Yêu cầu không hợp lệ.');
   } catch (e) {
     const l = e instanceof Loi ? e : new Loi('Máy chủ gặp lỗi. Thầy thử lại sau ít phút nhé.', 500);

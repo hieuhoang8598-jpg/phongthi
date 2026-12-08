@@ -562,6 +562,14 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
   .ht-nhan { margin-bottom: 4px; }
 }
 
+/* Trang thầy · Tải đề lên */
+.tai-de { display: flex; flex-direction: column; gap: 16px; background: var(--trang); border: 1px solid var(--ke); border-radius: var(--bo-2); padding: 20px 24px; margin-bottom: 20px; }
+.tai-de-vung { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 28px 16px; border: 2px dashed var(--ke); border-radius: var(--bo-2); cursor: pointer; }
+.tai-de-vung:hover, .tai-de-vung:focus-visible, .tai-de-vung.dang-keo { border-color: var(--cam); background: rgba(240, 106, 26, .06); }
+.tai-de-vung .phu { font-size: 14px; }
+.tai-de-the { border: 1px solid var(--ke); border-radius: 12px; padding: 12px 16px; }
+.tai-de-the.hong { border-color: var(--sai); }
+
 /* ===== Materials (học liệu) ===== */
 .hl-quy-tac { margin: 10px 0 0; display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--trang); border: 1px solid var(--ke); font-size: 14px; color: var(--chu-phu); }
 .hl-quy-tac b, .hl-quy-tac code { color: var(--den); }

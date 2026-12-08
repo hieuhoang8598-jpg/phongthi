@@ -8,6 +8,8 @@
 //   POST /ky-ghi {khoa}            Link nghe lại bản ghi: chỉ chính học viên đó hoặc thầy.
 //   POST /anh  (thân = ảnh)        Học viên tải ảnh đại diện lên. Cần đăng nhập; lưu vào anh/<mã HS>/….
 //   POST /ky-anh {khoa}            Link xem ảnh đại diện (học viên hoặc thầy đã đăng nhập).
+//   POST /day-de (thân = file)     Thầy "Tải đề lên" trên web: audio / ảnh đề / file Word gốc. Chỉ thầy; lưu vào tai/<loại>/….
+//   POST /ky-thay {khoa}           Link tải file đề (tai/…) cho thầy (VD tải lại file Word gốc).
 //   POST /hl   (thân = PDF)        Thầy tải học liệu lên → hl/<uuid>.pdf.
 //   POST /ky-hl {id}               Link xem / tải học liệu: Supabase (bảo mật theo dòng) quyết định; học viên chưa tới ngày mở thì từ chối.
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
@@ -69,6 +71,12 @@ async function linkKy(url, KHOA_DAY, khoa) {
   return { url: url.origin + '/f/' + khoa.split('/').map(encodeURIComponent).join('/') + '?h=' + h + '&s=' + s, han: h };
 }
 
+const DE_TOI_DA = 95 * 1024 * 1024; // file đề thầy tải lên (audio cả đề ~ 20–50 MB)
+const LOAI_DE = {
+  'audio/mpeg': ['audio', 'mp3'], 'audio/mp3': ['audio', 'mp3'], 'audio/mp4': ['audio', 'm4a'], 'audio/x-m4a': ['audio', 'm4a'], 'audio/wav': ['audio', 'wav'], 'audio/x-wav': ['audio', 'wav'],
+  'image/png': ['anh', 'png'], 'image/jpeg': ['anh', 'jpg'], 'image/gif': ['anh', 'gif'], 'image/webp': ['anh', 'webp'], 'image/bmp': ['anh', 'bmp'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['goc', 'docx'],
+};
 const khoaHopLe = (k) => /^[a-z0-9][a-z0-9/_.-]{2,200}$/i.test(k) && !k.includes('..');
 
 export default {
@@ -175,6 +183,43 @@ export default {
       if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
       if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
       if (!ai.thay && !ai.maHS) return json(req, { loi: 'Tài khoản này chưa xem được ảnh.' }, 403);
+      const links = {};
+      for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
+      return json(req, { links });
+    }
+
+    // ---- Thầy tải file đề lên (Trang thầy · Kho đề · Tải đề lên) ----
+    if (url.pathname === '/day-de' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Thầy cần đăng nhập.' }, 401);
+      const loai = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!LOAI_DE[loai]) return json(req, { loi: 'Loại file này chưa nhận (chỉ mp3 / m4a / wav, ảnh, file Word .docx).' }, 400);
+      if (Number(req.headers.get('content-length') || 0) > DE_TOI_DA) return json(req, { loi: 'File lớn hơn 95 MB, thầy nén nhỏ lại giúp em.' }, 413);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Thầy đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Thầy thử lại nhé.' }, 502);
+      if (!ai.thay) return json(req, { loi: 'Chỉ thầy tải đề lên được.' }, 403);
+      const du = await req.arrayBuffer();
+      if (!du.byteLength) return json(req, { loi: 'File trống.' }, 400);
+      if (du.byteLength > DE_TOI_DA) return json(req, { loi: 'File lớn hơn 95 MB, thầy nén nhỏ lại giúp em.' }, 413);
+      const [thuMuc, duoi] = LOAI_DE[loai];
+      if (thuMuc === 'anh' && !laAnhThat(new Uint8Array(du, 0, Math.min(16, du.byteLength)), loai) && loai !== 'image/gif' && loai !== 'image/bmp') return json(req, { loi: 'File này không phải ảnh.' }, 400);
+      const khoa = 'tai/' + thuMuc + '/' + new Date().toISOString().slice(0, 7) + '/' + crypto.randomUUID() + '.' + duoi;
+      await env.KHO.put(khoa, du, { httpMetadata: { contentType: loai, cacheControl: 'private, max-age=86400' } });
+      return json(req, { khoa, size: du.byteLength });
+    }
+
+    // ---- Link tải file đề cho thầy (VD file Word gốc) ----
+    if (url.pathname === '/ky-thay' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Thầy cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const ds = (Array.isArray(body.khoa) ? body.khoa : [body.khoa]).map(String).slice(0, 60);
+      if (!ds.length || !ds.every((k) => khoaHopLe(k) && k.startsWith('tai/'))) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Thầy đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Thầy thử lại nhé.' }, 502);
+      if (!ai.thay) return json(req, { loi: 'Chỉ thầy tải được file này.' }, 403);
       const links = {};
       for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
       return json(req, { links });
