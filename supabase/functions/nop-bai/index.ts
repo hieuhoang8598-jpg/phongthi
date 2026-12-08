@@ -189,12 +189,17 @@ Deno.serve(async (req) => {
     }
 
     if (body.hanh_dong === 'xem') {
-      let q = may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, tra_loi, nop_luc, giay_lam, loai, phan, ket_qua, trang_thai, diem, nhan_xet, chi_tiet_diem, cham_luc').eq('ma_bai', String(body.ma_bai || '')).limit(1);
+      let q = may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, tra_loi, nop_luc, giay_lam, loai, phan, ket_qua, trang_thai, diem, nhan_xet, chi_tiet_diem, cham_luc, link_bai').eq('ma_bai', String(body.ma_bai || '')).limit(1);
       if (!laThay) q = q.eq('ma_hs', hs!.ma_hs);
       const { data: bnDs } = await q;
       const bn = bnDs?.[0];
       if (!bn) throw new Loi('Không tìm thấy bài này.', 404);
-      if (!bn.de_id) throw new Loi('Bài này nộp ở web cũ, chưa xem lại được trên web mới.', 409);
+      if (!bn.de_id || ((bn.loai === 'Writing' || bn.loai === 'Speaking') && !bn.tra_loi)) { // bài chuyển từ web cũ
+        const daCham = bn.trang_thai === 'Đã chấm';
+        return tra(req, { cu: true, ma_bai: bn.ma_bai, loai: bn.loai, ma_de: bn.ma_de, phan: bn.phan, ket_qua: bn.ket_qua, nop_luc: bn.nop_luc,
+          giay_lam: bn.giay_lam, trang_thai: bn.trang_thai, link_bai: bn.link_bai || '',
+          diem: daCham || laThay ? bn.diem : '', nhan_xet: daCham || laThay ? bn.nhan_xet : '' });
+      }
       if (bn.loai === 'Writing' || bn.loai === 'Speaking') {
         const daCham = bn.trang_thai === 'Đã chấm';
         const ra: any = { ma_bai: bn.ma_bai, de_id: bn.de_id, loai: bn.loai, phan: bn.phan, ket_qua: bn.ket_qua, nop_luc: bn.nop_luc,
