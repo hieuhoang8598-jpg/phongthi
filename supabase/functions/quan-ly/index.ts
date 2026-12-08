@@ -53,12 +53,35 @@ Deno.serve(async (req) => {
       const { data: t } = await may.from('thay').select('email').ilike('email', email).limit(1);
       if (t?.length) throw new Loi('Email này là tài khoản thầy.');
     };
+    /** Tài khoản đăng nhập có email này nhưng KHÔNG gắn học viên nào, cũng không phải thầy
+     *  (VD: email từng thử rồi xóa học viên, hoặc em tự đăng nhập Google trước khi thầy nhập email) → trả id, còn lại trả null */
+    const taiKhoanMoCoi = async (email: string): Promise<string | null> => {
+      let id: string | null = null;
+      for (let trang = 1; trang <= 20 && !id; trang++) {
+        const { data, error } = await may.auth.admin.listUsers({ page: trang, perPage: 1000 });
+        if (error) return null;
+        const ds = data?.users || [];
+        id = ds.find((x: any) => String(x.email || '').toLowerCase() === email)?.id || null;
+        if (ds.length < 1000) break;
+      }
+      if (!id) return null;
+      const { data: hs } = await may.from('hoc_sinh').select('ma_hs').eq('user_id', id).limit(1);
+      if (hs?.length) return null;
+      const { data: t } = await may.from('thay').select('email').eq('user_id', id).limit(1);
+      if (t?.length) return null;
+      return id;
+    };
+    const loiTrung = (m: string) => /already|registered|exists/i.test(m);
     /** Tạo tài khoản đăng nhập với email đã xác nhận (Google sẽ tự gắn vào) */
     const taoTaiKhoan = async (email: string, maHS: string) => {
       const r = await may.auth.admin.createUser({ email, email_confirm: true, app_metadata: { vai: 'hoc_sinh', ma_hs: maHS } });
       if (r.error) {
-        if (/already|registered|exists/i.test(r.error.message)) throw new Loi('Email này đã có tài khoản khác trên hệ thống.');
-        throw new Loi('Chưa tạo được tài khoản: ' + r.error.message, 500);
+        if (!loiTrung(r.error.message)) throw new Loi('Chưa tạo được tài khoản: ' + r.error.message, 500);
+        const id = await taiKhoanMoCoi(email); // tài khoản cũ bỏ không → dùng lại cho em này
+        if (!id) throw new Loi('Email này đã có tài khoản khác trên hệ thống.');
+        const u = await may.auth.admin.updateUserById(id, { email_confirm: true, app_metadata: { vai: 'hoc_sinh', ma_hs: maHS }, ban_duration: 'none' });
+        if (u.error) throw new Loi('Chưa gắn được tài khoản: ' + u.error.message, 500);
+        return id;
       }
       return r.data.user!.id;
     };
@@ -108,8 +131,12 @@ Deno.serve(async (req) => {
           if (!email) throw new Loi('Thầy không xóa email được (em sẽ không đăng nhập được). Muốn khóa thì bấm Cho nghỉ học.');
           await kiemEmailTrung(email, userId);
           if (userId) {
-            const r = await may.auth.admin.updateUserById(userId, { email, email_confirm: true });
-            if (r.error) throw new Loi(/already|registered|exists/i.test(r.error.message) ? 'Email này đã có tài khoản khác trên hệ thống.' : 'Chưa đổi được email: ' + r.error.message, 400);
+            let r = await may.auth.admin.updateUserById(userId, { email, email_confirm: true });
+            if (r.error && loiTrung(r.error.message)) { // email đang nằm ở tài khoản bỏ không → xóa tài khoản đó rồi đổi
+              const moCoi = await taiKhoanMoCoi(email);
+              if (moCoi) { await may.auth.admin.deleteUser(moCoi); r = await may.auth.admin.updateUserById(userId, { email, email_confirm: true }); }
+            }
+            if (r.error) throw new Loi(loiTrung(r.error.message) ? 'Email này đã có tài khoản khác trên hệ thống.' : 'Chưa đổi được email: ' + r.error.message, 400);
           } else userId = await taoTaiKhoan(email, maHS);
           sua.email = email; sua.user_id = userId;
         }
