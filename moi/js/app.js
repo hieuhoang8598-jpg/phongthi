@@ -13,12 +13,13 @@ import { MAU_KHOA } from './cau-hinh.js';
 import { veTienTrinh, quenTienTrinh } from './tien-trinh.js';
 import { avatarLua } from './avatar.js';
 import { moHoSo } from './ho-so-em.js';
+import { veHocLieu } from './hoc-lieu.js';
 
 const S = { hs: null, khoa: '', de: [], baiNop: [], lua: null, luaTrai: null };
 const goc = document.getElementById('app');
 
 const TRANG = [
-  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'],
+  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'], ['#/hoc-lieu', 'Materials'],
 ];
 
 /* ---------- Đăng nhập ---------- */
@@ -101,6 +102,7 @@ function veTrang() {
   }
   if (r === 'kho-de') return veKhoDe(S, noi);
   if (r === 'tien-trinh') return veTienTrinh(S, noi, ma);
+  if (r === 'hoc-lieu') return veHocLieu(S, noi);
   if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
   noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },
     h('p', { class: 'trong' }, 'Phần này thầy đang làm, em quay lại sau nhé. ', h('a', { href: '#/hom-nay' }, 'Về trang Today'))));

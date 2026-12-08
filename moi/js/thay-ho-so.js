@@ -112,7 +112,8 @@ function veForm(noi) {
         h('div', { class: 'o', style: 'flex:1;min-width:110px' }, h('label', { for: 'hs-mt' }, 'Band mục tiêu'), mt),
         h('div', { class: 'o', style: 'flex:1.4;min-width:150px' }, h('label', { for: 'hs-nt' }, 'Ngày thi (không bắt buộc)'), nt)),
       nut,
-      h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Mục tiêu thấp hơn 7.0 thì thẻ dừng ở mục tiêu; cao hơn thì thêm điểm Mục tiêu sau mốc Bùng cháy. Ngày thi trống thì không hiện.')));
+      h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Mục tiêu thấp hơn 7.0 thì thẻ dừng ở mục tiêu; cao hơn thì thêm điểm Mục tiêu sau mốc Bùng cháy. Ngày thi trống thì không hiện.')),
+      oXemThem(hs));
     return;
   }
   const moi = dang === 'moi', d = moi ? {} : dang;
@@ -165,4 +166,23 @@ function veForm(noi) {
     h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Nhóm lửa chấm Ngữ pháp · Ngữ âm · Từ vựng thang 10; các khóa khác và lần Thi thật chấm band 4 kỹ năng.')));
   veDiem();
   chonLan.focus();
+}
+
+/** Học liệu: em xin thì thầy cho xem thêm khóa khác */
+function oXemThem(hs) {
+  if (!('khoa_hoc_lieu' in hs)) return null; // chưa chạy SQL học liệu
+  const cua = new Set(hs.khoa || []), them = new Set(hs.khoa_hoc_lieu || []);
+  const hop = h('div', { class: 'chon-khoa' });
+  const ve = () => hop.replaceChildren(...KHOA.filter((k) => !cua.has(k)).map((k) => h('label', { class: them.has(k) ? 'chon' : '' },
+    h('input', { type: 'checkbox', checked: them.has(k), onchange: async (e) => {
+      if (e.target.checked) them.add(k); else them.delete(k);
+      try { await suaHoSo(hs.ma_hs, { khoa_hoc_lieu: [...them] }); hs.khoa_hoc_lieu = [...them]; bao((e.target.checked ? 'Đã mở' : 'Đã đóng') + ' học liệu ' + k + ' cho ' + hs.ho_ten + '.', 3); }
+      catch (er) { bao(er.message, 6); if (e.target.checked) them.delete(k); else them.add(k); }
+      ve();
+    } }), k)));
+  ve();
+  return h('div', { style: 'border-top:1px solid var(--ke);margin-top:18px;padding-top:16px;display:flex;flex-direction:column;gap:8px' },
+    h('h2', { style: 'margin:0;font-family:var(--f-tieu-de);font-weight:900;font-size:24px' }, 'Cho xem thêm học liệu'),
+    h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Mặc định em chỉ thấy Materials của khóa mình. Em xin thì thầy tick khóa muốn mở:'),
+    cua.size >= KHOA.length || !cua.size ? h('p', { class: 'mo', style: 'margin:0' }, 'Em đã thấy học liệu của mọi khóa.') : hop);
 }

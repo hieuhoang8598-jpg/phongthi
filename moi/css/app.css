@@ -569,3 +569,46 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .tai-de-vung .phu { font-size: 14px; }
 .tai-de-the { border: 1px solid var(--ke); border-radius: 12px; padding: 12px 16px; }
 .tai-de-the.hong { border-color: var(--sai); }
+
+/* ===== Materials (học liệu) ===== */
+.hl-quy-tac { margin: 10px 0 0; display: inline-flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 8px 14px; border-radius: 12px; background: var(--trang); border: 1px solid var(--ke); font-size: 14px; color: var(--chu-phu); }
+.hl-quy-tac b, .hl-quy-tac code { color: var(--den); }
+.hl-quy-tac code { font-weight: 700; }
+.hl-quy-tac.den { display: flex; background: var(--den); border-color: var(--den); color: #D8CCC2; margin: 0; }
+.hl-quy-tac.den b { color: var(--trang); }
+.hl-quy-tac.den code { color: #FFA066; }
+.hl-quy-tac.den code.trang { color: var(--trang); font-weight: 400; }
+.hl-gach { color: #CBBFB3; margin: 0 4px; }
+.hl-toi { background: var(--den); color: var(--trang); border-radius: 26px; padding: 26px 28px; display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+.hl-toi h2 { margin: 4px 0 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 38px; line-height: 1; }
+.hl-the-file { background: var(--trang); color: var(--den); border-radius: 18px; padding: 14px 16px; display: flex; gap: 14px; align-items: center; min-width: 260px; }
+.hl-pdf { width: 46px; height: 56px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px; background: #FBE3E1; color: #8E2A22; flex: none; }
+.hl-pdf.SL { width: 58px; height: 44px; background: var(--cam-nhat); color: var(--cam-dam); }
+.hl-nhom { display: flex; flex-direction: column; gap: 10px; }
+.hl-nhom h2 { margin: 0; font-size: 20px; display: flex; align-items: center; gap: 10px; }
+.hl-nhom h2 .ky-nang-nho { width: 32px; height: 32px; border-radius: 8px; font-size: 20px; }
+.hl-ds { background: var(--trang); border: 1px solid var(--ke); border-radius: 20px; overflow: hidden; }
+.hl-dong { display: flex; gap: 14px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--ke-2); flex-wrap: wrap; }
+.hl-dong:first-child { border-top: 0; }
+.hl-dong.khoa { opacity: .7; }
+.hl-dong.toi { background: var(--nen); }
+.hl-ma { font-family: var(--f-tieu-de); font-weight: 800; font-size: 18px; width: 92px; flex: none; }
+.hl-ten { flex: 1 1 240px; min-width: 0; }
+.hl-nhan-toi { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--den); color: var(--trang); font-size: 12px; font-weight: 600; }
+.hl-da-xem { margin-left: 8px; font-size: 12px; color: var(--ok); font-weight: 600; }
+.hl-nut { display: inline-flex; gap: 6px; align-items: center; }
+.hl-tha { border: 2px dashed var(--cam); border-radius: 22px; background: var(--trang); padding: 22px 24px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; cursor: pointer; }
+.hl-tha.keo { background: var(--cam-nhat); }
+.hl-tha-icon { width: 56px; height: 56px; border-radius: 16px; background: var(--cam-nhat); color: var(--cam-dam); display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 700; flex: none; }
+.hl-cho { display: flex; flex-direction: column; gap: 10px; }
+.nut-x { border: 0; background: none; color: var(--chu-mo); font-size: 18px; cursor: pointer; min-width: 32px; min-height: 32px; border-radius: 8px; }
+.nut-x:hover { background: var(--ke-2); color: var(--sai); }
+.hl-quy-tac code { font-family: inherit; }
+.hl-thay { display: flex; flex-direction: column; gap: 16px; }
+.hl-thay .tieu-de-trang { margin: 0; }
+@media (max-width: 640px) {
+  .hl-gach { flex-basis: 100%; height: 0; overflow: hidden; }
+  .hl-toi { padding: 22px 20px; }
+  .hl-toi h2 { font-size: 30px; }
+  .hl-the-file { min-width: 0; flex: 1 1 100%; }
+}
