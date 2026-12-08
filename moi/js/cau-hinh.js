@@ -6,7 +6,7 @@ export const SB_KHOA = 'sb_publishable_5_FahRY_kBo2IcKVZwLNOA_rouw5FaP';
 // Máy chủ tệp (Cloudflare Worker): audio, ảnh, ghi âm. Điền sau khi Worker được đẩy lên lần đầu.
 export const R2_URL = 'https://phong-lam-bai-tep.hieuhoang8598.workers.dev';
 /** Apps Script bản thử (đọc đề từ Drive): nút Đồng bộ kho đề trên Trang thầy gọi vào đây */
-export const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwUAhVRT-mN5xOwee6iLADXFiNUuQ0MO_ifwTrkQeF-3joHUGZDbybbT6eEfcckUAvM/exec';
+export const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxzjgjx9tZjgx9U62A23EHYLcbyPSeQ_l4UIQ_OyHBIzyhKeabpXOMKWKRKa4k0r_vp/exec';
 
 // Phải khớp với SB trong apps-script/18-supabase.gs
 export const MIEN_EMAIL = 'hv.lopthayhieu.invalid';
