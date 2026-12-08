@@ -40,8 +40,14 @@ function dongBo_(gioiHan, docLaiHet) {
 
     const kho = getKhoFolder_();
     // Thư mục "Chung" (nếu thầy tạo): mỗi file trong đó tự có mặt ở MỌI khóa, như thể có lối tắt ở từng khóa
-    const itChung = kho.getFoldersByName(CONFIG.KHO_CHUNG), fChung = itChung.hasNext() ? itChung.next() : null;
-    const conChung = function (nhom) { if (!fChung) return null; const i = fChung.getFoldersByName(nhom); return i.hasNext() ? i.next() : null; };
+    // tìm theo tên, không phân biệt hoa thường (Chung / CHUNG / chung; Practice / PRACTICE)
+    const timCon = function (cha, ten) {
+      const it = cha.getFolders(), k = String(ten).trim().toLowerCase();
+      while (it.hasNext()) { const f = it.next(); if (String(f.getName()).trim().toLowerCase() === k) return f; }
+      return null;
+    };
+    const fChung = timCon(kho, CONFIG.KHO_CHUNG);
+    const conChung = function (nhom) { return fChung ? timCon(fChung, nhom) : null; };
     const daDoc = {}; // file chung đã đọc ở khóa trước trong lượt này → dùng lại, không đọc lại
     const rows = [];
     CONFIG.KHOA.forEach(function (khoa) {
