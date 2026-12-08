@@ -4,3 +4,6 @@ project_id = "rpcdsvxtylijbsfdizxr"
 [functions.nop-bai]
 # Hàm tự kiểm tra đăng nhập bên trong (getUser), nên không cần cổng kiểm tra JWT
 verify_jwt = false
+
+[functions.quan-ly]
+verify_jwt = false

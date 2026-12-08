@@ -56,6 +56,7 @@ function sbDongBoHocSinh() {
   const kq = sbDongBoHocSinh_();
   ui.alert('Supabase · đồng bộ học viên',
     'Lớp: ' + kq.lop + '\nHọc viên: ' + kq.hs + ' (tạo mới ' + kq.moi + ', cập nhật ' + kq.cu + ')' +
+    (kq.boQua ? '\nBỏ qua ' + kq.boQua + ' em đã có email (quản lý trên Trang thầy)' : '') +
     '\nTài khoản thầy mới tạo: ' + kq.thay +
     (kq.loi.length ? '\n\nLỗi:\n' + kq.loi.slice(0, 15).join('\n') : '\n\nKhông có lỗi.'),
     ui.ButtonSet.OK);
@@ -87,9 +88,13 @@ function sbDongBoHocSinh_() {
 
   // 2. Tài khoản đăng nhập học viên
   const taiKhoan = sbDsTaiKhoan_();
+  // Em đã có email (thầy quản lý trên Trang thầy, đăng nhập bằng Google): không đụng tới nữa
+  const daCoEmail = {};
+  try { sbGoi_('get', '/rest/v1/hoc_sinh?select=ma_hs&email=not.is.null').forEach(function (x) { daCoEmail[x.ma_hs] = true; }); } catch (e) { /* chưa chạy SQL thêm cột email */ }
   const dsHS = [];
   hsRows.forEach(function (r) {
     const ma = norm_(r.MaHS).toUpperCase();
+    if (daCoEmail[ma]) { kq.boQua = (kq.boQua || 0) + 1; return; }
     const pin = norm_(r.PIN).split(',')[0].trim(); // nhiều PIN cách nhau dấu phẩy: dùng PIN đầu
     if (!pin) { kq.loi.push(ma + ': chưa có PIN'); return; }
     const email = sbEmailHS_(ma);
