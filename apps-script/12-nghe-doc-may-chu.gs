@@ -17,6 +17,23 @@ function laFileNL_(mime) {
   return mime === MimeType.GOOGLE_DOCS || mime === MimeType.MICROSOFT_WORD;
 }
 
+/**
+ * Mở Google Docs, thử lại khi Google chưa sẵn sàng.
+ * Bản Docs vừa chuyển từ Word đôi khi chưa mở được ngay → "Unexpected error ... openById".
+ */
+function moDocCoThuLai_(id, tuWord) {
+  const cho = [0, 2000, 4000, 8000];
+  let loi;
+  for (let i = 0; i < cho.length; i++) {
+    if (cho[i]) Utilities.sleep(cho[i]);
+    try { return DocumentApp.openById(id); } catch (e) { loi = e; }
+  }
+  console.error('Không mở được Docs ' + id + ': ' + ((loi && loi.message) || loi));
+  throw new Error(tuWord
+    ? 'Google không chuyển được file Word này sang Docs (file nặng, nhiều ảnh lớn hoặc bị hỏng). Thầy mở file trên Drive → Mở bằng → Google Tài liệu → Tệp → Lưu dưới dạng Google Tài liệu, bỏ bản Docs đó vào Kho đề thay file Word, rồi Đồng bộ lại.'
+    : 'Google tạm thời không mở được file này. Thầy bấm Đồng bộ lại sau 1–2 phút; vẫn lỗi thì gửi Claude tên file.');
+}
+
 /* ---------- Google Docs → danh sách phần tử ---------- */
 function docElsNL_(f) {
   let id = f.getId(), tam = null;
@@ -25,7 +42,7 @@ function docElsNL_(f) {
     tam = id = Drive.Files.copy({ mimeType: MimeType.GOOGLE_DOCS }, f.getId()).id;
   }
   try {
-    const body = DocumentApp.openById(id).getBody();
+    const body = moDocCoThuLai_(id, !!tam).getBody();
     const els = [];
     const n = body.getNumChildren();
     const ET = DocumentApp.ElementType;
@@ -471,7 +488,7 @@ function ocrAnh_(dataUri) {
   let f;
   if (typeof Drive.Files.create === 'function') f = Drive.Files.create({ name: 'ocr-dap-an', mimeType: MimeType.GOOGLE_DOCS }, blob, { ocrLanguage: 'vi' });
   else f = Drive.Files.insert({ title: 'ocr-dap-an', mimeType: MimeType.GOOGLE_DOCS }, blob, { ocr: true, ocrLanguage: 'vi' });
-  try { return DocumentApp.openById(f.id).getBody().getText(); }
+  try { return moDocCoThuLai_(f.id, false).getBody().getText(); }
   finally { try { DriveApp.getFileById(f.id).setTrashed(true); } catch (e) { } }
 }
 
