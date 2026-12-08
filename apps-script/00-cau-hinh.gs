@@ -14,7 +14,7 @@
  * CẦN BẬT 1 LẦN: Apps Script → Dịch vụ (+) → Drive API → Thêm  (để đọc được file Excel)
  */
 
-const PHIEN_BAN = '4.29 Sửa lỗi hết bộ nhớ khi chép audio lên web mới (08/12)';
+const PHIEN_BAN = '4.30 Thư mục Chung trong Kho đề: đề dùng cho mọi khóa (08/12)';
 
 const CONFIG = {
   TEN_FOLDER_GOC: 'Phòng thi IELTS — Bài nộp',
@@ -26,6 +26,7 @@ const CONFIG = {
   MUI_GIO: 'Asia/Ho_Chi_Minh',
   GHI_AM_TOI_DA_MB: 25,
   KHOA: ['Nhóm lửa', 'Thắp lửa', 'Bùng cháy'],
+  KHO_CHUNG: 'Chung', // thư mục trong Kho đề: file trong đó dùng cho mọi khóa (bên trong có Bài về nhà / Practice)
   NHOM: ['Bài về nhà', 'Practice'],
   DONG_BO_GIAY: 120, // tự quét kho đề tối đa 2 phút/lần khi học sinh đăng nhập
 };
