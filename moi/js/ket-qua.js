@@ -20,10 +20,28 @@ export async function veKetQua(S, maBai, goc) {
     }
     if (dl.loai !== 'Writing' && dl.loai !== 'Speaking') vuaNop.set(maBai, dl);
   }
+  if (dl.cu) return veBaiCu(dl, goc);
   if (dl.loai === 'Writing' || dl.loai === 'Speaking') return veKetQuaWS(S, dl, goc, cuiVuaNop.get(maBai));
   if (!dl.de) {
     goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'loi' }, 'Chưa mở lại được đề của bài này. Em báo thầy nhé.'), h('a', { href: '#/hom-nay' }, '← Về trang Hôm nay')));
     return;
   }
   moXemLai(S, dl, goc);
+}
+
+/** Bài chuyển từ web cũ: điểm, nhận xét, link Google Docs / Drive */
+function veBaiCu(dl, goc) {
+  const ngay = new Date(dl.nop_luc);
+  goc.replaceChildren(h('main', { id: 'noi-dung', class: 'khung', style: 'padding:32px 32px 56px;display:flex;flex-direction:column;gap:20px;max-width:760px' },
+    h('a', { href: '#/hom-nay', style: 'font-weight:600;width:max-content' }, '← Hôm nay'),
+    h('section', { class: 'kq-ws-dau' + (dl.diem ? ' den' : '') },
+      h('div', { style: 'flex:1;min-width:220px' },
+        h('p', { class: 'nhan-nho', style: 'margin:0' }, dl.loai + (dl.phan ? ' · ' + dl.phan : '') + ' · nộp ở web cũ' + (ngay.getFullYear() > 1971 ? ' ngày ' + ngay.toLocaleDateString('vi-VN') : '')),
+        h('h1', null, dl.ma_de),
+        dl.ket_qua ? h('p', { style: 'margin:6px 0 0;opacity:.8' }, dl.ket_qua) : null),
+      dl.diem ? h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:13px;opacity:.8' }, 'Điểm'), h('div', { class: 'so', style: 'font-size:64px;line-height:.9' }, dl.diem))
+        : h('div', { class: 'cho-cham' }, h('b', null, dl.trang_thai || 'Chưa chấm'))),
+    dl.nhan_xet ? h('div', { class: 'the-diem' }, h('b', null, 'Nhận xét của thầy'), h('p', { style: 'margin:0;white-space:pre-wrap' }, dl.nhan_xet)) : null,
+    dl.link_bai ? h('a', { class: 'nut chinh', href: dl.link_bai, target: '_blank', rel: 'noopener', style: 'width:max-content' }, dl.loai === 'Speaking' ? 'Nghe bài nói (Google Drive)' : 'Mở bài đã chữa (Google Docs)') : null,
+    h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, 'Bài này làm trên web cũ nên chỉ xem được điểm và nhận xét. Các bài làm từ nay sẽ xem lại được đầy đủ.')));
 }

@@ -43,6 +43,7 @@ function ve(noi) {
       h('div', { class: 'hv-chinh' },
         h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
           h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Học viên ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + dang.length + ' đang học)')),
+          h('button', { class: 'nut', type: 'button', onclick: () => moNhapEmail(noi) }, 'Nhập email hàng loạt'),
           h('button', { class: 'nut chinh', type: 'button', onclick: () => moForm(noi, null) }, '+ Thêm học viên')),
         h('div', { class: 'hv-loc' }, tim,
           h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc khóa' }, nutKhoa('', 'Tất cả'), KHOA.map((k) => nutKhoa(k, k))),
@@ -137,4 +138,48 @@ function moForm(noi, hs) {
     hs ? h('div', { style: 'border-top:1px solid var(--ke);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
       h('span', { class: 'phu', style: 'font-size:13px' }, hs.soBai + ' bài đã nộp' + (hs.vaoLuc ? ' · vào web ' + luc(new Date(hs.vaoLuc)) : '')), nghi) : null));
   (hs ? email : ten).focus();
+}
+
+/** Dán danh sách "mã HS – email" (mỗi em một dòng; chép thẳng 2 cột từ Google Sheets cũng được) */
+function moNhapEmail(noi) {
+  D.mo = null;
+  const form = document.getElementById('form-hv'); if (!form) return;
+  form.hidden = false;
+  const o = h('textarea', { rows: '10', 'aria-label': 'Danh sách mã HS và email', placeholder: 'HS001  ten1@gmail.com\nHS002, ten2@gmail.com', style: 'width:100%;box-sizing:border-box;border:1px solid var(--ke);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px' });
+  const xem = h('div', { style: 'font-size:14px;display:flex;flex-direction:column;gap:4px' });
+  let ds = [];
+  const phanTich = () => {
+    const maCo = Object.fromEntries(D.hs.map((x) => [x.ma_hs, x]));
+    ds = o.value.split(/\n+/).map((d) => d.trim()).filter(Boolean).map((d) => {
+      const ma = ((d.match(/[A-Za-z]{1,4}\d{1,5}/) || [])[0] || '').toUpperCase();
+      const em = ((d.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[^\s,;<>"']+/) || [])[0] || '').toLowerCase();
+      const hs = maCo[ma];
+      const loi = !ma || !hs ? 'không thấy mã HS' : !em ? 'không thấy email' : hs.email === em ? 'đã có email này' : '';
+      return { dong: d, ma, em, hs, loi, doi: hs && hs.email && hs.email !== em };
+    });
+    const trung = {}; ds.forEach((x) => { if (x.em) trung[x.em] = (trung[x.em] || 0) + 1; });
+    ds.forEach((x) => { if (!x.loi && trung[x.em] > 1) x.loi = 'email bị lặp trong danh sách'; });
+    const dung = ds.filter((x) => !x.loi);
+    dat(xem, ds.length ? [h('b', null, dung.length + ' dòng sẵn sàng' + (ds.length - dung.length ? ' · ' + (ds.length - dung.length) + ' dòng bỏ qua' : '')),
+      ds.filter((x) => x.loi || x.doi).slice(0, 12).map((x) => h('span', { class: x.loi ? 'canh-bao' : 'phu' }, (x.ma || x.dong.slice(0, 20)) + ': ' + (x.loi || 'đổi email ' + x.hs.email + ' → ' + x.em)))] : null);
+    nut.disabled = !dung.length;
+  };
+  o.addEventListener('input', phanTich);
+  const nut = h('button', { class: 'nut chinh', type: 'button', disabled: true, onclick: async () => {
+    const dung = ds.filter((x) => !x.loi);
+    nut.disabled = true; let xong = 0; const loi = [];
+    for (const x of dung) {
+      nut.textContent = 'Đang lưu ' + (xong + loi.length + 1) + '/' + dung.length + '…';
+      try { await suaHocVien(x.ma, { email: x.em }); xong++; } catch (e) { loi.push(x.ma + ': ' + e.message); }
+    }
+    bao('Đã thêm email cho ' + xong + ' em' + (loi.length ? '. Chưa được: ' + loi.slice(0, 3).join(' · ') : '.'), 8);
+    D.mo = null; await veHocVien(noi);
+  } }, 'Lưu email');
+  dat(form, h('div', { style: 'display:flex;flex-direction:column;gap:12px' },
+    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
+      h('h2', { style: 'margin:0;font-family:var(--f-tieu-de);font-weight:900;font-size:28px' }, 'Nhập email hàng loạt'),
+      h('button', { class: 'nut', type: 'button', 'aria-label': 'Đóng', style: 'min-height:40px;width:40px;padding:0', onclick: () => { form.hidden = true; } }, '✕')),
+    h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, 'Mỗi em một dòng: mã HS rồi email. Chép thẳng 2 cột từ Google Sheets / Excel cũng được.'),
+    o, xem, nut));
+  o.focus();
 }

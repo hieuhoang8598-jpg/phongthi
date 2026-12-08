@@ -11,7 +11,9 @@ function onOpen() {
     .addSeparator()
     .addItem('Mở folder kho đề', 'moKhoDe')
     .addItem('Mở folder bài nộp', 'moFolder');
-  if (sbCoCauHinh_()) menu.addSeparator().addItem('Supabase: đồng bộ học viên', 'sbDongBoHocSinh').addItem('Supabase: đẩy đề', 'sbDayDe');
+  menu.addSeparator().addItem('Web mới: kiểm tra trước khi chuyển dữ liệu cũ', 'sbKiemTraChuyenDuLieu');
+  if (sbCoCauHinh_()) menu.addItem('Web mới: chuyển dữ liệu cũ sang Supabase', 'sbChuyenDuLieuCu')
+    .addItem('Supabase: đồng bộ học viên', 'sbDongBoHocSinh').addItem('Supabase: đẩy đề', 'sbDayDe');
   menu.addToUi();
 }
 
