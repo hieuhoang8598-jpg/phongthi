@@ -41,7 +41,9 @@ export function ghepAudio(kq, dsMp3) {
   const ma = kq.ma.toLowerCase();
   let cua = dsMp3.filter((f) => f.name.toLowerCase().includes(ma));
   if (!cua.length && dsMp3.length <= kq.canAudio) cua = dsMp3.slice(); // chỉ có đúng chừng ấy file mp3 → của đề này
-  if (kq.canAudio <= 1) return cua.slice(0, 1);
+  const soCua0 = (f) => /(?:section|sec|part)\s*[-_ ]?\s*[1-4]\b/i.test(f.name);
+  // bảng THÔNG TIN chỉ ghi 1 audio nhưng thầy kéo vào từng file theo Section (tên có "Section 1…") → dùng từng file
+  if (kq.canAudio <= 1 && !(cua.length > 1 && cua.every(soCua0))) return cua.slice(0, 1);
   const soCua = (f) => { const m = f.name.match(/(?:section|sec|s|part|p)\s*[-_ ]?\s*([1-4])\b/i) || f.name.match(/[-_ ]([1-4])\.[a-z0-9]+$/i); return m ? Number(m[1]) : 0; };
   const out = [];
   cua.slice().sort((a, b) => (soCua(a) || 9) - (soCua(b) || 9) || a.name.localeCompare(b.name)).forEach((f, i) => { out[(soCua(f) || i + 1) - 1] = out[(soCua(f) || i + 1) - 1] || f; });
