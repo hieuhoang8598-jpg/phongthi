@@ -1,13 +1,16 @@
 // Trang thầy · Hồ sơ học viên (#/thay/hoc-vien/<mã HS>): hành trình (em thấy y như vậy), các lần đánh giá (thêm / sửa / xóa),
 // mục tiêu, ngày thi, gỡ ảnh không phù hợp. Quyền ghi do máy chủ kiểm (bảo mật theo dòng: chỉ thầy).
 import { h, bao, hoi } from './giao-dien.js';
-import { layHocVienThay, layDanhGia, layKhoaHoc, luuDanhGia, xoaDanhGia, suaHoSo } from './sb.js';
+import { layHocVienThay, layDanhGia, layKhoaHoc, luuDanhGia, xoaDanhGia, suaHoSo, layMocTuDat } from './sb.js';
 import { tinhHanhTrinh, theHanhTrinh, bangDanhGia, overallIELTS, laNenTang, MOC_MAC_DINH } from './hanh-trinh.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
-const LAN = ['Đầu vào', 'Giữa chặng', 'Cuối chặng', 'Thi thật'];
+export const LAN = ['Đầu vào', 'Giữa chặng', 'Cuối chặng', 'Thi thật'];
+/** Danh sách mốc: 4 mốc có sẵn + các mốc thầy đã tự đặt (VD "Thi thử tháng 1") */
+export const dsMoc = (tuDat) => LAN.concat([...new Set((tuDat || []).map((x) => String(x || '').trim()).filter((x) => x && !LAN.includes(x)))].sort((a, b) => a.localeCompare(b, 'vi')));
+export const MOC_KHAC = '__khac__';
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 /** "5,5" → 5.5; trống → null; sai → NaN */
@@ -20,10 +23,10 @@ let HS = null; // { hs, dg, khoa, sua: lần đánh giá đang sửa | 'moi' | n
 export async function veHoSo(noi, maHS) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải hồ sơ…'));
   try {
-    const [d, dg, khoa] = await Promise.all([layHocVienThay(), layDanhGia(maHS), layKhoaHoc()]);
+    const [d, dg, khoa, tuDat] = await Promise.all([layHocVienThay(), layDanhGia(maHS), layKhoaHoc(), layMocTuDat()]);
     const hs = d.hs.find((x) => x.ma_hs === maHS);
     if (!hs) { noi.replaceChildren(h('p', { class: 'trong' }, 'Không tìm thấy học viên ' + maHS + '. ', h('a', { href: '#/thay/hoc-vien' }, 'Về danh sách'))); return; }
-    HS = { hs, dg, khoa, sua: null };
+    HS = { hs, dg, khoa, sua: null, tuDat };
   } catch (e) {
     noi.replaceChildren(h('p', { class: 'loi' }, /danh_gia|does not exist|schema cache/i.test(e.message) ? 'Thầy cần chạy file SQL hành trình (supabase/migrations/20261209000001_hanh_trinh_avatar.sql) trong Supabase trước.' : e.message));
     return;
@@ -118,12 +121,17 @@ function veForm(noi) {
   const moi = dang === 'moi', d = moi ? {} : dang;
   const khoaMacDinh = d.khoa || (hs.khoa || []).slice().sort((a, b) => KHOA.indexOf(b) - KHOA.indexOf(a))[0] || 'Thắp lửa';
   const chonKhoa = h('select', { id: 'dg-khoa' }, KHOA.map((k) => h('option', { value: k, selected: k === khoaMacDinh }, k)));
-  const chonLan = h('select', { id: 'dg-lan' }, LAN.map((l) => h('option', { value: l, selected: l === (d.lan || (HS.dg.some((x) => x.lan === 'Đầu vào') ? 'Cuối chặng' : 'Đầu vào')) }, l)));
+  const lanMacDinh = d.lan || (HS.dg.some((x) => x.lan === 'Đầu vào') ? 'Cuối chặng' : 'Đầu vào');
+  const chonLan = h('select', { id: 'dg-lan' }, dsMoc(HS.tuDat.concat(d.lan || [])).map((l) => h('option', { value: l, selected: l === lanMacDinh }, l)),
+    h('option', { value: MOC_KHAC }, '+ Mốc khác…'));
+  const tenMoc = h('input', { id: 'dg-moc', maxlength: '40', placeholder: 'VD: Thi thử tháng 1', hidden: true, 'aria-label': 'Tên mốc mới' });
+  chonLan.addEventListener('change', () => { tenMoc.hidden = chonLan.value !== MOC_KHAC; if (!tenMoc.hidden) tenMoc.focus(); });
+  const lanChon = () => (chonLan.value === MOC_KHAC ? tenMoc.value.trim().replace(/\s+/g, ' ') : chonLan.value);
   const ngay = h('input', { id: 'dg-ngay', type: 'date', value: d.ngay || homNay(), required: true });
   const nx = h('textarea', { id: 'dg-nx', rows: '4', maxlength: '3000', style: 'border:1px solid var(--ke);border-radius:12px;padding:10px 12px;font:inherit' }, d.nhanXet || '');
   const hopDiem = h('div');
   const overall = h('span', { class: 'chip', style: 'background:var(--den);color:#fff;font-size:14px;padding:6px 14px' });
-  const laNen = () => { const k = khoa.find((x) => x.ten === chonKhoa.value) || { ten: chonKhoa.value }; return laNenTang({ ...MOC_MAC_DINH[k.ten], ...Object.fromEntries(Object.entries(k).filter(([, v]) => v != null)) }) && chonLan.value !== 'Thi thật'; };
+  const laNen = () => { const k = khoa.find((x) => x.ten === chonKhoa.value) || { ten: chonKhoa.value }; return laNenTang({ ...MOC_MAC_DINH[k.ten], ...Object.fromEntries(Object.entries(k).filter(([, v]) => v != null)) }) && lanChon() !== 'Thi thật'; };
   let nenHien = null;
   const veDiem = () => {
     const nen = laNen();
@@ -141,12 +149,14 @@ function veForm(noi) {
   const nut = h('button', { class: 'nut chinh', type: 'submit' }, moi ? 'Lưu lần đánh giá' : 'Lưu thay đổi');
   dat(form, h('form', { style: 'display:flex;flex-direction:column;gap:14px', onsubmit: async (e) => {
     e.preventDefault(); loiE.hidden = true;
+    if (!lanChon()) { loiE.textContent = 'Thầy gõ tên mốc mới nhé (VD: Thi thử tháng 1).'; loiE.hidden = false; tenMoc.focus(); return; }
     let diem; try { diem = docODiem(hopDiem, nenHien); } catch (er) { loiE.textContent = er.message; loiE.hidden = false; return; }
     nut.disabled = true; nut.textContent = 'Đang lưu…';
     const trong = { l: null, r: null, w: null, s: null, nguPhap: null, nguAm: null, tuVung: null };
     try {
-      const luu = await luuDanhGia({ ...trong, ...diem, id: moi ? undefined : d.id, maHS: hs.ma_hs, khoa: chonKhoa.value, lan: chonLan.value, ngay: ngay.value, nhanXet: nx.value.trim() });
+      const luu = await luuDanhGia({ ...trong, ...diem, id: moi ? undefined : d.id, maHS: hs.ma_hs, khoa: chonKhoa.value, lan: lanChon(), ngay: ngay.value, nhanXet: nx.value.trim() });
       HS.dg = moi ? HS.dg.concat(luu) : HS.dg.map((x) => (x.id === luu.id ? luu : x));
+      if (!HS.tuDat.includes(luu.lan)) HS.tuDat.push(luu.lan);
       HS.dg.sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : 0));
       HS.sua = null; bao('Đã lưu. Thẻ hành trình của em đã cập nhật.', 4); ve(noi);
     } catch (er) { loiE.textContent = er.message; loiE.hidden = false; nut.disabled = false; nut.textContent = moi ? 'Lưu lần đánh giá' : 'Lưu thay đổi'; }
@@ -156,13 +166,13 @@ function veForm(noi) {
       h('button', { class: 'nut', type: 'button', 'aria-label': 'Đóng', style: 'min-height:40px;width:40px;padding:0', onclick: () => { HS.sua = null; veForm(noi); } }, '✕')),
     loiE,
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
-      h('div', { class: 'o', style: 'flex:1;min-width:130px' }, h('label', { for: 'dg-lan' }, 'Lần đánh giá'), chonLan),
+      h('div', { class: 'o', style: 'flex:1;min-width:130px' }, h('label', { for: 'dg-lan' }, 'Lần đánh giá'), chonLan, tenMoc),
       h('div', { class: 'o', style: 'flex:1;min-width:130px' }, h('label', { for: 'dg-khoa' }, 'Chặng (khóa)'), chonKhoa)),
     h('div', { class: 'o' }, h('label', { for: 'dg-ngay' }, 'Ngày'), ngay),
     hopDiem, overall,
     h('div', { class: 'o' }, h('label', { for: 'dg-nx' }, 'Nhận xét cho em (không bắt buộc)'), nx),
     nut,
-    h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Nhóm lửa chấm Ngữ pháp · Ngữ âm · Từ vựng thang 10; các khóa khác và lần Thi thật chấm band 4 kỹ năng.')));
+    h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Nhóm lửa chấm Ngữ pháp · Ngữ âm · Từ vựng thang 10; các khóa khác và lần Thi thật chấm band 4 kỹ năng. Cần mốc khác (VD thi thử) thì chọn "+ Mốc khác…".')));
   veDiem();
   chonLan.focus();
 }

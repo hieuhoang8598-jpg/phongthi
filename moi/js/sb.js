@@ -287,6 +287,8 @@ const loiDG = (e) => {
   if (/band_hop_le/.test(m)) return new Error('Band phải từ 0 đến 9, bước 0.5 (vd 5.5).');
   if (/thang_10/.test(m)) return new Error('Điểm Nhóm lửa phải từ 0 đến 10.');
   if (/co_diem/.test(m)) return new Error('Thầy nhập ít nhất một điểm nhé.');
+  if (/danh_gia_lan_check/.test(m)) return new Error('Mốc tự đặt cần chạy file SQL mới trước (supabase/migrations/20261209000002_moc_danh_gia_tu_dat.sql).');
+  if (/lan_hop_le/.test(m)) return new Error('Tên mốc dài 1–40 ký tự.');
   return e instanceof Error ? e : new Error(m);
 };
 const dongDG = (d) => ({ ma_hs: d.maHS, khoa: d.khoa, lan: d.lan, ngay: d.ngay, nhan_xet: d.nhanXet || '',
@@ -304,6 +306,10 @@ export async function luuDanhGia(d) {
 export async function luuDanhGiaNhieu(ds) {
   try { return (await chay(sb.from('danh_gia').insert(ds.map(dongDG)).select(COT_DG))).map(docDanhGia); }
   catch (e) { throw loiDG(e); }
+}
+/** Các tên mốc thầy đã tự đặt (ngoài 4 mốc có sẵn), để chọn lại cho thống nhất */
+export async function layMocTuDat() {
+  try { const ds = await chay(sb.from('danh_gia').select('lan').limit(5000)); return [...new Set(ds.map((d) => d.lan))]; } catch (e) { return []; }
 }
 export async function xoaDanhGia(id) {
   await chay(sb.from('danh_gia').delete().eq('id', id));

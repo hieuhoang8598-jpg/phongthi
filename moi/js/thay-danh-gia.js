@@ -1,9 +1,9 @@
 // Trang thầy · Nhập điểm đánh giá cả lớp (#/thay/danh-gia) + mốc band của từng khóa.
 // Dòng nào để trống thì không lưu (em vắng). Overall máy tự tính kiểu IELTS.
 import { h, bao } from './giao-dien.js';
-import { layHocVienThay, layKhoaHoc, luuDanhGiaNhieu, suaMocKhoa } from './sb.js';
+import { layHocVienThay, layKhoaHoc, luuDanhGiaNhieu, suaMocKhoa, layMocTuDat } from './sb.js';
 import { overallIELTS, laNenTang, MOC_MAC_DINH } from './hanh-trinh.js';
-import { docSo, hopLeBand, hopLe10 } from './thay-ho-so.js';
+import { docSo, hopLeBand, hopLe10, dsMoc } from './thay-ho-so.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
 
@@ -15,10 +15,10 @@ let D = null; // { hs, lop, khoa, chonLop, lan, ngay }
 export async function veDanhGiaLop(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải…'));
   try {
-    const [d, khoa] = await Promise.all([layHocVienThay(), layKhoaHoc()]);
+    const [d, khoa, tuDat] = await Promise.all([layHocVienThay(), layKhoaHoc(), layMocTuDat()]);
     const lop = d.lop.filter((l) => l.dang_hoc);
     D = { hs: d.hs.filter((x) => x.dang_hoc), lop, khoa: khoa.map((k) => ({ ...MOC_MAC_DINH[k.ten], ...Object.fromEntries(Object.entries(k).filter(([, v]) => v != null)) })),
-      chonLop: D && lop.some((l) => l.ma === D.chonLop) ? D.chonLop : (lop[0] || {}).ma || '', lan: (D && D.lan) || 'Cuối chặng', ngay: (D && D.ngay) || homNay() };
+      tuDat, nhapMoc: false, chonLop: D && lop.some((l) => l.ma === D.chonLop) ? D.chonLop : (lop[0] || {}).ma || '', lan: (D && D.lan) || 'Cuối chặng', ngay: (D && D.ngay) || homNay() };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
@@ -104,8 +104,12 @@ function ve(noi) {
         h('select', { id: 'dgl-lop', style: 'min-width:200px', onchange: (e) => { D.chonLop = e.target.value; ve(noi); } },
           D.lop.map((l) => h('option', { value: l.ma, selected: l.ma === D.chonLop }, l.ma + (l.khoa ? ' · ' + l.khoa : ''))))),
       h('fieldset', { class: 'o', style: 'border:0;margin:0;padding:0' }, h('legend', { style: 'font-size:14px;font-weight:600;color:var(--chu-phu);margin-bottom:4px' }, 'Lần đánh giá'),
-        h('div', { class: 'loc', role: 'group' }, ['Đầu vào', 'Giữa chặng', 'Cuối chặng', 'Thi thật'].map((l) =>
-          h('button', { type: 'button', 'aria-pressed': String(D.lan === l), onclick: () => { D.lan = l; ve(noi); } }, l)))),
+        h('div', { class: 'loc', role: 'group' }, dsMoc(D.tuDat.concat(D.lan)).map((l) =>
+          h('button', { type: 'button', 'aria-pressed': String(D.lan === l && !D.nhapMoc), onclick: () => { D.lan = l; D.nhapMoc = false; ve(noi); } }, l)),
+          D.nhapMoc
+            ? h('input', { 'aria-label': 'Tên mốc mới', maxlength: '40', placeholder: 'VD: Thi thử tháng 1', value: '', style: 'min-height:40px;border:1px solid var(--cam);border-radius:999px;padding:0 14px;font:inherit',
+                onchange: (e) => { const t = e.target.value.trim().replace(/\s+/g, ' '); if (!t) return; D.lan = t; D.nhapMoc = false; if (!D.tuDat.includes(t)) D.tuDat.push(t); ve(noi); } })
+            : h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => { D.nhapMoc = true; ve(noi); setTimeout(() => { const o = noi.querySelector('input[aria-label="Tên mốc mới"]'); if (o) o.focus(); }); } }, '+ Mốc khác'))),
       h('div', { class: 'o' }, h('label', { for: 'dgl-ngay' }, 'Ngày'), h('input', { id: 'dgl-ngay', type: 'date', value: D.ngay, onchange: (e) => { D.ngay = e.target.value || homNay(); } })),
       !nen && k.mocBand != null && D.lan !== 'Đầu vào' ? h('span', { class: 'chip', style: 'background:' + (MAU[khoaLop] || MAU['Thắp lửa'])[1] + ';color:var(--cam-dam);font-size:14px;padding:10px 14px' }, 'So với mốc ' + khoaLop + ': ' + Number(k.mocBand).toFixed(1)) : null,
       nen ? h('span', { class: 'chip', style: 'background:#FFF0D6;color:#8A5A00;font-size:14px;padding:10px 14px' }, 'Nhóm lửa: thang 10, đạt khi mỗi mảng ≥ ' + k.mocNenTang) : null),
