@@ -180,6 +180,7 @@ function sbTachDe_(r, bangKN) {
 function sbIso_(ms) { return Number(ms) ? new Date(Number(ms)).toISOString() : null; }
 
 /** gioiHanMs: thời gian tối đa (còn lại thì lần Đồng bộ sau đẩy tiếp). Trả { day, an, conLai, loi[] } */
+const SB_DA_GO = 'Đã gỡ khỏi Kho đề'; // ghi vào cột loi của đề trên Supabase (web mới đọc đúng chữ này)
 function sbDayDe_(gioiHanMs) {
   const batDau = Date.now(), kq = { day: 0, an: 0, conLai: 0, loi: [] };
   const props = PropertiesService.getScriptProperties();
@@ -205,7 +206,8 @@ function sbDayDe_(gioiHanMs) {
     };
     const cu = tren[k];
     // Mở / Đóng đề: thầy bật tắt trên Trang thầy (web mới) → giữ nguyên lựa chọn đó; chỉ đề mới mới lấy theo cột Mo của Sheet
-    if (cu) dong.mo = !!cu.mo && soCau > 0;
+    // (đề từng bị gỡ khỏi Kho đề rồi thả lại → lấy lại theo cột Mo như đề mới)
+    if (cu) dong.mo = (cu.loi === SB_DA_GO ? laTrue_(r.Mo) : !!cu.mo) && soCau > 0;
     // đề nghe còn file chưa có trên R2 (lần trước chép lỗi) → đẩy lại khi đã khai báo R2
     const thieuAudio = cu && loai === 'Listening' && sbR2Cfg_() && (cu.ids || []).some(function (id, i) { return id && !(cu.r2 || [])[i]; });
     const giongNhau = cu && !dayHet && !thieuAudio && cu.file_id === dong.file_id && cu.mo === dong.mo && cu.loi === dong.loi &&
@@ -225,11 +227,11 @@ function sbDayDe_(gioiHanMs) {
     } catch (e) { kq.loi.push(ma + ' (' + khoa + '): ' + e.message); }
   });
 
-  // file không còn trong Kho đề → ẩn (giữ lại vì bài nộp cũ còn trỏ tới)
+  // file không còn trong Kho đề → ẩn + đánh dấu "Đã gỡ" (giữ lại vì bài nộp cũ còn trỏ tới; Trang thầy lọc riêng)
   Object.keys(tren).forEach(function (k) {
     const d = tren[k];
-    if (daCo[k] || !d.mo) return;
-    try { sbGoi_('patch', '/rest/v1/de?id=eq.' + d.id, { mo: false }, { Prefer: 'return=minimal' }); kq.an++; }
+    if (daCo[k] || d.loi === SB_DA_GO) return;
+    try { sbGoi_('patch', '/rest/v1/de?id=eq.' + d.id, { mo: false, loi: SB_DA_GO }, { Prefer: 'return=minimal' }); kq.an++; }
     catch (e) { kq.loi.push(d.ma_de + ': ' + e.message); }
   });
   kq.loi = kq.loi.concat(SB_LOI_R2.splice(0));
