@@ -46,12 +46,13 @@ async function chay(q) {
 
 export async function layHocSinh() {
   // chưa chạy SQL hành trình (cột mới chưa có) → đọc như cũ, web vẫn chạy
-  const ds = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh').limit(1))
+  const ds = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu').limit(1))
+    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh').limit(1)))
     .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa').limit(1)));
   if (!ds.length) throw new Error('Tài khoản này chưa gắn với học viên nào. Em nhắn thầy nhé.');
   const h = ds[0];
   return { maHS: h.ma_hs, hoTen: h.ho_ten, lop: h.lop || '', khoa: h.khoa && h.khoa.length ? h.khoa : KHOA.slice(), khoaGoc: h.khoa || [],
-    mucTieu: h.muc_tieu != null ? Number(h.muc_tieu) : null, ngayThi: h.ngay_thi || null, anh: h.anh || null };
+    mucTieu: h.muc_tieu != null ? Number(h.muc_tieu) : null, ngayThi: h.ngay_thi || null, anh: h.anh || null, khoaHocLieu: h.khoa_hoc_lieu || [] };
 }
 
 /* ---------- Hành trình học: mốc khóa + các lần thầy đánh giá ---------- */
@@ -244,7 +245,8 @@ export const suaHocVien = (maHS, d) => goiQuanLy({ hanh_dong: 'sua_hs', ma_hs: m
 export const themLop = (ma, khoa) => goiQuanLy({ hanh_dong: 'them_lop', ma, khoa });
 export async function layHocVienThay() {
   const [hs, lop, bai, lan] = await Promise.all([
-    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id, muc_tieu, ngay_thi, anh').order('ma_hs'))
+    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id, muc_tieu, ngay_thi, anh, khoa_hoc_lieu').order('ma_hs'))
+      .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id, muc_tieu, ngay_thi, anh').order('ma_hs')))
       .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id').order('ma_hs'))),
     chay(sb.from('lop').select('ma, khoa, dang_hoc').order('ma')),
     chay(sb.from('bai_nop').select('ma_hs, de_id').limit(50000)),
@@ -347,3 +349,63 @@ export async function linkFileThay(dsKhoa) {
 export async function layKyNangBoTro() {
   try { return await chay(sb.from('ky_nang_bo_tro').select('ky_nang, ten_ky_nang, dang_bai, phan, khoa, mo_ta, thu_tu')); } catch (e) { return []; }
 }
+
+/* ---------- Học liệu (Materials) ---------- */
+const COT_HL = 'id, ma_buoi, loai, khoa, ky_nang, so_buoi, ten, so_trang, kich_thuoc, mo, mo_tu, dong_dau, cap_nhat';
+/** Học liệu em được thấy (bảo mật theo dòng) + những cái em đã xem */
+export async function layHocLieu() {
+  const [ds, xem] = await Promise.all([
+    chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')),
+    chay(sb.from('hoc_lieu_xem').select('hoc_lieu_id')).catch(() => []),
+  ]);
+  return { ds, daXem: new Set(xem.map((x) => x.hoc_lieu_id)) };
+}
+/** Link xem (mở trong trình duyệt) và link tải về, có hạn 3 giờ */
+export async function linkHocLieu(id) {
+  if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky-hl', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ id }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa mở được học liệu. Em thử lại nhé.');
+  return j;
+}
+export async function daXemHocLieu(id) { try { await sb.rpc('da_xem_hoc_lieu', { id_hl: id }); } catch (e) { } }
+
+/* Thầy */
+export async function layHocLieuThay() {
+  const [ds, goc, xem] = await Promise.all([
+    chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')),
+    chay(sb.from('hoc_lieu_goc').select('id, ma_buoi, ten, url').order('tao_luc')),
+    chay(sb.from('hoc_lieu_xem').select('ma_hs, hoc_lieu_id').limit(50000)),
+  ]);
+  return { ds, goc, xem };
+}
+export async function taiHocLieu(blob) {
+  let r;
+  try {
+    r = await fetch(R2_URL + '/hl', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/pdf' }, body: blob });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa tải được file lên. Thầy thử lại nhé.');
+  return j.khoa;
+}
+/** Thêm mới hoặc thay file của cùng buổi + loại (HO / SL) */
+export async function luuHocLieu(d) {
+  const r = await chay(sb.from('hoc_lieu').upsert({ ...d, cap_nhat: new Date().toISOString() }, { onConflict: 'ma_buoi,loai' }).select(COT_HL));
+  if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã chạy file SQL học liệu chưa.');
+  return r[0];
+}
+export async function suaHocLieu(id, thay) {
+  const r = await chay(sb.from('hoc_lieu').update(thay).eq('id', id).select(COT_HL));
+  if (!r.length) throw new Error('Không lưu được. Thầy thử lại nhé.');
+  return r[0];
+}
+export async function xoaHocLieu(id) { await chay(sb.from('hoc_lieu').delete().eq('id', id)); }
+export async function themLinkGoc(maBuoi, ten, url) {
+  const r = await chay(sb.from('hoc_lieu_goc').insert({ ma_buoi: maBuoi, ten, url }).select('id, ma_buoi, ten, url'))
+    .catch((e) => { throw /url_check|check constraint/i.test(e.message) ? new Error('Link phải là link Google Docs / Drive (https://docs.google.com/… hoặc https://drive.google.com/…).') : e; });
+  return r[0];
+}
+export async function xoaLinkGoc(id) { await chay(sb.from('hoc_lieu_goc').delete().eq('id', id)); }
