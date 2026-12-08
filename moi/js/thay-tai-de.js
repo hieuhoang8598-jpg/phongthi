@@ -51,7 +51,7 @@ export function moTaiDe(noi, xong) {
   function theDe(d, i) {
     if (!d.kq) return h('div', { class: 'tai-de-the' }, h('span', { class: 'phu' }, 'Đang đọc file…'));
     const k = d.kq, audio = ghepAudio(k, T.mp3);
-    const thieuAudio = k.loai === 'Listening' && !k.chan && audio.filter(Boolean).length < k.canAudio;
+    const thieuAudio = k.loai === 'Listening' && !k.chan && audio.filter(Boolean).length < Math.max(1, Math.min(k.canAudio, audio.length || k.canAudio));
     const tt = d.trangThai === 'xong' ? h('span', { class: 'chip xong' }, '✓ Đã lưu')
       : d.trangThai === 'dangLuu' ? h('span', { class: 'chip' }, d.tienDo || 'Đang lưu…')
       : d.trangThai === 'chan' ? h('span', { class: 'chip do' }, 'Chưa lưu được')
@@ -70,7 +70,7 @@ export function moTaiDe(noi, xong) {
       k.chan ? h('p', { class: 'loi', style: 'margin:8px 0 0' }, k.chan) : null,
       k.loai === 'Listening' && !k.chan ? h('p', { style: 'margin:8px 0 0;font-size:14px', class: thieuAudio ? 'canh-bao' : 'phu' },
         thieuAudio ? '⚠ Chưa có file audio (' + (k.canAudio > 1 ? k.canAudio + ' file, mỗi Section một file' : '1 file cho cả đề') + '). Kéo file mp3 vào khung trên; tên file nên có mã đề ' + k.ma + '. Lưu không có audio thì học viên chưa nghe được.'
-          : '🎧 ' + audio.map((f, n) => f ? (k.canAudio > 1 ? 'Section ' + (n + 1) + ': ' : '') + f.name + ' (' + MB(f.size) + ')' : null).filter(Boolean).join(' · ')) : null,
+          : '🎧 ' + audio.map((f, n) => f ? (audio.length > 1 ? 'Section ' + (n + 1) + ': ' : '') + f.name + ' (' + MB(f.size) + ')' : null).filter(Boolean).join(' · ')) : null,
       k.loi.length ? h('ul', { class: 'canh-bao', style: 'margin:8px 0 0;padding-left:20px;font-size:14px' }, k.loi.slice(0, 8).map((x) => h('li', null, x))) : null,
       d.thongBao ? h('p', { class: d.trangThai === 'xong' ? 'phu' : 'loi', style: 'margin:8px 0 0;font-size:14px' }, d.thongBao) : null);
   }
