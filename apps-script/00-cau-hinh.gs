@@ -14,7 +14,7 @@
  * CẦN BẬT 1 LẦN: Apps Script → Dịch vụ (+) → Drive API → Thêm  (để đọc được file Excel)
  */
 
-const PHIEN_BAN = '4.30 Thư mục Chung trong Kho đề: đề dùng cho mọi khóa (08/12)';
+const PHIEN_BAN = '4.31 Thư mục Chung: không phân biệt chữ hoa / thường (08/12)';
 
 const CONFIG = {
   TEN_FOLDER_GOC: 'Phòng thi IELTS — Bài nộp',
