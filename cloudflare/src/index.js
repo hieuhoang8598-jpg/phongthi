@@ -6,6 +6,8 @@
 //                                  chỉ cấp khi học viên được xem đề đó và file thuộc đề đó.
 //   POST /ghi  (thân = file ghi âm) Học viên tải bản ghi Speaking lên. Cần đăng nhập; lưu vào ghi/<mã HS>/….
 //   POST /ky-ghi {khoa}            Link nghe lại bản ghi: chỉ chính học viên đó hoặc thầy.
+//   POST /anh  (thân = ảnh)        Học viên tải ảnh đại diện lên. Cần đăng nhập; lưu vào anh/<mã HS>/….
+//   POST /ky-anh {khoa}            Link xem ảnh đại diện (học viên hoặc thầy đã đăng nhập).
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
 //
 // Bí mật: KHOA_DAY (đặt bằng GitHub Secrets → wrangler secret). Không có trong mã nguồn.
@@ -37,6 +39,15 @@ function bangNhau(a, b) { // so sánh không lộ thời gian
 }
 const GHI_TOI_DA = 4 * 1024 * 1024; // 4 MB / câu (2 phút ghi âm ~ 1 MB)
 const DUOI_GHI = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/wav': 'wav' };
+const ANH_TOI_DA = 1024 * 1024; // 1 MB (web gửi ảnh đã thu nhỏ, thường ~50 KB)
+const DUOI_ANH = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+/** Kiểm tra mấy byte đầu đúng là ảnh (không tin content-type do trình duyệt gửi) */
+function laAnhThat(b, loai) {
+  if (loai === 'image/png') return b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+  if (loai === 'image/jpeg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+  if (loai === 'image/webp') return String.fromCharCode(b[0], b[1], b[2], b[3]) === 'RIFF' && String.fromCharCode(b[8], b[9], b[10], b[11]) === 'WEBP';
+  return false;
+}
 
 /** Hỏi Supabase bằng phiên của người gọi: { maHS } nếu là học viên, { thay: true } nếu là thầy */
 async function aiDangGoi(env, auth) {
@@ -125,6 +136,42 @@ export default {
       if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
       if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
       if (!ai.thay && !(ai.maHS && ds.every((k) => k.startsWith('ghi/' + ai.maHS + '/')))) return json(req, { loi: 'Em chưa được nghe bản ghi này.' }, 403);
+      const links = {};
+      for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
+      return json(req, { links });
+    }
+
+    // ---- Học viên tải ảnh đại diện (web đã thu nhỏ còn 512px, webp/jpeg) ----
+    if (url.pathname === '/anh' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      const loai = (req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+      if (!DUOI_ANH[loai]) return json(req, { loi: 'Ảnh phải là JPG, PNG hoặc WebP.' }, 400);
+      if (Number(req.headers.get('content-length') || 0) > ANH_TOI_DA) return json(req, { loi: 'Ảnh quá lớn.' }, 413);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
+      if (!ai.maHS || !ai.dangHoc) return json(req, { loi: 'Tài khoản này chưa đổi ảnh được.' }, 403);
+      const du = await req.arrayBuffer();
+      if (!du.byteLength) return json(req, { loi: 'Ảnh trống.' }, 400);
+      if (du.byteLength > ANH_TOI_DA) return json(req, { loi: 'Ảnh quá lớn.' }, 413);
+      if (!laAnhThat(new Uint8Array(du, 0, Math.min(16, du.byteLength)), loai)) return json(req, { loi: 'File này không phải ảnh.' }, 400);
+      const khoa = 'anh/' + ai.maHS + '/' + crypto.randomUUID() + '.' + DUOI_ANH[loai];
+      await env.KHO.put(khoa, du, { httpMetadata: { contentType: loai, cacheControl: 'private, max-age=604800' } });
+      return json(req, { khoa });
+    }
+
+    // ---- Link xem ảnh đại diện: ai đã đăng nhập cũng xin được (tên file ngẫu nhiên, chỉ lộ qua dữ liệu được phép xem) ----
+    if (url.pathname === '/ky-anh' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const ds = (Array.isArray(body.khoa) ? body.khoa : [body.khoa]).map(String).slice(0, 200);
+      if (!ds.length || !ds.every((k) => /^anh\/[A-Z0-9]+\/[a-z0-9-]{8,60}\.(webp|jpg|png)$/.test(k))) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Em thử lại nhé.' }, 502);
+      if (!ai.thay && !ai.maHS) return json(req, { loi: 'Tài khoản này chưa xem được ảnh.' }, 403);
       const links = {};
       for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
       return json(req, { links });

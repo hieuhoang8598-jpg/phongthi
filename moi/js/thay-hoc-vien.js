@@ -1,6 +1,8 @@
 // Trang thầy · Học viên: danh sách, tìm / lọc, thêm học viên (tạo tài khoản theo email Google), sửa, cho nghỉ.
 import { h, bao, hoi, luc } from './giao-dien.js';
-import { layHocVienThay, themHocVien, suaHocVien, themLop } from './sb.js';
+import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia } from './sb.js';
+import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
+import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
@@ -28,7 +30,7 @@ function ve(noi) {
       h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
         h('td', null, h('b', null, x.ma_hs)),
-        h('td', null, x.ho_ten, x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
+        h('td', null, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'ten-hs', title: 'Hồ sơ & hành trình' }, h('span', { class: 'anh-dong' }, oAnh(x.ho_ten, x.anh)), x.ho_ten), x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
         h('td', null, x.lop || '—'),
         h('td', null, (x.khoa || []).length ? x.khoa.map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')),
         h('td', null, x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email')),
@@ -43,6 +45,7 @@ function ve(noi) {
       h('div', { class: 'hv-chinh' },
         h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
           h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Học viên ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + dang.length + ' đang học)')),
+          h('a', { class: 'nut', href: '#/thay/danh-gia' }, 'Nhập điểm cả lớp'),
           h('button', { class: 'nut', type: 'button', onclick: () => moNhapEmail(noi) }, 'Nhập email hàng loạt'),
           h('button', { class: 'nut chinh', type: 'button', onclick: () => moForm(noi, null) }, '+ Thêm học viên')),
         h('div', { class: 'hv-loc' }, tim,
@@ -90,11 +93,26 @@ function moForm(noi, hs) {
   const veKhoa = () => dat(hopKhoa, KHOA.map((k) => h('label', { class: khoa.has(k) ? 'chon' : '' },
     h('input', { type: 'checkbox', checked: khoa.has(k), onchange: (e) => { if (e.target.checked) khoa.add(k); else khoa.delete(k); veKhoa(); } }), k)));
   veKhoa();
+  const mucTieu = h('input', { id: 'hv-mt', inputmode: 'decimal', placeholder: 'vd 6.5', value: hs && hs.muc_tieu != null ? Number(hs.muc_tieu).toFixed(1) : '' });
+  const ngayThi = h('input', { id: 'hv-nt', type: 'date', value: hs ? hs.ngay_thi || '' : '' });
+  // điểm đầu vào: chỉ khi thêm em mới (sửa / thêm lần sau ở trang Hồ sơ)
+  const hopDV = h('div');
+  const ngayDV = h('input', { id: 'hv-ndv', type: 'date', value: new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) });
+  const chiNhom = () => khoa.size === 1 && khoa.has('Nhóm lửa');
+  let nenDV = null;
+  const veDV = () => { if (chiNhom() !== nenDV) { nenDV = chiNhom(); hopDV.replaceChildren(oDiem(nenDV, {}, 'dv')); } };
+  if (!hs) { veDV(); hopKhoa.addEventListener('change', veDV); }
   const nutLuu = h('button', { class: 'nut chinh', type: 'submit', style: 'min-height:48px' }, hs ? 'Lưu thay đổi' : 'Lưu học viên');
   const luu = async (e) => {
     e.preventDefault(); loiE.hidden = true;
     const d = { ho_ten: ten.value, email: email.value.trim().toLowerCase(), lop: chonLop.value === '__moi' ? '' : chonLop.value, khoa: [...khoa] };
     if (!d.ho_ten.trim()) { loiE.textContent = 'Thầy nhập họ tên nhé.'; loiE.hidden = false; return; }
+    const mt = docSo(mucTieu.value);
+    if (Number.isNaN(mt) || (mt != null && (!hopLeBand(mt) || mt < 1))) { loiE.textContent = 'Mục tiêu là band từ 1 đến 9, bước 0.5.'; loiE.hidden = false; return; }
+    let dv = null;
+    if (!hs && [...hopDV.querySelectorAll('input')].some((i) => i.value.trim())) {
+      try { dv = docODiem(hopDV, nenDV, 'dv'); } catch (er) { loiE.textContent = 'Điểm đầu vào: ' + er.message; loiE.hidden = false; return; }
+    }
     if (!hs && !d.email && !(await hoi({ tieuDe: 'Chưa có email?', noiDung: 'Em này chưa đăng nhập được cho tới khi thầy thêm email. Vẫn lưu?', co: 'Vẫn lưu' }))) return;
     nutLuu.disabled = true; nutLuu.textContent = 'Đang lưu…';
     try {
@@ -105,10 +123,19 @@ function moForm(noi, hs) {
         if ((d.lop || null) !== (hs.lop || null)) thay.lop = d.lop;
         if (String([...d.khoa].sort()) !== String([...(hs.khoa || [])].sort())) thay.khoa = d.khoa;
         if (Object.keys(thay).length) await suaHocVien(hs.ma_hs, thay);
+        const cu = hs.muc_tieu != null ? Number(hs.muc_tieu) : null;
+        if (mt !== cu || (ngayThi.value || null) !== (hs.ngay_thi || null)) await suaHoSo(hs.ma_hs, { muc_tieu: mt, ngay_thi: ngayThi.value || null });
         bao('Đã lưu ' + hs.ma_hs + '.', 3);
       } else {
         const r = await themHocVien(d);
-        bao('Đã thêm ' + r.ma_hs + (d.email ? '. Em đăng nhập bằng Google với ' + d.email + ' là vào được.' : '.'), 6);
+        const them = [];
+        if (mt != null || ngayThi.value) await suaHoSo(r.ma_hs, { muc_tieu: mt, ngay_thi: ngayThi.value || null }).catch((e) => them.push('mục tiêu: ' + e.message));
+        if (dv) {
+          const khoaDV = [...khoa].sort((a, b) => KHOA.indexOf(a) - KHOA.indexOf(b))[0] || 'Thắp lửa';
+          const trong = { l: null, r: null, w: null, s: null, nguPhap: null, nguAm: null, tuVung: null };
+          await luuDanhGia({ ...trong, ...dv, maHS: r.ma_hs, khoa: khoaDV, lan: 'Đầu vào', ngay: ngayDV.value || undefined, nhanXet: '' }).catch((e) => them.push('điểm đầu vào: ' + e.message));
+        }
+        bao('Đã thêm ' + r.ma_hs + (d.email ? '. Em đăng nhập bằng Google với ' + d.email + ' là vào được.' : '.') + (them.length ? ' Chưa lưu được ' + them.join('; ') : ''), 8);
       }
       D.mo = null;
       await veHocVien(noi);
@@ -134,6 +161,12 @@ function moForm(noi, hs) {
       h('div', { class: 'o', style: 'flex:1;min-width:120px' }, h('span', { class: 'nhan-o' }, 'Mã học sinh'), h('div', { class: 'o-tinh' }, hs ? hs.ma_hs : 'tự đặt khi lưu'))),
     hangLopMoi,
     h('fieldset', { class: 'o' }, h('legend', null, 'Khóa được làm bài'), hopKhoa, h('span', { class: 'phu', style: 'font-size:12px' }, 'Không chọn khóa nào = được làm đề của mọi khóa.')),
+    hs ? null : h('fieldset', { class: 'o' }, h('legend', null, 'Điểm đầu vào (không bắt buộc)'), hopDV,
+      h('div', { class: 'o' }, h('label', { for: 'hv-ndv' }, 'Ngày kiểm tra đầu vào'), ngayDV),
+      h('span', { class: 'phu', style: 'font-size:12px' }, 'Overall máy tự tính. Em chỉ học Nhóm lửa thì nhập Ngữ pháp · Ngữ âm · Từ vựng (thang 10). Sửa hoặc thêm lần sau ở trang Hồ sơ.')),
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
+      h('div', { class: 'o', style: 'flex:1;min-width:110px' }, h('label', { for: 'hv-mt' }, 'Mục tiêu (band)'), mucTieu),
+      h('div', { class: 'o', style: 'flex:1.4;min-width:150px' }, h('label', { for: 'hv-nt' }, 'Ngày thi (không bắt buộc)'), ngayThi)),
     nutLuu,
     hs ? h('div', { style: 'border-top:1px solid var(--ke);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
       h('span', { class: 'phu', style: 'font-size:13px' }, hs.soBai + ' bài đã nộp' + (hs.vaoLuc ? ' · vào web ' + luc(new Date(hs.vaoLuc)) : '')), nghi) : null));
