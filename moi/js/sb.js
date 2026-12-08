@@ -313,3 +313,31 @@ export async function suaMocKhoa(ten, thay) {
   const r = await chay(sb.from('khoa_hoc').update(thay).eq('ten', ten).select('ten'));
   if (!r.length) throw new Error('Không lưu được mốc. Thầy kiểm tra đã chạy file SQL mới chưa.');
 }
+
+/* ---------- Thầy "Tải đề lên" (đọc file Word ngay trên trình duyệt) ---------- */
+/** Tải một file (audio / ảnh / Word gốc) lên máy chủ tệp → khóa R2 */
+export async function taiFileDe(blob, loai) {
+  if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong.');
+  let r;
+  try {
+    r = await fetch(R2_URL + '/day-de', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': loai || blob.type || 'application/octet-stream' }, body: blob });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa tải được file lên. Thầy thử lại nhé.');
+  return j.khoa;
+}
+export const kiemDeTrung = (maDe, loai, khoa) => goiQuanLy({ hanh_dong: 'luu_de', chi_kiem: true, ma_de: maDe, loai, khoa }).then((d) => d.trung || []);
+export const luuDeTaiLen = (d) => goiQuanLy({ hanh_dong: 'luu_de', ...d });
+/** Link tải file đề đã tải lên (VD file Word gốc), chỉ thầy */
+export async function linkFileThay(dsKhoa) {
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky-thay', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ khoa: dsKhoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa mở được file. Thầy thử lại nhé.');
+  return j.links || {};
+}
+export async function layKyNangBoTro() {
+  try { return await chay(sb.from('ky_nang_bo_tro').select('ky_nang, ten_ky_nang, dang_bai, phan, khoa, mo_ta, thu_tu')); } catch (e) { return []; }
+}

@@ -10,8 +10,9 @@ import hashlib, json, pathlib, re
 GOC = pathlib.Path(__file__).parent
 ma = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()[:8]
 
-js = sorted((GOC / 'js').glob('*.js'))
-ban_do = {f'./js/{p.name}': f'./js/{p.name}?v={ma(p)}' for p in js}
+js = sorted((GOC / 'js').rglob('*.js'))  # cả thư mục con (js/doc-de/…)
+ten = lambda p: p.relative_to(GOC / 'js').as_posix()
+ban_do = {f'./js/{ten(p)}': f'./js/{ten(p)}?v={ma(p)}' for p in js}
 css = GOC / 'css' / 'app.css'
 
 html = (GOC / 'index.html').read_text(encoding='utf-8')

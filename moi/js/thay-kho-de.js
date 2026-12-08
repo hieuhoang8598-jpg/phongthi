@@ -1,11 +1,13 @@
 // Trang thầy · Kho đề: danh sách đề trên Supabase, bật / tắt đề, giao cho lớp, nút Đồng bộ kho đề (Apps Script đọc Drive).
 import { h, bao, cho, luc } from './giao-dien.js';
-import { layDeThay, suaDe, dongBoKhoDe, layHocVienThay } from './sb.js';
+import { layDeThay, suaDe, dongBoKhoDe, layHocVienThay, linkFileThay } from './sb.js';
+import { moTaiDe } from './thay-tai-de.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const LOAI = [['', 'Tất cả'], ['Reading', 'Reading'], ['Listening', 'Listening'], ['Writing', 'Writing'], ['Speaking', 'Speaking'], ['khac', 'Kỹ năng / Bài tập']];
 const MAU_LOAI = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writing: 'var(--w)', Speaking: 'var(--s)' };
 let K = null;
+const KHUNG_TAI = h('div');
 const DA_GO = 'Đã gỡ khỏi Kho đề'; // Apps Script ghi chữ này khi file không còn trong Kho đề
 const daGo = (d) => d.loi === DA_GO;
 
@@ -24,6 +26,16 @@ function moTa(d) {
   return d.loai + ' · ' + d.so_cau + ' câu';
 }
 
+/** Đề tải lên trên web: tải lại file Word gốc. Đề từ Drive: mở file trên Drive. */
+function linkFile(d) {
+  if (!/^tai\//.test(d.file_id || '')) return h('a', { href: 'https://drive.google.com/file/d/' + encodeURIComponent(d.file_id) + '/view', target: '_blank', rel: 'noopener' }, 'Mở file trên Drive');
+  return h('a', { href: '#', onclick: async (e) => {
+    e.preventDefault();
+    try { const l = await linkFileThay([d.file_id]); if (l[d.file_id]) location.href = l[d.file_id]; } catch (er) { bao(er.message, 6); }
+  } }, '↓ File Word gốc');
+}
+const veKhoDe2 = (noi) => veKhoDeThay(noi);
+
 function ve(noi) {
   const coLoi = K.de.filter((d) => d.loi && !daGo(d)), soGo = K.de.filter(daGo).length;
   const moiNhat = K.de.reduce((m, d) => (d.cap_nhat > m ? d.cap_nhat : m), '');
@@ -39,6 +51,8 @@ function ve(noi) {
     } catch (e) { bao(e.message, 8); nutDB.disabled = false; nutDB.textContent = 'Đồng bộ kho đề'; }
     finally { cho(false); }
   } }, 'Đồng bộ kho đề');
+  const khungTai = KHUNG_TAI; // giữ nguyên khung Tải đề lên (và kết quả) khi vẽ lại trang
+  const nutTai = h('button', { class: 'nut', type: 'button', style: 'min-height:48px', onclick: () => moTaiDe(khungTai, () => veKhoDe2(noi)) }, 'Tải đề lên');
   const bang = h('div', { class: 'bang-khung' });
   const veBang = () => {
     const q = K.tim.trim().toLowerCase();
@@ -61,14 +75,14 @@ function ve(noi) {
     const go = daGo(d);
     return h('tr', { class: d.loi && !go ? 'thieu' : '', style: go ? 'opacity:.7' : null },
       h('td', null, h('b', null, d.ma_de)),
-      h('td', null, d.ten || '—', go ? h('div', { class: 'phu', style: 'font-size:13px' }, 'Đã gỡ khỏi Kho đề · bài nộp cũ vẫn giữ. Thả lại file cùng mã đề là hiện lại.')
+      h('td', null, d.ten || '—', /^tai\//.test(d.file_id || '') ? h('div', { style: 'font-size:13px' }, linkFile(d)) : null, go ? h('div', { class: 'phu', style: 'font-size:13px' }, 'Đã gỡ khỏi Kho đề · bài nộp cũ vẫn giữ. Thả lại file cùng mã đề là hiện lại.')
         : d.loi ? h('div', { class: 'canh-bao', style: 'font-size:13px' }, '⚠ ' + d.loi) : null),
       h('td', { style: 'font-weight:600;color:' + (MAU_LOAI[d.loai] || 'inherit') }, moTa(d)),
       h('td', null, d.khoa + ' · ' + (d.nhom || '')),
       h('td', null, oLop(d)),
       h('td', null, soEm ? soEm + ' em' : '—'),
       h('td', null, go ? h('span', { class: 'phu' }, 'Đã gỡ') : d.so_cau ? h('span', { style: 'display:inline-flex;align-items:center;gap:8px' }, congTac, nhan)
-        : d.file_id ? h('a', { href: 'https://drive.google.com/file/d/' + encodeURIComponent(d.file_id) + '/view', target: '_blank', rel: 'noopener' }, 'Mở file trên Drive') : '—'));
+        : d.file_id ? linkFile(d) : '—'));
   };
   const oLop = (d) => {
     const dsLop = K.lop.filter((l) => l.dang_hoc && (!l.khoa || l.khoa === d.khoa));
@@ -92,8 +106,9 @@ function ve(noi) {
     h('div', { style: 'display:flex;align-items:center;gap:16px;flex-wrap:wrap' },
       h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Kho đề ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + (K.de.length - soGo) + ' đề)')),
       moiNhat ? h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, 'Đề cập nhật gần nhất: ' + luc(new Date(moiNhat))) : null,
-      nutDB),
-    h('p', { style: 'margin:8px 0 16px;font-size:14px;color:var(--chu-phu)' }, 'Thầy vẫn soạn file → thả vào thư mục Kho đề trên Drive → bấm ', h('b', null, 'Đồng bộ kho đề'), '. Không cần mở Sheet.'),
+      nutTai, nutDB),
+    h('p', { style: 'margin:8px 0 16px;font-size:14px;color:var(--chu-phu)' }, h('b', null, 'Tải đề lên'), ': kéo thả file Word (+ mp3) vào web, lưu ngay. Hoặc cách cũ: thả file vào Kho đề trên Drive → ', h('b', null, 'Đồng bộ kho đề'), '.'),
+    khungTai,
     h('div', { class: 'hv-loc' },
       h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm mã đề, tên…', 'aria-label': 'Tìm đề', value: K.tim, oninput: (e) => { K.tim = e.target.value; veBang(); } }),
       h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc loại đề' }, LOAI.map(([k, chu]) => h('button', { type: 'button', 'aria-pressed': String(K.loai === k), onclick: () => { K.loai = k; ve(noi); } }, chu))),
