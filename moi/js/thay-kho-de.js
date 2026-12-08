@@ -1,0 +1,99 @@
+// Trang thầy · Kho đề: danh sách đề trên Supabase, bật / tắt đề, giao cho lớp, nút Đồng bộ kho đề (Apps Script đọc Drive).
+import { h, bao, cho, luc } from './giao-dien.js';
+import { layDeThay, suaDe, dongBoKhoDe, layHocVienThay } from './sb.js';
+
+const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
+const LOAI = [['', 'Tất cả'], ['Reading', 'Reading'], ['Listening', 'Listening'], ['Writing', 'Writing'], ['Speaking', 'Speaking'], ['khac', 'Kỹ năng / Bài tập']];
+const MAU_LOAI = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writing: 'var(--w)', Speaking: 'var(--s)' };
+let K = null;
+
+export async function veKhoDeThay(noi) {
+  noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải kho đề…'));
+  try {
+    const [de, hv] = await Promise.all([layDeThay(), layHocVienThay()]);
+    K = { de, lop: hv.lop, demDe: hv.demDe, loai: (K && K.loai) || '', chiLoi: false, tim: '' };
+  } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
+  ve(noi);
+}
+
+function moTa(d) {
+  if (d.loai === 'Reading' || d.loai === 'Listening') return d.loai + ' · ' + d.so_cau + ' câu';
+  if (d.loai === 'Writing' || d.loai === 'Speaking') return d.loai;
+  return d.loai + ' · ' + d.so_cau + ' câu';
+}
+
+function ve(noi) {
+  const coLoi = K.de.filter((d) => d.loi);
+  const moiNhat = K.de.reduce((m, d) => (d.cap_nhat > m ? d.cap_nhat : m), '');
+  const nutDB = h('button', { class: 'nut chinh', type: 'button', style: 'min-height:48px', onclick: async () => {
+    nutDB.disabled = true; nutDB.textContent = 'Đang đồng bộ…';
+    cho(true, 'Đang đọc thư mục Kho đề trên Drive… (có thể mất 1–3 phút)');
+    try {
+      const kq = await dongBoKhoDe();
+      bao(kq.xong
+        ? 'Đã đồng bộ' + (kq.day ? ': cập nhật ' + kq.day + ' đề' : ', không có đề mới') + (kq.loiFile ? ' · ' + kq.loiFile + ' file có lỗi' : '') + '.'
+        : 'Đã đọc được một phần, còn ' + kq.conLai + ' file. Máy tự đọc tiếp trong nền, thầy tải lại trang sau ít phút.', 8);
+      await veKhoDeThay(noi);
+    } catch (e) { bao(e.message, 8); nutDB.disabled = false; nutDB.textContent = 'Đồng bộ kho đề'; }
+    finally { cho(false); }
+  } }, 'Đồng bộ kho đề');
+  const bang = h('div', { class: 'bang-khung' });
+  const veBang = () => {
+    const q = K.tim.trim().toLowerCase();
+    const ds = K.de.filter((d) => (!K.chiLoi || d.loi) && (!K.loai || (K.loai === 'khac' ? !MAU_LOAI[d.loai] : d.loai === K.loai))
+      && (!q || [d.ma_de, d.ten, d.khoa, d.nhom].some((v) => String(v || '').toLowerCase().includes(q))));
+    dat(bang, ds.length ? h('table', { class: 'bang' },
+      h('thead', null, h('tr', null, ['Mã đề', 'Tên', 'Loại', 'Khóa · nhóm', 'Giao cho lớp', 'Đã nộp', 'Mở cho học viên'].map((t) => h('th', { scope: 'col' }, t)))),
+      h('tbody', null, ds.map((d) => dongDe(d)))) : h('p', { class: 'trong' }, 'Không có đề nào khớp.'));
+  };
+  const dongDe = (d) => {
+    const soEm = K.demDe[d.id] ? K.demDe[d.id].size : 0;
+    const congTac = h('button', { type: 'button', role: 'switch', class: 'cong-tac', 'aria-checked': String(!!d.mo), 'aria-label': (d.mo ? 'Đóng' : 'Mở') + ' đề ' + d.ma_de,
+      disabled: !d.so_cau, title: d.so_cau ? '' : 'Đề lỗi, chưa mở được',
+      onclick: async () => {
+        const moi = !d.mo; congTac.setAttribute('aria-checked', String(moi)); nhan.textContent = moi ? 'Mở' : 'Đóng';
+        try { await suaDe(d.id, { mo: moi }); d.mo = moi; }
+        catch (e) { bao(e.message, 6); congTac.setAttribute('aria-checked', String(d.mo)); nhan.textContent = d.mo ? 'Mở' : 'Đóng'; }
+      } }, h('span'));
+    const nhan = h('span', null, d.mo ? 'Mở' : 'Đóng');
+    return h('tr', { class: d.loi ? 'thieu' : '' },
+      h('td', null, h('b', null, d.ma_de)),
+      h('td', null, d.ten || '—', d.loi ? h('div', { class: 'canh-bao', style: 'font-size:13px' }, '⚠ ' + d.loi) : null),
+      h('td', { style: 'font-weight:600;color:' + (MAU_LOAI[d.loai] || 'inherit') }, moTa(d)),
+      h('td', null, d.khoa + ' · ' + (d.nhom || '')),
+      h('td', null, oLop(d)),
+      h('td', null, soEm ? soEm + ' em' : '—'),
+      h('td', null, d.so_cau ? h('span', { style: 'display:inline-flex;align-items:center;gap:8px' }, congTac, nhan)
+        : d.file_id ? h('a', { href: 'https://drive.google.com/file/d/' + encodeURIComponent(d.file_id) + '/view', target: '_blank', rel: 'noopener' }, 'Mở file trên Drive') : '—'));
+  };
+  const oLop = (d) => {
+    const dsLop = K.lop.filter((l) => l.dang_hoc && (!l.khoa || l.khoa === d.khoa));
+    const chon = new Set(d.lop || []);
+    const nut = h('button', { type: 'button', class: 'nut nho', 'aria-haspopup': 'true' }, chon.size ? [...chon].join(', ') : 'Tất cả');
+    const hop = h('div', { class: 'hop-lop', hidden: true });
+    const veHop = () => dat(hop,
+      h('p', { class: 'phu', style: 'margin:0 0 6px;font-size:12px' }, 'Không chọn lớp nào = mọi lớp của khóa ' + d.khoa),
+      dsLop.length ? dsLop.map((l) => h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', checked: chon.has(l.ma), onchange: (e) => { if (e.target.checked) chon.add(l.ma); else chon.delete(l.ma); } }), l.ma)) : h('p', { class: 'phu' }, 'Chưa có lớp của khóa này.'),
+      h('div', { style: 'display:flex;gap:6px;margin-top:8px' },
+        h('button', { type: 'button', class: 'nut chinh nho', onclick: async () => {
+          const lop = [...chon];
+          try { await suaDe(d.id, { lop }); d.lop = lop; nut.textContent = lop.length ? lop.join(', ') : 'Tất cả'; hop.hidden = true; }
+          catch (e) { bao(e.message, 6); }
+        } }, 'Lưu'),
+        h('button', { type: 'button', class: 'nut nho', onclick: () => { hop.hidden = true; } }, 'Thôi')));
+    nut.addEventListener('click', () => { veHop(); hop.hidden = !hop.hidden; });
+    return h('div', { style: 'position:relative' }, nut, hop);
+  };
+  dat(noi,
+    h('div', { style: 'display:flex;align-items:center;gap:16px;flex-wrap:wrap' },
+      h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Kho đề ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + K.de.length + ' đề)')),
+      moiNhat ? h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, 'Đề cập nhật gần nhất: ' + luc(new Date(moiNhat))) : null,
+      nutDB),
+    h('p', { style: 'margin:8px 0 16px;font-size:14px;color:var(--chu-phu)' }, 'Thầy vẫn soạn file → thả vào thư mục Kho đề trên Drive → bấm ', h('b', null, 'Đồng bộ kho đề'), '. Không cần mở Sheet.'),
+    h('div', { class: 'hv-loc' },
+      h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm mã đề, tên…', 'aria-label': 'Tìm đề', value: K.tim, oninput: (e) => { K.tim = e.target.value; veBang(); } }),
+      h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc loại đề' }, LOAI.map(([k, chu]) => h('button', { type: 'button', 'aria-pressed': String(K.loai === k), onclick: () => { K.loai = k; ve(noi); } }, chu))),
+      coLoi.length ? h('button', { type: 'button', class: 'nut nho', 'aria-pressed': String(K.chiLoi), style: 'color:var(--sai);border-color:var(--sai)', onclick: () => { K.chiLoi = !K.chiLoi; ve(noi); } }, '⚠ Có lỗi (' + coLoi.length + ')') : null),
+    bang);
+  veBang();
+}

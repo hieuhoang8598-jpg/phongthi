@@ -1,6 +1,6 @@
 // Kết nối Supabase: đăng nhập và đọc dữ liệu. Quyền xem dữ liệu do máy chủ quyết định (bảo mật theo dòng).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA, R2_URL } from './cau-hinh.js';
+import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA, R2_URL, APPS_SCRIPT_URL } from './cau-hinh.js';
 
 export const sb = createClient(SB_URL, SB_KHOA, {
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'plb-moi-phien' },
@@ -168,4 +168,51 @@ export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBa
 export const layGoiY = (deId) => goiChamBai({ hanh_dong: 'goi_y', de_id: deId });
 export async function traBai(maBai, thay) {
   return chay(sb.from('bai_nop').update(thay).eq('ma_bai', maBai).select('ma_bai'));
+}
+
+/* ---------- Thầy: học viên, kho đề ---------- */
+async function goiQuanLy(body) {
+  let r;
+  try { r = await sb.functions.invoke('quan-ly', { body }); } catch (e) { throw loiMang(e); }
+  if (r.error) {
+    let loi = '';
+    try { loi = (await r.error.context.json()).loi; } catch (e) { }
+    throw new Error(loi || 'Không kết nối được máy chủ. Thầy thử lại nhé.');
+  }
+  return r.data;
+}
+export const themHocVien = (d) => goiQuanLy({ hanh_dong: 'them_hs', ...d });
+export const suaHocVien = (maHS, d) => goiQuanLy({ hanh_dong: 'sua_hs', ma_hs: maHS, ...d });
+export const themLop = (ma, khoa) => goiQuanLy({ hanh_dong: 'them_lop', ma, khoa });
+export async function layHocVienThay() {
+  const [hs, lop, bai, lan] = await Promise.all([
+    chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id').order('ma_hs')),
+    chay(sb.from('lop').select('ma, khoa, dang_hoc').order('ma')),
+    chay(sb.from('bai_nop').select('ma_hs, de_id').limit(50000)),
+    chay(sb.rpc('lan_dang_nhap_cuoi')).catch(() => []),
+  ]);
+  const dem = {}, demDe = {};
+  bai.forEach((b) => { dem[b.ma_hs] = (dem[b.ma_hs] || 0) + 1; if (b.de_id) (demDe[b.de_id] = demDe[b.de_id] || new Set()).add(b.ma_hs); });
+  const vao = Object.fromEntries((lan || []).map((x) => [x.ma_hs, x.luc]));
+  return { hs: hs.map((x) => ({ ...x, soBai: dem[x.ma_hs] || 0, vaoLuc: vao[x.ma_hs] || null })), lop, demDe };
+}
+export async function layDeThay() {
+  return chay(sb.from('de').select('id, ma_de, ten, loai, khoa, nhom, lop, so_cau, mo, loi, cap_nhat, file_id').order('cap_nhat', { ascending: false }).limit(2000));
+}
+export async function suaDe(id, thay) {
+  const r = await chay(sb.from('de').update(thay).eq('id', id).select('id'));
+  if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+}
+/** Nút Đồng bộ kho đề: Apps Script đọc Drive rồi đẩy thẳng lên Supabase */
+export async function dongBoKhoDe() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Phiên đăng nhập đã hết. Thầy đăng nhập lại nhé.');
+  let r;
+  try {
+    r = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'sbDongBoTuWeb', args: [data.session.access_token] }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('Máy chủ đồng bộ không trả lời. Thầy thử lại sau ít phút nhé.');
+  if (!j.ok) throw new Error(String(j.error || 'Đồng bộ chưa được.').replace(/\s*\[.*\]$/, ''));
+  return j.data;
 }

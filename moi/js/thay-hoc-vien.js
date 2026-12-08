@@ -1,0 +1,140 @@
+// Trang thầy · Học viên: danh sách, tìm / lọc, thêm học viên (tạo tài khoản theo email Google), sửa, cho nghỉ.
+import { h, bao, hoi, luc } from './giao-dien.js';
+import { layHocVienThay, themHocVien, suaHocVien, themLop } from './sb.js';
+import { KHOA } from './cau-hinh.js';
+
+const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
+const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
+let D = null; // { hs, lop, demDe, tim, khoa, nghi, mo }
+
+export async function veHocVien(noi) {
+  noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải học viên…'));
+  try { D = { ...(await layHocVienThay()), tim: '', khoa: '', nghi: false, mo: D && D.mo }; }
+  catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
+  ve(noi);
+}
+
+function ve(noi) {
+  const dang = D.hs.filter((x) => x.dang_hoc);
+  const chuaEmail = dang.filter((x) => !x.email);
+  const tim = h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm theo tên, mã, email…', 'aria-label': 'Tìm học viên', value: D.tim,
+    oninput: (e) => { D.tim = e.target.value; veBang(); } });
+  const bang = h('div', { class: 'bang-khung' });
+  const veBang = () => {
+    const q = D.tim.trim().toLowerCase();
+    const ds = D.hs.filter((x) => (D.nghi || x.dang_hoc) && (!D.khoa || (x.khoa || []).includes(D.khoa))
+      && (!q || [x.ma_hs, x.ho_ten, x.email, x.lop].some((v) => String(v || '').toLowerCase().includes(q))));
+    dat(bang, ds.length ? h('table', { class: 'bang' },
+      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
+        h('td', null, h('b', null, x.ma_hs)),
+        h('td', null, x.ho_ten, x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
+        h('td', null, x.lop || '—'),
+        h('td', null, (x.khoa || []).length ? x.khoa.map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')),
+        h('td', null, x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email')),
+        h('td', null, String(x.soBai)),
+        h('td', { class: 'phu' }, x.vaoLuc ? luc(new Date(x.vaoLuc)) : '—'),
+        h('td', { style: 'text-align:right' }, h('button', { class: 'nut nho', type: 'button', onclick: () => moForm(noi, x) }, 'Sửa')))))) : h('p', { class: 'trong' }, 'Không có học viên nào khớp.'));
+  };
+  const nutKhoa = (k, chu) => h('button', { type: 'button', 'aria-pressed': String(D.khoa === k), onclick: () => { D.khoa = k; ve(noi); } }, chu);
+  const form = h('aside', { class: 'form-hv', id: 'form-hv', hidden: !D.mo });
+  dat(noi,
+    h('div', { class: 'hv-khung' },
+      h('div', { class: 'hv-chinh' },
+        h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
+          h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Học viên ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + dang.length + ' đang học)')),
+          h('button', { class: 'nut chinh', type: 'button', onclick: () => moForm(noi, null) }, '+ Thêm học viên')),
+        h('div', { class: 'hv-loc' }, tim,
+          h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc khóa' }, nutKhoa('', 'Tất cả'), KHOA.map((k) => nutKhoa(k, k))),
+          h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', checked: D.nghi, onchange: (e) => { D.nghi = e.target.checked; veBang(); } }), 'Hiện cả em đã nghỉ')),
+        chuaEmail.length ? h('div', { class: 'nhac-email' }, h('b', null, chuaEmail.length + ' em chưa có email'), ' — chưa đăng nhập được web mới. Bấm Sửa để thêm.') : null,
+        bang),
+      form));
+  veBang();
+  if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
+}
+
+function moForm(noi, hs) {
+  D.mo = hs ? hs.ma_hs : 'moi';
+  const form = document.getElementById('form-hv');
+  if (!form) return;
+  form.hidden = false;
+  const loiE = h('p', { class: 'loi', role: 'alert', hidden: true });
+  const ten = h('input', { id: 'hv-ten', value: hs ? hs.ho_ten : '', required: true, autocomplete: 'off' });
+  const email = h('input', { id: 'hv-email', type: 'email', value: hs ? hs.email || '' : '', autocomplete: 'off', spellcheck: 'false', placeholder: 'vd: ten.hocvien@gmail.com' });
+  const chonLop = h('select', { id: 'hv-lop' }, h('option', { value: '' }, '— chưa xếp lớp —'),
+    D.lop.filter((l) => l.dang_hoc || (hs && hs.lop === l.ma)).map((l) => h('option', { value: l.ma, selected: hs && hs.lop === l.ma }, l.ma + (l.khoa ? ' · ' + l.khoa : ''))),
+    h('option', { value: '__moi' }, '+ Lớp mới…'));
+  const khoa = new Set(hs ? hs.khoa || [] : []);
+  const oLopMoi = h('input', { placeholder: 'vd: BC04', 'aria-label': 'Tên lớp mới', style: 'flex:1;min-height:40px' });
+  const hangLopMoi = h('div', { hidden: true, style: 'display:flex;gap:6px;align-items:center' }, oLopMoi,
+    h('button', { class: 'nut chinh nho', type: 'button', onclick: async () => {
+      const ma = oLopMoi.value.trim().toUpperCase(); if (!ma) return oLopMoi.focus();
+      try {
+        const k = [...khoa][0] || null;
+        await themLop(ma, k);
+        D.lop.push({ ma, khoa: k, dang_hoc: true });
+        chonLop.insertBefore(h('option', { value: ma }, ma + (k ? ' · ' + k : '')), chonLop.lastChild);
+        chonLop.value = ma; hangLopMoi.hidden = true;
+        bao('Đã thêm lớp ' + ma + '.', 3);
+      } catch (e) { bao(e.message, 6); }
+    } }, 'Thêm lớp'),
+    h('button', { class: 'nut nho', type: 'button', onclick: () => { hangLopMoi.hidden = true; chonLop.value = hs ? hs.lop || '' : ''; } }, 'Thôi'));
+  chonLop.addEventListener('change', () => {
+    if (chonLop.value === '__moi') { hangLopMoi.hidden = false; oLopMoi.focus(); return; }
+    hangLopMoi.hidden = true;
+    const l = D.lop.find((x) => x.ma === chonLop.value); if (l && l.khoa && !hs) { khoa.clear(); khoa.add(l.khoa); veKhoa(); }
+  });
+  const hopKhoa = h('div', { class: 'chon-khoa' });
+  const veKhoa = () => dat(hopKhoa, KHOA.map((k) => h('label', { class: khoa.has(k) ? 'chon' : '' },
+    h('input', { type: 'checkbox', checked: khoa.has(k), onchange: (e) => { if (e.target.checked) khoa.add(k); else khoa.delete(k); veKhoa(); } }), k)));
+  veKhoa();
+  const nutLuu = h('button', { class: 'nut chinh', type: 'submit', style: 'min-height:48px' }, hs ? 'Lưu thay đổi' : 'Lưu học viên');
+  const luu = async (e) => {
+    e.preventDefault(); loiE.hidden = true;
+    const d = { ho_ten: ten.value, email: email.value.trim().toLowerCase(), lop: chonLop.value === '__moi' ? '' : chonLop.value, khoa: [...khoa] };
+    if (!d.ho_ten.trim()) { loiE.textContent = 'Thầy nhập họ tên nhé.'; loiE.hidden = false; return; }
+    if (!hs && !d.email && !(await hoi({ tieuDe: 'Chưa có email?', noiDung: 'Em này chưa đăng nhập được cho tới khi thầy thêm email. Vẫn lưu?', co: 'Vẫn lưu' }))) return;
+    nutLuu.disabled = true; nutLuu.textContent = 'Đang lưu…';
+    try {
+      if (hs) {
+        const thay = {};
+        if (d.ho_ten.trim() !== hs.ho_ten) thay.ho_ten = d.ho_ten;
+        if (d.email !== (hs.email || '')) thay.email = d.email;
+        if ((d.lop || null) !== (hs.lop || null)) thay.lop = d.lop;
+        if (String([...d.khoa].sort()) !== String([...(hs.khoa || [])].sort())) thay.khoa = d.khoa;
+        if (Object.keys(thay).length) await suaHocVien(hs.ma_hs, thay);
+        bao('Đã lưu ' + hs.ma_hs + '.', 3);
+      } else {
+        const r = await themHocVien(d);
+        bao('Đã thêm ' + r.ma_hs + (d.email ? '. Em đăng nhập bằng Google với ' + d.email + ' là vào được.' : '.'), 6);
+      }
+      D.mo = null;
+      await veHocVien(noi);
+    } catch (er) { loiE.textContent = er.message; loiE.hidden = false; nutLuu.disabled = false; nutLuu.textContent = hs ? 'Lưu thay đổi' : 'Lưu học viên'; }
+  };
+  const nghi = hs ? h('button', { class: 'nut', type: 'button', style: 'color:' + (hs.dang_hoc ? 'var(--sai)' : 'var(--ok)'), onclick: async () => {
+    const ok = await hoi(hs.dang_hoc
+      ? { tieuDe: 'Cho ' + hs.ho_ten + ' nghỉ học?', noiDung: 'Em sẽ không đăng nhập được nữa. Bài đã nộp, điểm, củi vẫn giữ; thầy cho học lại bất cứ lúc nào.', co: 'Cho nghỉ' }
+      : { tieuDe: 'Cho ' + hs.ho_ten + ' học lại?', noiDung: 'Em đăng nhập lại được bằng email cũ.', co: 'Cho học lại' });
+    if (!ok) return;
+    try { await suaHocVien(hs.ma_hs, { dang_hoc: !hs.dang_hoc }); D.mo = null; bao('Đã lưu.', 3); await veHocVien(noi); } catch (e) { bao(e.message, 6); }
+  } }, hs.dang_hoc ? 'Cho nghỉ học' : 'Cho học lại') : null;
+  dat(form, h('form', { onsubmit: luu, style: 'display:flex;flex-direction:column;gap:14px' },
+    h('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:8px' },
+      h('h2', { style: 'margin:0;font-family:var(--f-tieu-de);font-weight:900;font-size:28px' }, hs ? 'Sửa ' + hs.ma_hs : 'Thêm học viên'),
+      h('button', { class: 'nut', type: 'button', 'aria-label': 'Đóng', style: 'min-height:40px;width:40px;padding:0', onclick: () => { D.mo = null; form.hidden = true; } }, '✕')),
+    loiE,
+    h('div', { class: 'o' }, h('label', { for: 'hv-ten' }, 'Họ tên'), ten),
+    h('div', { class: 'o' }, h('label', { for: 'hv-email' }, 'Email (Gmail) đăng nhập'), email,
+      h('span', { class: 'phu', style: 'font-size:12px' }, 'Em bấm "Đăng nhập bằng Google" với đúng email này là vào được.')),
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
+      h('div', { class: 'o', style: 'flex:1;min-width:140px' }, h('label', { for: 'hv-lop' }, 'Lớp'), chonLop),
+      h('div', { class: 'o', style: 'flex:1;min-width:120px' }, h('span', { class: 'nhan-o' }, 'Mã học sinh'), h('div', { class: 'o-tinh' }, hs ? hs.ma_hs : 'tự đặt khi lưu'))),
+    hangLopMoi,
+    h('fieldset', { class: 'o' }, h('legend', null, 'Khóa được làm bài'), hopKhoa, h('span', { class: 'phu', style: 'font-size:12px' }, 'Không chọn khóa nào = được làm đề của mọi khóa.')),
+    nutLuu,
+    hs ? h('div', { style: 'border-top:1px solid var(--ke);padding-top:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap' },
+      h('span', { class: 'phu', style: 'font-size:13px' }, hs.soBai + ' bài đã nộp' + (hs.vaoLuc ? ' · vào web ' + luc(new Date(hs.vaoLuc)) : '')), nghi) : null));
+  (hs ? email : ten).focus();
+}
