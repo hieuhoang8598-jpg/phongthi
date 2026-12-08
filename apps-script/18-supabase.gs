@@ -205,6 +205,8 @@ function sbDayDe_(gioiHanMs) {
       loi: norm_(r.Loi), ma_cu: dsMaCu_(r.MaCu), cap_nhat: new Date().toISOString(),
     };
     const cu = tren[k];
+    // đề thầy đã "Tải đề lên" trên web mới (file_id tai/goc/…): bản trên web được ưu tiên, bỏ qua file cùng mã trên Drive
+    if (cu && /^tai\//.test(cu.file_id || '')) { kq.loi.push(ma + ' (' + khoa + '): đã tải lên trên web mới, bỏ qua file trên Drive.'); return; }
     // Mở / Đóng đề: thầy bật tắt trên Trang thầy (web mới) → giữ nguyên lựa chọn đó; chỉ đề mới mới lấy theo cột Mo của Sheet
     // (đề từng bị gỡ khỏi Kho đề rồi thả lại → lấy lại theo cột Mo như đề mới)
     if (cu) dong.mo = (cu.loi === SB_DA_GO ? laTrue_(r.Mo) : !!cu.mo) && soCau > 0;
@@ -230,7 +232,7 @@ function sbDayDe_(gioiHanMs) {
   // file không còn trong Kho đề → ẩn + đánh dấu "Đã gỡ" (giữ lại vì bài nộp cũ còn trỏ tới; Trang thầy lọc riêng)
   Object.keys(tren).forEach(function (k) {
     const d = tren[k];
-    if (daCo[k] || d.loi === SB_DA_GO) return;
+    if (daCo[k] || d.loi === SB_DA_GO || /^tai\//.test(d.file_id || '')) return; // đề tải lên trên web không nằm trên Drive
     try { sbGoi_('patch', '/rest/v1/de?id=eq.' + d.id, { mo: false, loi: SB_DA_GO }, { Prefer: 'return=minimal' }); kq.an++; }
     catch (e) { kq.loi.push(d.ma_de + ': ' + e.message); }
   });

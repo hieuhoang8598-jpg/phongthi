@@ -1,0 +1,22 @@
+# Kiểm tra bộ đọc đề trên web (moi/js/doc-de/phan-tich.js) trùng với Apps Script.
+# Nếu sửa cách đọc đề trong apps-script/ mà quên chạy moi/tao-doc-de.py thì báo đỏ.
+name: Kiểm tra bộ đọc đề web
+
+on:
+  pull_request:
+    paths: ['apps-script/**', 'moi/js/doc-de/**', 'moi/tao-doc-de.py']
+  push:
+    branches: [main]
+    paths: ['apps-script/**', 'moi/js/doc-de/**', 'moi/tao-doc-de.py']
+
+jobs:
+  kiem:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: So bộ đọc đề với Apps Script
+        run: |
+          cp moi/js/doc-de/phan-tich.js /tmp/cu.js
+          python3 moi/tao-doc-de.py
+          diff -q /tmp/cu.js moi/js/doc-de/phan-tich.js || { echo "::error::phan-tich.js khác Apps Script — chạy python3 moi/tao-doc-de.py rồi đẩy lại"; exit 1; }
