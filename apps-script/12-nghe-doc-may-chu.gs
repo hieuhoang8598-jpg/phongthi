@@ -21,14 +21,15 @@ function laFileNL_(mime) {
  * Mở Google Docs, thử lại khi Google chưa sẵn sàng.
  * Bản Docs vừa chuyển từ Word đôi khi chưa mở được ngay → "Unexpected error ... openById".
  */
-function moDocCoThuLai_(id, tuWord) {
-  const cho = [0, 2000, 4000, 8000];
+function moDocCoThuLai_(id, tuWord, imLang) {
+  const cho = [0, 2000, 4000, 8000, 12000];
   let loi;
   for (let i = 0; i < cho.length; i++) {
     if (cho[i]) Utilities.sleep(cho[i]);
     try { return DocumentApp.openById(id); } catch (e) { loi = e; }
   }
   console.error('Không mở được Docs ' + id + ': ' + ((loi && loi.message) || loi));
+  if (imLang) return null; // để nơi gọi thử chuyển lại một lần nữa
   throw new Error(tuWord
     ? 'Google không chuyển được file Word này sang Docs (file nặng, nhiều ảnh lớn hoặc bị hỏng). Thầy mở file trên Drive → Mở bằng → Google Tài liệu → Tệp → Lưu dưới dạng Google Tài liệu, bỏ bản Docs đó vào Kho đề thay file Word, rồi Đồng bộ lại.'
     : 'Google tạm thời không mở được file này. Thầy bấm Đồng bộ lại sau 1–2 phút; vẫn lỗi thì gửi Claude tên file.');
@@ -42,7 +43,14 @@ function docElsNL_(f) {
     tam = id = Drive.Files.copy({ mimeType: MimeType.GOOGLE_DOCS }, f.getId()).id;
   }
   try {
-    const body = moDocCoThuLai_(id, !!tam).getBody();
+    let doc = moDocCoThuLai_(id, !!tam, !!tam);
+    if (!doc) { // bản chuyển lần đầu không mở được → bỏ, chuyển lại từ file Word, chờ thêm rồi mở
+      try { DriveApp.getFileById(tam).setTrashed(true); } catch (e) { /* bỏ qua */ }
+      Utilities.sleep(3000);
+      tam = id = Drive.Files.copy({ mimeType: MimeType.GOOGLE_DOCS }, f.getId()).id;
+      doc = moDocCoThuLai_(id, true);
+    }
+    const body = doc.getBody();
     const els = [];
     const n = body.getNumChildren();
     const ET = DocumentApp.ElementType;
