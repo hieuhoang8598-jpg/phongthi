@@ -41,6 +41,7 @@ function veDangNhap(loi) {
     nutGoogle,
     loiE,
     h('p', { class: 'mo', style: 'margin:4px 0 0' }, 'Không cần mã học sinh hay mật khẩu. Thầy cũng đăng nhập ở đây. Chưa vào được? Nhắn thầy qua Zalo.'),
+    h('p', { class: 'mo', style: 'margin:0' }, h('a', { href: 'rieng-tu.html' }, 'Quyền riêng tư')),
     choMa ? h('div', { class: 'dn-thay' },
       h('p', { class: 'phu', style: 'margin:0 0 8px;font-size:13px' }, 'Đăng nhập bằng mã (tạm thời, để thử)'),
       h('div', { class: 'o' }, h('label', { for: 'ma' }, 'Mã học sinh'), ma),
