@@ -14,7 +14,7 @@
  * CẦN BẬT 1 LẦN: Apps Script → Dịch vụ (+) → Drive API → Thêm  (để đọc được file Excel)
  */
 
-const PHIEN_BAN = '4.35 Đồng bộ Kho đề không đụng tới đề thầy tải lên trên web mới (09/12)';
+const PHIEN_BAN = '4.36 Học liệu: đổi file Word sang PDF cho Trang thầy (09/12)';
 
 const CONFIG = {
   TEN_FOLDER_GOC: 'Phòng thi IELTS — Bài nộp',

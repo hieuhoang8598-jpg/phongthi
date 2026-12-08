@@ -1,8 +1,9 @@
 // Trang thầy · Học liệu (#/thay/hoc-lieu): kéo thả PDF → web đọc tên file, đóng dấu watermark + chân trang (nếu cần),
 // tải lên R2 riêng tư, ghi vào bảng hoc_lieu. Mở / đóng, ngày tự mở, số em đã xem, link file gốc trên Drive (chỉ thầy).
 import { h, bao, hoi } from './giao-dien.js';
-import { layHocLieuThay, layHocVienThay, taiHocLieu, luuHocLieu, suaHocLieu, xoaHocLieu, themLinkGoc, xoaLinkGoc, linkHocLieu } from './sb.js';
+import { layHocLieuThay, layHocVienThay, taiHocLieu, luuHocLieu, suaHocLieu, xoaHocLieu, themLinkGoc, xoaLinkGoc, linkHocLieu, doiWordSangPdf } from './sb.js';
 import { xuLyPdf, docTenFile } from './dong-dau-pdf.js';
+const laWord = (f) => /\.docx$/i.test(f.name);
 import { KHOA } from './cau-hinh.js';
 
 const MAU = { 'Nhóm lửa': ['#FF9A3D', '#FFF0D6', '#8A5A00'], 'Thắp lửa': ['#FF7A1A', '#FFE3CF', '#8A3A00'], 'Bùng cháy': ['#E2531B', '#FBE3E1', '#8E2A22'] };
@@ -36,19 +37,19 @@ function ve(noi) {
   // gộp theo buổi
   const buoi = new Map();
   ds.forEach((x) => { if (!buoi.has(x.ma_buoi)) buoi.set(x.ma_buoi, []); buoi.get(x.ma_buoi).push(x); });
-  const chonFile = h('input', { type: 'file', accept: 'application/pdf,.pdf', multiple: true, hidden: true, onchange: (e) => { them(e.target.files, noi); e.target.value = ''; } });
-  const vung = h('div', { class: 'hl-tha', tabindex: '0', role: 'button', 'aria-label': 'Chọn file PDF học liệu',
+  const chonFile = h('input', { type: 'file', accept: 'application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document', multiple: true, hidden: true, onchange: (e) => { them(e.target.files, noi); e.target.value = ''; } });
+  const vung = h('div', { class: 'hl-tha', tabindex: '0', role: 'button', 'aria-label': 'Chọn file PDF hoặc Word học liệu',
     onclick: () => chonFile.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chonFile.click(); } },
     ondragover: (e) => { e.preventDefault(); vung.classList.add('keo'); }, ondragleave: () => vung.classList.remove('keo'),
     ondrop: (e) => { e.preventDefault(); vung.classList.remove('keo'); them(e.dataTransfer.files, noi); } },
   h('span', { class: 'hl-tha-icon', 'aria-hidden': 'true' }, '↑'),
-  h('div', { style: 'flex:1 1 320px' }, h('b', { style: 'font-size:17px' }, 'Kéo thả file PDF vào đây'), ' hoặc bấm để chọn file',
+  h('div', { style: 'flex:1 1 320px' }, h('b', { style: 'font-size:17px' }, 'Kéo thả file PDF hoặc Word vào đây'), ' hoặc bấm để chọn file',
     h('p', { class: 'phu', style: 'margin:4px 0 0;font-size:14px' }, 'Web đọc tên file để xếp khóa · kỹ năng · buổi. Xem quy tắc tên file ở trên.')), chonFile);
 
   dat(noi, h('div', { class: 'hl-thay' },
     h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
       h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1' }, 'Học liệu ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + L.ds.length + ' file)'))),
-    h('p', { class: 'hl-quy-tac den' }, h('b', null, 'Quy tắc tên file:'), ' ', h('code', null, '<Khóa>-<Kỹ năng><số buổi>-<HO | SL> <Tên bài>.pdf'),
+    h('p', { class: 'hl-quy-tac den' }, h('b', null, 'Quy tắc tên file:'), ' ', h('code', null, '<Khóa>-<Kỹ năng><số buổi>-<HO | SL> <Tên bài>.pdf (hoặc .docx)'),
       h('span', null, ' vd ', h('code', { class: 'trang' }, 'BC-W06-HO Opinion essay.pdf'), ' · HO = handout, SL = slide · Khóa NL / TL / BC · Kỹ năng L R W S G P V')),
     vung,
     L.cho.length ? veCho(noi) : null,
@@ -60,7 +61,7 @@ function ve(noi) {
     buoi.size ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang' },
       h('thead', null, h('tr', null, ['Buổi', 'Học viên xem', 'Mở', 'Đã xem', 'Chỉ thầy (Drive)', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, [...buoi.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([ma, fs]) => dongBuoi(ma, fs, noi)))))
-      : h('p', { class: 'trong' }, q ? 'Không có học liệu nào khớp.' : 'Khóa ' + L.khoa + ' chưa có học liệu. Thầy kéo thả file PDF vào ô phía trên.')));
+      : h('p', { class: 'trong' }, q ? 'Không có học liệu nào khớp.' : 'Khóa ' + L.khoa + ' chưa có học liệu. Thầy kéo thả file PDF hoặc Word vào ô phía trên.')));
 }
 
 function dongBuoi(ma, fs, noi) {
@@ -121,7 +122,7 @@ async function moFile(id) {
 function them(files, noi) {
   [...files].forEach((f) => {
     const t = docTenFile(f.name);
-    const loi = !/\.pdf$/i.test(f.name) ? 'Không phải file PDF' : !t ? 'Tên file chưa đúng quy tắc' : f.size > 60 * 1048576 ? 'File lớn quá 60 MB' : '';
+    const loi = /\.doc$/i.test(f.name) ? 'File .doc đời cũ: thầy mở rồi lưu thành .docx' : !/\.(pdf|docx)$/i.test(f.name) ? 'Chỉ nhận PDF hoặc Word (.docx)' : !t ? 'Tên file chưa đúng quy tắc' : laWord(f) && f.size > 25 * 1048576 ? 'File Word lớn quá 25 MB' : f.size > 60 * 1048576 ? 'File lớn quá 60 MB' : '';
     const cu = t && L.ds.find((x) => x.ma_buoi === t.maBuoi && x.loai === t.loai);
     L.cho.push({ f, t, loi, cu, moTu: homNay(), dongDau: t ? t.loai === 'SL' : false, trangThai: '' });
   });
@@ -135,7 +136,9 @@ function veCho(noi) {
     for (const x of dung) {
       try {
         x.trangThai = 'Đang xử lý…'; ve(noi);
-        const { blob, soTrang } = await xuLyPdf(x.f, x.dongDau);
+        let pdf = x.f;
+        if (laWord(x.f)) { x.trangThai = 'Đang đổi Word sang PDF…'; ve(noi); pdf = await doiWordSangPdf(x.f); x.trangThai = 'Đang xử lý…'; ve(noi); }
+        const { blob, soTrang } = await xuLyPdf(pdf, x.dongDau);
         x.trangThai = 'Đang tải lên…'; ve(noi);
         const khoaR2 = await taiHocLieu(blob);
         const moi = await luuHocLieu({ ma_buoi: x.t.maBuoi, loai: x.t.loai, khoa: x.t.khoa, ky_nang: x.t.kyNang, so_buoi: x.t.soBuoi,
@@ -158,7 +161,7 @@ function veCho(noi) {
       h('tbody', null, L.cho.map((x, i) => {
         const [m, nhat, dam] = x.t ? MAU[x.t.khoa] : [];
         return h('tr', null,
-          h('td', null, h('b', null, x.f.name), h('br'), h('span', { class: 'mo' }, mb(x.f.size))),
+          h('td', null, h('b', null, x.f.name), h('br'), h('span', { class: 'mo' }, mb(x.f.size) + (laWord(x.f) ? ' · Word → web đổi sang PDF' : ''))),
           h('td', null, x.loi ? h('span', { class: 'canh-bao' }, '⚠ ' + x.loi) : [h('span', { class: 'chip', style: 'background:' + nhat + ';color:' + dam }, x.t.khoa), ' ' + KY[x.t.kyNang] + ' · buổi ' + String(x.t.soBuoi).padStart(2, '0') + ' · ' + TEN_LOAI[x.t.loai],
             x.cu ? h('span', { class: 'mo', style: 'display:block' }, 'Sẽ thay file cũ của buổi này') : null]),
           h('td', null, x.loi ? null : h('input', { type: 'date', value: x.moTu, 'aria-label': 'Ngày mở ' + x.f.name, style: 'min-height:40px;border:1px solid var(--ke);border-radius:10px;padding:0 8px;font:inherit', onchange: (e) => { x.moTu = e.target.value; } })),

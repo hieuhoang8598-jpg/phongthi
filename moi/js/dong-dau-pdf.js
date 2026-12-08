@@ -62,7 +62,7 @@ export async function xuLyPdf(file, coDongDau) {
 /** "BC-W06-HO Opinion essay.pdf" → { maBuoi, khoa, kyNang, soBuoi, loai, ten } hoặc null */
 const KHOA_MA = { NL: 'Nhóm lửa', TL: 'Thắp lửa', BC: 'Bùng cháy' };
 export function docTenFile(ten) {
-  const m = String(ten || '').normalize('NFC').match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)\b[\s_-]*(.*?)\.pdf$/i);
+  const m = String(ten || '').normalize('NFC').match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)\b[\s_-]*(.*?)\.(pdf|docx)$/i);
   if (!m) return null;
   const soBuoi = Number(m[3]);
   const ma = m[1].toUpperCase() + '-' + m[2].toUpperCase() + String(soBuoi).padStart(2, '0');

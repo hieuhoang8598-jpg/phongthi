@@ -18,7 +18,7 @@ function doPost(e) {
       getRL: getRL, submitRL: submitRL, ngheDe: ngheDe, ngheKN: ngheKN, thayNgheKN: thayNgheKN, xemRL: xemRL, thayXemRL: thayXemRL, thayNgheDe: thayNgheDe, thayLuuDiemThi: thayLuuDiemThi, thayLopThi: thayLopThi, thayLop: thayLop, thayKetThucLop: thayKetThucLop, thayLuuDiemThiLop: thayLuuDiemThiLop,
       getSoTu: getSoTu, luuSoTu: luuSoTu, xoaSoTu: xoaSoTu, thuongSoTu: thuongSoTu,
       getKN: getKN, luuNhapKN: luuNhapKN, submitKN: submitKN, xemKN: xemKN, thayXemKN: thayXemKN,
-      sbDongBoTuWeb: sbDongBoTuWeb,
+      sbDongBoTuWeb: sbDongBoTuWeb, doiWordSangPdf: doiWordSangPdf,
     };
     if (!fns[req.action]) throw new Error('Yêu cầu không hợp lệ.');
     out = { ok: true, data: fns[req.action].apply(null, req.args || []) };
