@@ -428,7 +428,7 @@ function phanTichDeNL_(els) {
     }
     if (e.k === 'info') { e.rows.forEach(function (row) { const k = (row[0] || '').trim(), v = (row[1] || '').trim(); if (k && !/^THÔNG TIN$/i.test(k)) de.info[k] = v; }); return; }
     const t = (e.t || nlText_(e.r)).trim();
-    const tieuDe1 = e.k === 'h1' || (e.k === 'p' && /^(PASSAGE|SECTION)\s+[1-4]$/i.test(t)) || (e.k === 'p' && /^(ĐÁP ÁN|THÔNG TIN)$/i.test(t) && e.r && e.r.every(function (x) { return x.b || !x.t.trim(); }));
+    const tieuDe1 = e.k === 'h1' || (e.k === 'p' && /^(PASSAGE|SECTION)\s+[1-4]$/i.test(t)) || (e.k === 'p' && /^(ĐÁP ÁN|THÔNG TIN)$/i.test(t) && (phan || (e.r && e.r.every(function (x) { return x.b || !x.t.trim(); }))));
     // trong mục ĐÁP ÁN: dòng "SECTION 1" / "PASSAGE 2" chỉ là tiêu đề nhỏ của đáp án, không mở phần mới
     if (tieuDe1 && muc === 'dapan' && /^(PASSAGE|SECTION|PART)\s+[1-4]/i.test(t)) { return; }
     if (tieuDe1) {
@@ -437,7 +437,9 @@ function phanTichDeNL_(els) {
       if (/^ĐÁP ÁN/i.test(t)) { muc = 'dapan'; phan = null; return; }
       muc = /^THÔNG TIN/i.test(t) ? 'info' : muc; return;
     }
-    if (e.k === 'h2' && phan) {
+    // tiêu đề nhỏ gõ thành dòng chữ thường (quên đặt Heading 2): dòng chỉ có đúng chữ đó vẫn nhận
+    const tieuDe2 = e.k === 'h2' || (e.k === 'p' && /^(Chủ đề|Kỹ năng bổ trợ|Bài đọc|Câu hỏi|Transcript)\s*:?$/i.test(t));
+    if (tieuDe2 && phan) {
       if (/^Chủ đề/i.test(t)) con = 'chude';
       else if (/^Kỹ năng bổ trợ/i.test(t)) con = 'kynang';
       else if (/^Bài đọc/i.test(t)) con = 'baidoc';
