@@ -23,30 +23,35 @@ function veDangNhap(loi) {
   const loiE = h('p', { class: 'loi', role: 'alert', hidden: !loi }, loi || '');
   const ma = h('input', { id: 'ma', name: 'ma', autocomplete: 'username', autocapitalize: 'characters', spellcheck: 'false', required: true });
   const pin = h('input', { id: 'pin', name: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'current-password', required: true });
-  const nut = h('button', { class: 'nut chinh', type: 'submit', style: 'width:100%;min-height:52px;font-size:16px' }, 'Vào làm bài');
+  const nut = h('button', { class: 'nut chinh', type: 'submit', style: 'width:100%' }, 'Vào bằng mã');
+  const nutGoogle = h('button', { class: 'nut nut-google', type: 'button', onclick: async () => {
+    nutGoogle.disabled = true; loiE.hidden = true;
+    try { await dangNhapGoogle(); } catch (err) { loiE.textContent = err.message; loiE.hidden = false; nutGoogle.disabled = false; }
+  } }, h('span', { class: 'logo-g', 'aria-hidden': 'true' }), 'Đăng nhập bằng Google');
+  // Tạm thời (trước ngày chuyển): đăng nhập bằng mã + PIN qua địa chỉ có ?ma để thử bằng học viên mẫu
+  const choMa = new URLSearchParams(location.search).has('ma');
   const form = h('form', { class: 'form-dn', onsubmit: async (e) => {
     e.preventDefault(); loiE.hidden = true; nut.disabled = true; nut.textContent = 'Đang vào…';
     try { await dangNhap(ma.value, pin.value); await vao(); }
-    catch (err) { loiE.textContent = err.message; loiE.hidden = false; nut.disabled = false; nut.textContent = 'Vào làm bài'; }
+    catch (err) { loiE.textContent = err.message; loiE.hidden = false; nut.disabled = false; nut.textContent = 'Vào bằng mã'; }
   } },
     h('p', { class: 'nhan-nho' }, 'Phòng làm bài'),
     h('h2', null, 'Đăng nhập'),
+    h('p', { style: 'margin:0;color:var(--chu-phu)' }, 'Dùng đúng email em đã đăng ký với thầy.'),
+    nutGoogle,
     loiE,
-    h('div', { class: 'o' }, h('label', { for: 'ma' }, 'Mã học sinh'), ma),
-    h('div', { class: 'o' }, h('label', { for: 'pin' }, 'Mật khẩu'), pin),
-    nut,
-    h('p', { class: 'mo', style: 'margin:8px 0 0' }, 'Quên mã hoặc mật khẩu? Nhắn thầy qua Zalo.'),
-    h('div', { class: 'dn-thay' },
-      h('button', { class: 'nut', type: 'button', style: 'width:100%', onclick: async () => {
-        try { await dangNhapGoogle(); } catch (err) { loiE.textContent = err.message; loiE.hidden = false; }
-      } }, h('span', { 'aria-hidden': 'true', style: 'font-weight:800;color:#4285F4' }, 'G'), 'Thầy đăng nhập bằng Google')));
+    h('p', { class: 'mo', style: 'margin:4px 0 0' }, 'Không cần mã học sinh hay mật khẩu. Thầy cũng đăng nhập ở đây. Chưa vào được? Nhắn thầy qua Zalo.'),
+    choMa ? h('div', { class: 'dn-thay' },
+      h('p', { class: 'phu', style: 'margin:0 0 8px;font-size:13px' }, 'Đăng nhập bằng mã (tạm thời, để thử)'),
+      h('div', { class: 'o' }, h('label', { for: 'ma' }, 'Mã học sinh'), ma),
+      h('div', { class: 'o' }, h('label', { for: 'pin' }, 'Mật khẩu'), pin), nut) : null);
   goc.replaceChildren(h('div', { class: 'dang-nhap' },
     h('div', { class: 'trai' },
       h('img', { src: 'img/logo-ngang_nen-den.png', alt: 'Lớp thầy Hiếu', style: 'height:56px;width:auto;align-self:flex-start;margin-left:-8px' }),
       h('h1', null, 'Học là', h('br'), h('span', null, 'phải hành.')),
       h('p', { style: 'margin:0;color:#D8CCC2;max-width:380px' }, 'Làm bài về nhà, luyện đề Nghe / Đọc, xem điểm và giữ lửa mỗi tuần.')),
     h('div', { class: 'phai' }, form)));
-  ma.focus();
+  (choMa ? ma : nutGoogle).focus();
 }
 
 /* ---------- Khung sau khi đăng nhập ---------- */
@@ -130,7 +135,7 @@ sb.auth.onAuthStateChange((su) => { if (su === 'SIGNED_OUT' && S.hs) { S.hs = nu
 (async () => {
   // quay về từ trang đăng nhập Google mà bị từ chối (Gmail chưa được khai báo)
   const loiGoogle = new URLSearchParams(location.hash.slice(1)).get('error_description') || new URLSearchParams(location.search).get('error_description');
-  if (loiGoogle) { history.replaceState(null, '', location.pathname); veDangNhap(/signup|not allowed|disabled/i.test(loiGoogle) ? 'Gmail này chưa được khai báo là tài khoản thầy.' : 'Đăng nhập Google chưa được: ' + loiGoogle); return; }
+  if (loiGoogle) { history.replaceState(null, '', location.pathname + location.search); veDangNhap(/signup|not allowed|disabled/i.test(loiGoogle) ? 'Email Google này chưa được thầy đăng ký. Em nhắn thầy qua Zalo để thầy thêm email nhé.' : /banned/i.test(loiGoogle) ? 'Tài khoản này đang tạm khóa. Em nhắn thầy nhé.' : 'Đăng nhập Google chưa được: ' + loiGoogle); return; }
   try { (await phienHienTai()) ? await vao() : veDangNhap(); }
   catch (e) { veDangNhap(); bao(e.message); }
 })();

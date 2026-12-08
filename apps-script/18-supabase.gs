@@ -204,6 +204,8 @@ function sbDayDe_(gioiHanMs) {
       loi: norm_(r.Loi), ma_cu: dsMaCu_(r.MaCu), cap_nhat: new Date().toISOString(),
     };
     const cu = tren[k];
+    // Mở / Đóng đề: thầy bật tắt trên Trang thầy (web mới) → giữ nguyên lựa chọn đó; chỉ đề mới mới lấy theo cột Mo của Sheet
+    if (cu) dong.mo = !!cu.mo && soCau > 0;
     // đề nghe còn file chưa có trên R2 (lần trước chép lỗi) → đẩy lại khi đã khai báo R2
     const thieuAudio = cu && loai === 'Listening' && sbR2Cfg_() && (cu.ids || []).some(function (id, i) { return id && !(cu.r2 || [])[i]; });
     const giongNhau = cu && !dayHet && !thieuAudio && cu.file_id === dong.file_id && cu.mo === dong.mo && cu.loi === dong.loi &&
@@ -288,4 +290,28 @@ function sbDayAudioR2_(ids) {
     daDay[id] = khoa;
     return khoa;
   });
+}
+
+/* ---------- Web mới gọi Đồng bộ kho đề (nút trên Trang thầy) ---------- */
+/** Kiểm phiên đăng nhập Supabase của người gọi là thầy (repo công khai: mọi kiểm tra quyền nằm ở máy chủ) */
+function sbLaThayTuToken_(token) {
+  token = norm_(token);
+  if (!token) throw new Error('Thầy cần đăng nhập.');
+  const c = sbCfg_();
+  const r = UrlFetchApp.fetch(c.url + '/auth/v1/user', { headers: { apikey: c.key, Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
+  if (r.getResponseCode() !== 200) throw new Error('Phiên đăng nhập đã hết. Thầy tải lại trang rồi đăng nhập lại nhé.');
+  const id = JSON.parse(r.getContentText()).id;
+  if (!/^[0-9a-f-]{36}$/.test(String(id)) || !sbGoi_('get', '/rest/v1/thay?select=email&user_id=eq.' + id).length) throw new Error('Chỉ thầy dùng được chức năng này.');
+}
+function sbDongBoTuWeb(token) {
+  sbLaThayTuToken_(token);
+  CacheService.getScriptCache().remove('dongbo');
+  const kq = dongBo_(200000) || {};
+  if (kq.conLai === -1) throw new Error('Đang có một lần đồng bộ khác chạy. Thầy đợi khoảng 1 phút rồi bấm lại nhé.');
+  if (kq.conLai > 0) { try { henDongBoTiep_(); } catch (e) { console.error(e); } return { xong: false, conLai: kq.conLai }; }
+  const sb = sbDayDe_(90000);
+  if (sb.conLai) { try { henDongBoTiep_(); } catch (e) { console.error(e); } }
+  const loiFile = readTable_(CONFIG.SHEET_KHO).filter(function (r) { return norm_(r.Loi); }).length;
+  PropertiesService.getScriptProperties().setProperty('SB_DONG_BO_LUC', new Date().toISOString());
+  return { xong: !sb.conLai, day: sb.day, an: sb.an, conLai: sb.conLai, loiFile: loiFile, loi: sb.loi.slice(0, 10) };
 }

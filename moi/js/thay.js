@@ -4,6 +4,8 @@ import { h, bao, cho, hoi, luc } from './giao-dien.js';
 import { dangXuat, layBaiCham, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { htmlAnToan } from './ket-qua-ws.js';
+import { veHocVien } from './thay-hoc-vien.js';
+import { veKhoDeThay } from './thay-kho-de.js';
 
 let T = null; // { goc, thay, ds }
 let C = null; // bài đang chấm
@@ -33,10 +35,8 @@ export async function veThay() {
   if (trang === 'cham' && ma) return moCham(ma);
   const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
   T.goc.replaceChildren(thanhThay(trang || 'cho-cham'), noi);
-  if (trang === 'hoc-vien' || trang === 'kho-de') {
-    noi.append(h('p', { class: 'trong' }, 'Phần này em đang làm (2.12 Quản lý học viên, 2.13 Kho đề).'));
-    return;
-  }
+  if (trang === 'hoc-vien') { noi.classList.add('rong'); return veHocVien(noi); }
+  if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
   try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   veDanhSach(noi);
