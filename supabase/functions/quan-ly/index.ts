@@ -182,8 +182,8 @@ Deno.serve(async (req) => {
         const cu = cuTheoKhoa[k];
         const dong: Record<string, unknown> = { ma_de: maDe, khoa: k, loai, nhom, ten, so_cau: soCau, loi, noi_dung: congKhai[k],
           file_id: fileGoc || null, file_sua_luc: bay, cap_nhat: bay };
-        // đề đã có: giữ lựa chọn Mở / Đóng của thầy (trừ đề từng bị gỡ); đề mới: mở luôn nếu đọc được câu hỏi
-        dong.mo = (cu && cu.loi !== 'Đã gỡ khỏi Kho đề' ? !!cu.mo : true) && soCau > 0;
+        // tải lên = muốn giao đề: luôn Mở (kể cả khi thay bản cũ đang Đóng), miễn là đọc được câu hỏi
+        dong.mo = soCau > 0;
         const r = cu ? await may.from('de').update(dong).eq('id', cu.id).select('id') : await may.from('de').insert(dong).select('id');
         if (r.error || !r.data?.length) throw new Loi('Chưa lưu được đề (khóa ' + k + '). Thầy thử lại nhé.', 500);
         const id = r.data[0].id;
