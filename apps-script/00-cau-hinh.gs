@@ -14,7 +14,7 @@
  * CẦN BẬT 1 LẦN: Apps Script → Dịch vụ (+) → Drive API → Thêm  (để đọc được file Excel)
  */
 
-const PHIEN_BAN = '4.28 Sửa lỗi mở file Word khi đồng bộ (08/12)';
+const PHIEN_BAN = '4.29 Sửa lỗi hết bộ nhớ khi chép audio lên web mới (08/12)';
 
 const CONFIG = {
   TEN_FOLDER_GOC: 'Phòng thi IELTS — Bài nộp',
