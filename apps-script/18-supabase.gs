@@ -212,7 +212,7 @@ function sbDayDe_(gioiHanMs) {
       cu.nhom === dong.nhom && cu.ten === dong.ten && cu.so_cau === dong.so_cau &&
       String(cu.ma_cu || []) === String(dong.ma_cu) && (cu.file_sua_luc ? new Date(cu.file_sua_luc).getTime() : 0) === (Number(r.Modified) || 0);
     if (giongNhau) return;
-    if (Date.now() - batDau > gioiHanMs) { kq.conLai++; return; }
+    if (Date.now() - batDau > gioiHanMs || SB_DA_CHEP.byte > 120 * 1024 * 1024) { kq.conLai++; return; } // quá giờ / đã chép nhiều audio → lượt sau đẩy tiếp
     try {
       let tach = { congKhai: {}, rieng: {} };
       if (soCau > 0) tach = sbTachDe_(r, bangKN || (bangKN = bangKyNang_()));
@@ -263,6 +263,7 @@ function sbR2Cfg_() {
   const url = norm_(p.getProperty('R2_URL')).replace(/\/+$/, ''), khoa = norm_(p.getProperty('R2_KHOA_DAY'));
   return url && khoa ? { url: url, khoa: khoa } : null;
 }
+const SB_DA_CHEP = { byte: 0 }; // dung lượng audio đã chép trong lượt này (giới hạn để không hết bộ nhớ)
 const SB_LOI_R2 = []; // lỗi chép audio trong lượt đẩy này, hiện trong hộp Đồng bộ
 function sbDayAudioR2_(ids) {
   const c = sbR2Cfg_();
@@ -283,7 +284,8 @@ function sbDayAudioR2_(ids) {
       if (co === 404) {
         if (f.getSize() > 48 * 1024 * 1024) throw new Error('file audio lớn hơn 48 MB, thầy nén nhỏ lại giúp em');
         const blob = f.getBlob();
-        const r = UrlFetchApp.fetch(c.url + '/f/' + khoa, { method: 'put', headers: dau, contentType: blob.getContentType() || 'audio/mpeg', payload: blob.getBytes(), muteHttpExceptions: true });
+        SB_DA_CHEP.byte += f.getSize();
+        const r = UrlFetchApp.fetch(c.url + '/f/' + khoa, { method: 'put', headers: dau, contentType: blob.getContentType() || 'audio/mpeg', payload: blob, muteHttpExceptions: true });
         if (r.getResponseCode() !== 200) throw new Error('máy chủ tệp báo ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 120));
       }
     } catch (e) { console.error('R2 ' + id + ': ' + e.message); SB_LOI_R2.push('Audio ' + id + ': ' + e.message); khoa = ''; }
