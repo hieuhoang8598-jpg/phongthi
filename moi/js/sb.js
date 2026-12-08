@@ -278,6 +278,23 @@ export async function dongBoKhoDe() {
   return j.data;
 }
 
+/** Học liệu: đổi file Word (.docx) sang PDF bằng Google Docs trên máy chủ Apps Script (chỉ thầy) */
+export async function doiWordSangPdf(file) {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Phiên đăng nhập đã hết. Thầy đăng nhập lại nhé.');
+  const b = new Uint8Array(await file.arrayBuffer());
+  let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  let r;
+  try {
+    r = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'doiWordSangPdf', args: [data.session.access_token, btoa(s), file.name.replace(/\.docx$/i, '')] }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('Máy chủ đổi PDF không trả lời. Thầy thử lại sau ít phút nhé.');
+  if (!j.ok) throw new Error(String(j.error || 'Chưa đổi được sang PDF.').replace(/\s*\[.*\]$/, ''));
+  const t = atob(j.data.pdf); const ra = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) ra[i] = t.charCodeAt(i);
+  return new Blob([ra], { type: 'application/pdf' });
+}
+
 /* ---------- Thầy: hành trình học ---------- */
 /** Sửa trực tiếp mục tiêu / ngày thi / ảnh của học viên (bảo mật theo dòng: chỉ thầy) */
 export async function suaHoSo(maHS, thay) {
