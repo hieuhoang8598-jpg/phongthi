@@ -8,6 +8,8 @@
 //   POST /ky-ghi {khoa}            Link nghe lại bản ghi: chỉ chính học viên đó hoặc thầy.
 //   POST /anh  (thân = ảnh)        Học viên tải ảnh đại diện lên. Cần đăng nhập; lưu vào anh/<mã HS>/….
 //   POST /ky-anh {khoa}            Link xem ảnh đại diện (học viên hoặc thầy đã đăng nhập).
+//   POST /hl   (thân = PDF)        Thầy tải học liệu lên → hl/<uuid>.pdf.
+//   POST /ky-hl {id}               Link xem / tải học liệu: Supabase (bảo mật theo dòng) quyết định; học viên chưa tới ngày mở thì từ chối.
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
 //
 // Bí mật: KHOA_DAY (đặt bằng GitHub Secrets → wrangler secret). Không có trong mã nguồn.
@@ -39,6 +41,7 @@ function bangNhau(a, b) { // so sánh không lộ thời gian
 }
 const GHI_TOI_DA = 4 * 1024 * 1024; // 4 MB / câu (2 phút ghi âm ~ 1 MB)
 const DUOI_GHI = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a', 'audio/mpeg': 'mp3', 'audio/aac': 'aac', 'audio/wav': 'wav' };
+const HL_TOI_DA = 60 * 1024 * 1024; // học liệu PDF
 const ANH_TOI_DA = 1024 * 1024; // 1 MB (web gửi ảnh đã thu nhỏ, thường ~50 KB)
 const DUOI_ANH = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
 /** Kiểm tra mấy byte đầu đúng là ảnh (không tin content-type do trình duyệt gửi) */
@@ -177,6 +180,47 @@ export default {
       return json(req, { links });
     }
 
+    // ---- Thầy tải học liệu (PDF) lên ----
+    if (url.pathname === '/hl' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Thầy cần đăng nhập.' }, 401);
+      if ((req.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() !== 'application/pdf') return json(req, { loi: 'Học liệu phải là file PDF.' }, 400);
+      if (Number(req.headers.get('content-length') || 0) > HL_TOI_DA) return json(req, { loi: 'File quá lớn (tối đa 60 MB).' }, 413);
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Thầy đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Thầy thử lại nhé.' }, 502);
+      if (!ai.thay) return json(req, { loi: 'Chỉ thầy tải học liệu lên được.' }, 403);
+      const du = await req.arrayBuffer();
+      if (du.byteLength > HL_TOI_DA) return json(req, { loi: 'File quá lớn (tối đa 60 MB).' }, 413);
+      const dau = new Uint8Array(du, 0, Math.min(5, du.byteLength));
+      if (String.fromCharCode(...dau) !== '%PDF-') return json(req, { loi: 'File này không phải PDF.' }, 400);
+      const khoa = 'hl/' + crypto.randomUUID() + '.pdf';
+      await env.KHO.put(khoa, du, { httpMetadata: { contentType: 'application/pdf', cacheControl: 'private, max-age=86400' } });
+      return json(req, { khoa, size: du.byteLength });
+    }
+
+    // ---- Link xem / tải học liệu: hỏi Supabase bằng phiên người gọi (bảo mật theo dòng quyết định em thấy được không) ----
+    if (url.pathname === '/ky-hl' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const id = String(body.id || '');
+      if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
+      const [r, ai] = await Promise.all([
+        fetch(env.SB_URL + '/rest/v1/hoc_lieu?select=khoa_r2,mo_tu,ma_buoi,loai,ten&id=eq.' + id, { headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth } }),
+        aiDangGoi(env, auth),
+      ]);
+      if (r.status === 401 || ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (!r.ok || ai.loi) return json(req, { loi: 'Chưa kiểm tra được quyền xem. Em thử lại nhé.' }, 502);
+      const ds = await r.json();
+      if (!ds.length || !khoaHopLe(ds[0].khoa_r2) || !ds[0].khoa_r2.startsWith('hl/')) return json(req, { loi: 'Em chưa được mở học liệu này.' }, 403);
+      const homNay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+      if (!ai.thay && ds[0].mo_tu && ds[0].mo_tu > homNay) return json(req, { loi: 'Học liệu này mở từ ngày ' + ds[0].mo_tu.split('-').reverse().join('/') + '.' }, 403);
+      const { url: link } = await linkKy(url, KHOA_DAY, ds[0].khoa_r2);
+      const ten = (ds[0].ma_buoi + '-' + ds[0].loai + ' ' + (ds[0].ten || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
+      return json(req, { url: link, tai: link + '&ten=' + encodeURIComponent(ten) });
+    }
+
     // ---- Phát file theo link có hạn ----
     if (url.pathname.startsWith('/f/') && (req.method === 'GET' || req.method === 'HEAD')) {
       const khoa = decodeURIComponent(url.pathname.slice(3));
@@ -199,6 +243,8 @@ export default {
       meta.writeHttpMetadata(hd);
       hd.set('accept-ranges', 'bytes'); hd.set('etag', meta.httpEtag); hd.set('cache-control', 'private, max-age=3600');
       hd.set('content-length', String(kt - bd + 1));
+      const tenTai = url.searchParams.get('ten'); // ?ten=… : tải về (không mở trong trình duyệt)
+      if (tenTai && khoa.startsWith('hl/')) hd.set('content-disposition', "attachment; filename=\"" + tenTai.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/[^\x20-\x7e]|"/g, '') + "\"; filename*=UTF-8''" + encodeURIComponent(tenTai));
       if (coRange) hd.set('content-range', 'bytes ' + bd + '-' + kt + '/' + tong);
       if (req.method === 'HEAD') return new Response(null, { status: coRange ? 206 : 200, headers: hd });
       const o = await env.KHO.get(khoa, coRange ? { range: { offset: bd, length: kt - bd + 1 } } : {});
