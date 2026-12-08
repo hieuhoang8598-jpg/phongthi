@@ -31,7 +31,7 @@ export function moTaiDe(noi, xong) {
       T.nhom = n; chonNhom.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
     } }, n)));
   const oGhiDe = h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', onchange: (e) => { T.ghiDe = e.target.checked; } }),
-    'Đề cùng mã đã có trên web thì thay bằng bản mới (bài nộp cũ vẫn giữ)');
+    'Đề cùng mã đã có trên web thì thay bằng bản mới (bài nộp cũ vẫn giữ, đề được Mở lại)');
 
   async function them(files) {
     if (T.dangLuu) return;
@@ -94,7 +94,7 @@ export function moTaiDe(noi, xong) {
       try {
         const trung = await kiemDeTrung(k.ma, k.loai, T.khoa);
         if (trung.length && !T.ghiDe) {
-          d.trangThai = 'trung'; d.thongBao = 'Mã ' + k.ma + ' đã có ở khóa ' + trung.join(', ') + '. Muốn thay bằng bản này thì tick ô "thay bằng bản mới" rồi bấm Lưu lại.';
+          d.trangThai = 'trung'; d.thongBao = 'Mã ' + k.ma + ' đã có ở khóa ' + trung.join(', ') + '. Muốn thay bằng bản này thì tick ô "thay bằng bản mới" rồi bấm Lưu lại (đề sẽ được Mở).';
           capNhat(); continue;
         }
         const kq = await luuFileDe(k, { khoa: T.khoa.slice(), nhom: T.nhom, mp3: ghepAudio(k, T.mp3), ghiDe: T.ghiDe, bang: T.bang },
