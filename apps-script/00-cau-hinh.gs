@@ -14,7 +14,7 @@
  * CẦN BẬT 1 LẦN: Apps Script → Dịch vụ (+) → Drive API → Thêm  (để đọc được file Excel)
  */
 
-const PHIEN_BAN = '4.32 Đề gỡ khỏi Kho đề được đánh dấu "Đã gỡ" trên web mới (08/12)';
+const PHIEN_BAN = '4.33 Đề Full test: nhận tiêu đề nhỏ gõ chữ thường (Chủ đề, Câu hỏi, Transcript, ĐÁP ÁN) (08/12)';
 
 const CONFIG = {
   TEN_FOLDER_GOC: 'Phòng thi IELTS — Bài nộp',
