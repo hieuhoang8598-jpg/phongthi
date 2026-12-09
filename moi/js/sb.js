@@ -516,3 +516,20 @@ export async function luuLichRieng(d) {
 export async function xoaLichRieng(id) {
   try { await chay(sb.from('lich_rieng').delete().eq('id', id)); } catch (e) { throw loiRieng(e); }
 }
+
+/* ---------- Chuyên cần (học viên xem của mình; thầy xem mọi em) ---------- */
+/** Các buổi của lớp + điểm danh của một em ở lớp đó. Chưa chạy SQL lịch lớp → null (web vẫn chạy). */
+export async function layChuyenCan(lop, maHS) {
+  if (!lop) return null;
+  try {
+    const [buoi, dd] = await Promise.all([
+      chay(sb.rpc('buoi_lop', { p_lop: lop })),
+      chay(sb.from('diem_danh').select('ngay_goc, trang_thai, ghi_chu').eq('lop', lop).eq('ma_hs', maHS)),
+    ]);
+    return { buoi, dd };
+  } catch (e) { return null; }
+}
+/** Mọi dòng điểm danh (thầy) để tóm tắt chuyên cần ở danh sách học viên */
+export async function layDiemDanhTatCa() {
+  try { return await chay(sb.from('diem_danh').select('ma_hs, lop, trang_thai').limit(50000)); } catch (e) { return []; }
+}

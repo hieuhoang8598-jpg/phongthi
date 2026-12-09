@@ -1,6 +1,7 @@
 // Learning progress: tab Personal Growth (thẻ hành trình, điểm thầy đánh giá) và tab Homework summary (bài về nhà).
 import { h, svg, luc, chuKyNang } from './giao-dien.js';
-import { layDanhGia, layKhoaHoc } from './sb.js';
+import { layDanhGia, layKhoaHoc, layChuyenCan } from './sb.js';
+import { tinhChuyenCan, theChuyenCan } from './chuyen-can.js';
 import { tinhHanhTrinh, theHanhTrinh, phanKyNang, bangDanhGia } from './hanh-trinh.js';
 import { laNL, maTuan } from './lua.js';
 import { tenBai } from './trang-chu.js';
@@ -22,12 +23,13 @@ export async function veTienTrinh(S, noi, tab) {
   than.append(h('p', { class: 'phu' }, 'Đang tải hành trình…'));
   try {
     if (!boNho || boNho.ma !== S.hs.maHS) {
-      const [dg, khoa] = await Promise.all([layDanhGia().catch(() => []), layKhoaHoc()]);
-      boNho = { ma: S.hs.maHS, dg, khoa };
+      const [dg, khoa, cc] = await Promise.all([layDanhGia().catch(() => []), layKhoaHoc(), layChuyenCan(S.hs.lop, S.hs.maHS)]);
+      boNho = { ma: S.hs.maHS, dg, khoa, cc };
     }
   } catch (e) { than.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   const ht = tinhHanhTrinh(S.hs, boNho.dg, boNho.khoa);
-  than.replaceChildren(theHanhTrinh(ht, S.hs), phanKyNang(ht, boNho.dg), bangDanhGia(boNho.dg, boNho.khoa));
+  than.replaceChildren(theHanhTrinh(ht, S.hs), phanKyNang(ht, boNho.dg),
+    theChuyenCan(boNho.cc && tinhChuyenCan(boNho.cc.buoi, boNho.cc.dd), { lop: S.hs.lop }), bangDanhGia(boNho.dg, boNho.khoa));
 }
 export function quenTienTrinh() { boNho = null; }
 
