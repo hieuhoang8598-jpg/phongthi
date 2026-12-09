@@ -1,7 +1,8 @@
 // Trang thầy · Hồ sơ học viên (#/thay/hoc-vien/<mã HS>): hành trình (em thấy y như vậy), các lần đánh giá (thêm / sửa / xóa),
 // mục tiêu, ngày thi, gỡ ảnh không phù hợp. Quyền ghi do máy chủ kiểm (bảo mật theo dòng: chỉ thầy).
 import { h, bao, hoi } from './giao-dien.js';
-import { layHocVienThay, layDanhGia, layKhoaHoc, luuDanhGia, xoaDanhGia, suaHoSo, layMocTuDat } from './sb.js';
+import { layHocVienThay, layDanhGia, layKhoaHoc, luuDanhGia, xoaDanhGia, suaHoSo, layMocTuDat, layChuyenCan } from './sb.js';
+import { tinhChuyenCan, theChuyenCan } from './chuyen-can.js';
 import { tinhHanhTrinh, theHanhTrinh, bangDanhGia, overallIELTS, laNenTang, MOC_MAC_DINH } from './hanh-trinh.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
@@ -26,7 +27,7 @@ export async function veHoSo(noi, maHS) {
     const [d, dg, khoa, tuDat] = await Promise.all([layHocVienThay(), layDanhGia(maHS), layKhoaHoc(), layMocTuDat()]);
     const hs = d.hs.find((x) => x.ma_hs === maHS);
     if (!hs) { noi.replaceChildren(h('p', { class: 'trong' }, 'Không tìm thấy học viên ' + maHS + '. ', h('a', { href: '#/thay/hoc-vien' }, 'Về danh sách'))); return; }
-    HS = { hs, dg, khoa, sua: null, tuDat };
+    HS = { hs, dg, khoa, sua: null, tuDat, cc: await layChuyenCan(hs.lop, hs.ma_hs) };
   } catch (e) {
     noi.replaceChildren(h('p', { class: 'loi' }, /danh_gia|does not exist|schema cache/i.test(e.message) ? 'Thầy cần chạy file SQL hành trình (supabase/migrations/20261209000001_hanh_trinh_avatar.sql) trong Supabase trước.' : e.message));
     return;
@@ -63,7 +64,9 @@ function ve(noi) {
           if (!(await hoi({ tieuDe: 'Xóa lần đánh giá "' + d.lan + '" ngày ' + d.ngay.split('-').reverse().join('/') + '?', noiDung: 'Thẻ hành trình của em sẽ tính lại không có lần này.', co: 'Xóa' }))) return;
           try { await xoaDanhGia(d.id); HS.dg = HS.dg.filter((x) => x.id !== d.id); bao('Đã xóa.', 3); ve(noi); } catch (e) { bao(e.message, 6); }
         } } }),
-      h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Học viên thấy đúng bảng này (trừ nút Sửa / Xóa) ngay sau khi thầy lưu.')),
+      h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Học viên thấy đúng bảng này (trừ nút Sửa / Xóa) ngay sau khi thầy lưu.'),
+      theChuyenCan(HS.cc && tinhChuyenCan(HS.cc.buoi, HS.cc.dd), { lop: hs.lop, laThay: true }),
+      hs.lop ? h('p', { class: 'phu', style: 'margin:-6px 0 0;font-size:13px' }, 'Em thấy mục này ở Personal Growth (không thấy ghi chú của thầy). ', h('a', { href: '#/thay/lop/' + encodeURIComponent(hs.lop) }, 'Điểm danh lớp ' + hs.lop)) : null),
     form));
   veForm(noi);
 }

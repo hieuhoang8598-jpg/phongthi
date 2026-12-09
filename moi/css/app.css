@@ -741,3 +741,21 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
   .dong-gio label { flex-basis: 100%; }
   .dong-gio input { flex: 1 1 0; min-width: 0; }
 }
+
+/* ---------- Chuyên cần (Personal Growth, hồ sơ, My students) ---------- */
+.cc-dau { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 14px; }
+.cc-so { display: flex; align-items: baseline; gap: 10px; }
+.cc-so b { font-family: var(--f-tieu-de); font-weight: 900; font-size: 48px; line-height: 1; }
+.cc-so span { font-size: 14px; color: var(--chu-phu); }
+.cc-chip { display: flex; gap: 6px; flex-wrap: wrap; }
+.cc-cau { flex-basis: 100%; margin: 0; color: var(--chu-phu); font-size: 14px; }
+.cc-dai { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.cc-dai .cham { width: 26px; height: 26px; border-radius: 7px; }
+.cham.sap { border: 1px solid var(--ke); background: var(--trang); }
+.cc-vang { margin-top: 14px; font-size: 14px; }
+.cc-vang ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.cc-vang li { display: flex; align-items: center; gap: 8px; color: var(--chu-phu); }
+.o-cc { white-space: nowrap; font-weight: 600; color: var(--do-dang); text-decoration: none; }
+.o-cc span { font-weight: 400; color: var(--chu-phu); }
+.o-cc.tot { color: var(--ok); }
+.o-cc.canh { color: var(--sai); }
