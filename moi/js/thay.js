@@ -124,7 +124,7 @@ function veCham() {
     const v = (dl.bai.viet || []).find((y) => y.so === x.so) || {};
     return h('button', { type: 'button', role: 'tab', 'aria-pressed': String(i === C.cur), 'aria-selected': String(i === C.cur), onclick: () => { layDuLieu(); C.cur = i; veCham(); } }, 'Đề ' + x.so + ' · ' + x.phan + ' · ' + (v.tu || 0) + ' từ');
   })) : null;
-  T.goc.replaceChildren(h('div', { class: 'thi cham' },
+  T.goc.replaceChildren(h('div', { class: 'thi man-cham' },
     h('header', { class: 'thi-tren' },
       h('a', { href: '#/thay/cho-cham', class: 'thi-lui', 'aria-label': 'Về danh sách chờ chấm (bài chấm dở được lưu)' }, '←'),
       h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
