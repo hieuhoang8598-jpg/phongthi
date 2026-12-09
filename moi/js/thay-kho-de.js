@@ -2,6 +2,7 @@
 import { h, bao, cho, luc } from './giao-dien.js';
 import { layDeThay, suaDe, dongBoKhoDe, layHocVienThay, linkFileThay } from './sb.js';
 import { moTaiDe } from './thay-tai-de.js';
+import { dangCuaDe } from './kho-de.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const LOAI = [['', 'Tất cả'], ['Reading', 'Reading'], ['Listening', 'Listening'], ['Writing', 'Writing'], ['Speaking', 'Speaking'], ['khac', 'Kỹ năng / Bài tập']];
@@ -15,7 +16,7 @@ export async function veKhoDeThay(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải kho đề…'));
   try {
     const [de, hv] = await Promise.all([layDeThay(), layHocVienThay()]);
-    K = { de, lop: hv.lop, demDe: hv.demDe, loai: (K && K.loai) || '', chiLoi: false, chiGo: false, tim: '' };
+    K = { de, lop: hv.lop, demDe: hv.demDe, loai: (K && K.loai) || '', dang: (K && K.dang) || '', chiLoi: false, chiGo: false, tim: '' };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
@@ -35,6 +36,17 @@ function linkFile(d) {
   } }, '↓ File Word gốc');
 }
 const veKhoDe2 = (noi) => veKhoDeThay(noi);
+/** Ô chọn dạng câu hỏi (Nghe / Đọc): chỉ các dạng có trong đề đang dùng */
+function chonDang(noi) {
+  const dem = {};
+  K.de.filter((d) => !daGo(d)).forEach((d) => Object.keys(dangCuaDe(d.tt)).forEach((dg) => { dem[dg] = (dem[dg] || 0) + 1; }));
+  const ds = Object.keys(dem).sort((a, b) => dem[b] - dem[a] || a.localeCompare(b));
+  if (!ds.length) return null;
+  if (K.dang && !dem[K.dang]) K.dang = '';
+  return h('label', { class: 'loc-dang' }, h('span', null, 'Dạng câu hỏi'),
+    h('select', { onchange: (e) => { K.dang = e.target.value; ve(noi); } }, h('option', { value: '' }, 'Mọi dạng'),
+      ds.map((dg) => h('option', { value: dg, selected: dg === K.dang }, dg + ' · ' + dem[dg] + ' đề'))));
+}
 
 function ve(noi) {
   const coLoi = K.de.filter((d) => d.loi && !daGo(d)), soGo = K.de.filter(daGo).length;
@@ -56,7 +68,7 @@ function ve(noi) {
   const bang = h('div', { class: 'bang-khung' });
   const veBang = () => {
     const q = K.tim.trim().toLowerCase();
-    const ds = K.de.filter((d) => (K.chiGo ? daGo(d) : !daGo(d)) && (!K.chiLoi || d.loi) && (!K.loai || (K.loai === 'khac' ? !MAU_LOAI[d.loai] : d.loai === K.loai))
+    const ds = K.de.filter((d) => (K.chiGo ? daGo(d) : !daGo(d)) && (!K.chiLoi || d.loi) && (!K.loai || (K.loai === 'khac' ? !MAU_LOAI[d.loai] : d.loai === K.loai)) && (!K.dang || dangCuaDe(d.tt)[K.dang])
       && (!q || [d.ma_de, d.ten, d.khoa, d.nhom].some((v) => String(v || '').toLowerCase().includes(q))));
     dat(bang, ds.length ? h('table', { class: 'bang' },
       h('thead', null, h('tr', null, ['Mã đề', 'Tên', 'Loại', 'Khóa · nhóm', 'Giao cho lớp', 'Đã nộp', 'Mở cho học viên'].map((t) => h('th', { scope: 'col' }, t)))),
@@ -77,7 +89,8 @@ function ve(noi) {
       h('td', null, h('b', null, d.ma_de)),
       h('td', null, d.ten || '—', /^tai\//.test(d.file_id || '') ? h('div', { style: 'font-size:13px' }, linkFile(d)) : null, go ? h('div', { class: 'phu', style: 'font-size:13px' }, 'Đã gỡ khỏi Kho đề · bài nộp cũ vẫn giữ. Thả lại file cùng mã đề là hiện lại.')
         : d.loi ? h('div', { class: 'canh-bao', style: 'font-size:13px' }, '⚠ ' + d.loi) : null),
-      h('td', { style: 'font-weight:600;color:' + (MAU_LOAI[d.loai] || 'inherit') }, moTa(d)),
+      h('td', { style: 'font-weight:600;color:' + (MAU_LOAI[d.loai] || 'inherit') }, moTa(d),
+        K.dang && dangCuaDe(d.tt)[K.dang] ? h('div', { class: 'phu', style: 'font-size:13px;font-weight:400' }, K.dang + ': câu ' + dangCuaDe(d.tt)[K.dang].map((g) => g.tu + (g.den > g.tu ? '–' + g.den : '')).join(', ')) : null),
       h('td', null, d.khoa + ' · ' + (d.nhom || '')),
       h('td', null, oLop(d)),
       h('td', null, soEm ? soEm + ' em' : '—'),
@@ -112,6 +125,7 @@ function ve(noi) {
     h('div', { class: 'hv-loc' },
       h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm mã đề, tên…', 'aria-label': 'Tìm đề', value: K.tim, oninput: (e) => { K.tim = e.target.value; veBang(); } }),
       h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc loại đề' }, LOAI.map(([k, chu]) => h('button', { type: 'button', 'aria-pressed': String(K.loai === k), onclick: () => { K.loai = k; ve(noi); } }, chu))),
+      chonDang(noi),
       coLoi.length ? h('button', { type: 'button', class: 'nut nho', 'aria-pressed': String(K.chiLoi), style: 'color:var(--sai);border-color:var(--sai)', onclick: () => { K.chiLoi = !K.chiLoi; ve(noi); } }, '⚠ Có lỗi (' + coLoi.length + ')') : null,
       soGo ? h('button', { type: 'button', class: 'nut nho', 'aria-pressed': String(K.chiGo), onclick: () => { K.chiGo = !K.chiGo; ve(noi); } }, (K.chiGo ? '← Đề đang dùng' : 'Đã gỡ (' + soGo + ')')) : null),
     bang);

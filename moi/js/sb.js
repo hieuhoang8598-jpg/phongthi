@@ -258,7 +258,7 @@ export async function layHocVienThay() {
   return { hs: hs.map((x) => ({ ...x, soBai: dem[x.ma_hs] || 0, vaoLuc: vao[x.ma_hs] || null })), lop, demDe };
 }
 export async function layDeThay() {
-  return chay(sb.from('de').select('id, ma_de, ten, loai, khoa, nhom, lop, so_cau, mo, loi, cap_nhat, file_id').order('cap_nhat', { ascending: false }).limit(2000));
+  return chay(sb.from('de').select('id, ma_de, ten, loai, khoa, nhom, lop, so_cau, mo, loi, cap_nhat, file_id, tt:noi_dung->tomTat').order('cap_nhat', { ascending: false }).limit(2000));
 }
 export async function suaDe(id, thay) {
   const r = await chay(sb.from('de').update(thay).eq('id', id).select('id'));

@@ -759,3 +759,10 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .o-cc span { font-weight: 400; color: var(--chu-phu); }
 .o-cc.tot { color: var(--ok); }
 .o-cc.canh { color: var(--sai); }
+
+/* ---------- Test bank: lọc theo dạng câu hỏi ---------- */
+.loc-dang { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; font-weight: 600; color: var(--chu-phu); }
+.loc-dang select { min-height: 44px; max-width: 100%; border: 1px solid var(--ke); border-radius: 999px; padding: 0 14px; background: var(--trang); font: inherit; font-weight: 500; color: var(--den); }
+.loc-dang select:focus { border-color: var(--cam); outline: none; box-shadow: 0 0 0 3px var(--cam-nhat); }
+.the-de-dang { display: flex; flex-direction: column; gap: 6px; }
+.nhom-dang { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 4px 4px; }
