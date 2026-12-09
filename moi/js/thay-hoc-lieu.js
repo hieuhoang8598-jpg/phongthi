@@ -48,7 +48,7 @@ function ve(noi) {
 
   dat(noi, h('div', { class: 'hl-thay' },
     h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
-      h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1' }, 'Học liệu ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + L.ds.length + ' file)'))),
+      h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1' }, 'Materials ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + L.ds.length + ' file)'))),
     h('p', { class: 'hl-quy-tac den' }, h('b', null, 'Quy tắc tên file:'), ' ', h('code', null, '<Khóa>-<Kỹ năng><số buổi>-<HO | SL> <Tên bài>.pdf (hoặc .docx)'),
       h('span', null, ' vd ', h('code', { class: 'trang' }, 'BC-W06-HO Opinion essay.pdf'), ' · HO = handout, SL = slide · Khóa NL / TL / BC · Kỹ năng L R W S G P V')),
     vung,

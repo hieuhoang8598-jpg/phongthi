@@ -91,7 +91,7 @@ function ve(noi) {
   } }, 'Lưu cả lớp');
 
   dat(noi,
-    h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← Danh sách học viên'),
+    h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← My students'),
     h('h1', { class: 'tieu-de-trang', style: 'margin:8px 0 20px' }, 'Nhập điểm đánh giá cả lớp'),
     h('section', { class: 'the-phu', style: 'display:flex;flex-direction:column;gap:12px;margin-bottom:24px' },
       h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },

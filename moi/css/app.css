@@ -736,3 +736,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
   .khung-tuan { display: none; }
   .ds-ngay { display: block; }
 }
+@media (max-width: 640px) {
+  .dong-gio { flex-wrap: wrap; width: 100%; }
+  .dong-gio label { flex-basis: 100%; }
+  .dong-gio input { flex: 1 1 0; min-width: 0; }
+}
