@@ -44,7 +44,7 @@ function ve(noi) {
     h('div', { class: 'hv-khung' },
       h('div', { class: 'hv-chinh' },
         h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
-          h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Học viên ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + dang.length + ' đang học)')),
+          h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'My students ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + dang.length + ' đang học)')),
           h('a', { class: 'nut', href: '#/thay/danh-gia' }, 'Nhập điểm cả lớp'),
           h('button', { class: 'nut', type: 'button', onclick: () => moNhapEmail(noi) }, 'Nhập email hàng loạt'),
           h('button', { class: 'nut chinh', type: 'button', onclick: () => moForm(noi, null) }, '+ Thêm học viên')),

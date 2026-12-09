@@ -73,7 +73,7 @@ export async function veLopThay(noi, maLop, ngayGoc) {
     const [ds, hs] = await Promise.all([layLopLich(), layHocSinhGon()]);
     const dangHoc = ds.filter((l) => l.dang_hoc);
     const chon = maLop && ds.some((l) => l.ma === maLop) ? maLop : (dangHoc[0] || ds[0] || {}).ma;
-    if (!chon) { dat(noi, h('h1', { class: 'tieu-de-trang' }, 'Lớp học'), h('p', { class: 'trong' }, 'Chưa có lớp nào. Thầy thêm lớp ở trang Học viên trước nhé.')); return; }
+    if (!chon) { dat(noi, h('h1', { class: 'tieu-de-trang' }, 'My classes'), h('p', { class: 'trong' }, 'Chưa có lớp nào. Thầy thêm lớp ở trang My students trước nhé.')); return; }
     const { buoi, doi, dd } = await layBuoiLop(chon);
     L = { ds, dangHoc, chon, lop: ds.find((l) => l.ma === chon), buoi, doi, dd, hs: hs.filter((x) => x.dang_hoc) };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }

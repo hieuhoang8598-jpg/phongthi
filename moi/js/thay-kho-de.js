@@ -104,7 +104,7 @@ function ve(noi) {
   };
   dat(noi,
     h('div', { style: 'display:flex;align-items:center;gap:16px;flex-wrap:wrap' },
-      h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Kho đề ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + (K.de.length - soGo) + ' đề)')),
+      h('h1', { class: 'tieu-de-trang', style: 'flex:1;margin:0' }, 'Test bank ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + (K.de.length - soGo) + ' đề)')),
       moiNhat ? h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, 'Đề cập nhật gần nhất: ' + luc(new Date(moiNhat))) : null,
       nutTai, nutDB),
     h('p', { style: 'margin:8px 0 16px;font-size:14px;color:var(--chu-phu)' }, h('b', null, 'Tải đề lên'), ': kéo thả file Word (+ mp3) vào web, lưu ngay. Hoặc cách cũ: thả file vào Kho đề trên Drive → ', h('b', null, 'Đồng bộ kho đề'), '.'),

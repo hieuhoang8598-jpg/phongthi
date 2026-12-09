@@ -42,7 +42,7 @@ function ve(noi) {
   const form = h('aside', { class: 'form-hv', id: 'form-dg' });
   dat(noi, h('div', { class: 'hv-khung' },
     h('div', { class: 'hv-chinh' },
-      h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← Danh sách học viên'),
+      h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← My students'),
       h('div', { style: 'display:flex;align-items:center;gap:14px;flex-wrap:wrap' },
         h('span', { class: 'anh-nho' }, oAnh(hs.ho_ten, hs.anh)),
         h('h1', { class: 'tieu-de-trang', style: 'margin:0' }, hs.ho_ten),

@@ -10,6 +10,7 @@ import { veHoSo } from './thay-ho-so.js';
 import { veDanhGiaLop } from './thay-danh-gia.js';
 import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
+import { veLichDay } from './thay-lich.js';
 
 let T = null; // { goc, thay, ds }
 let C = null; // bài đang chấm
@@ -44,6 +45,7 @@ export async function veThay() {
   if (trang === 'danh-gia') { noi.classList.add('rong'); return veDanhGiaLop(noi); }
   if (trang === 'hoc-lieu') { noi.classList.add('rong'); return veHocLieuThay(noi); }
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
+  if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
   try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
@@ -52,10 +54,10 @@ export async function veThay() {
 
 function thanhThay(hien) {
   const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
-  const muc = [['cho-cham', 'Chờ chấm'], ['lop', 'Lớp học'], ['hoc-vien', 'Học viên'], ['kho-de', 'Kho đề'], ['hoc-lieu', 'Học liệu']];
+  const muc = [['cho-cham', 'Marking'], ['lich', 'My schedule'], ['lop', 'My classes'], ['hoc-vien', 'My students'], ['kho-de', 'Test bank'], ['hoc-lieu', 'Materials']];
   return h('header', { class: 'thanh-thay' },
-    h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'Trang thầy'),
-    h('nav', { 'aria-label': 'Trang thầy', class: 'menu-thay' }, muc.map(([k, chu]) =>
+    h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'My workplace'),
+    h('nav', { 'aria-label': 'My workplace', class: 'menu-thay' }, muc.map(([k, chu]) =>
       h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, k === 'cho-cham' && cho ? h('span', { class: 'dem' }, String(cho)) : null))),
     h('span', { style: 'flex:1' }),
     h('span', { style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
@@ -74,7 +76,7 @@ function veDanhSach(noi) {
       localStorage.getItem(khoaNhap(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
   dat(noi, 
-    h('h1', { class: 'tieu-de-trang' }, 'Chờ chấm ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + cho.length + ')')),
+    h('h1', { class: 'tieu-de-trang' }, 'Marking ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + cho.length + ')')),
     cho.length ? h('div', { class: 'ds-cham' }, cho.slice().reverse().map(dong)) : h('p', { class: 'trong' }, 'Hết bài chờ chấm rồi, thầy nghỉ tay nhé!'),
     xong.length ? h('h2', { style: 'margin-top:32px' }, 'Đã chấm gần đây') : null,
     xong.length ? h('div', { class: 'ds-cham' }, xong.map(dong)) : null);
