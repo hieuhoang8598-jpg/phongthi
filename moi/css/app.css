@@ -684,3 +684,9 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
   .ds-dd > li { grid-template-columns: 1fr; }
   .o-ghi { grid-column: auto; }
 }
+/* Giờ học từng thứ + hộp đổi giờ */
+.gio-thu { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.dong-gio { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.dong-gio label { min-width: 76px; font-weight: 600; color: var(--den); }
+.dong-gio input { min-height: 44px; border: 1px solid var(--ke); border-radius: var(--bo-2); padding: 0 10px; font: inherit; font-size: 15px; background: var(--trang); }
+.ngay-bu[hidden] { display: none; }
