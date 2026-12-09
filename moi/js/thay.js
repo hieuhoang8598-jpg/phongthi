@@ -84,7 +84,7 @@ function veDanhSach(noi) {
 
 /* ================= Màn chấm ================= */
 function luuNhapCham() {
-  if (!C || C.daTra) return;
+  if (!C || C.daTra || C.cu) return; // bài web cũ tự lưu nháp riêng
   try { localStorage.setItem(khoaNhap(C.maBai), JSON.stringify(layDuLieu())); } catch (e) { }
 }
 
@@ -98,6 +98,7 @@ async function moCham(maBai) {
   cho(false);
   if (!T.ds.length) try { T.ds = await layBaiCham(); } catch (e) { }
   const b = T.ds.find((x) => x.ma_bai === maBai) || {};
+  if (dl.cu || !dl.de) return veChamCu(maBai, dl, b); // bài nộp từ web cũ: bài nằm trên Drive
   let nhap = null; try { nhap = JSON.parse(localStorage.getItem(khoaNhap(maBai)) || 'null'); } catch (e) { }
   const cu = dl.chi_tiet_diem || {};
   C = { maBai, dl, b, goiY, laW: dl.loai === 'Writing', cur: 0, bo: {}, nx: {}, diem: {}, nhanXet: '', gopY: {} };
@@ -326,4 +327,56 @@ async function tra() {
     location.hash = tiep ? '#/thay/cham/' + encodeURIComponent(tiep.ma_bai) : '#/thay/cho-cham';
   } catch (e) { bao(e.message, 8); }
   finally { cho(false); }
+}
+
+/* ================= Bài nộp từ web cũ (bài nằm trên Drive, chỉ cần điểm + nhận xét) ================= */
+function veChamCu(maBai, dl, b) {
+  let nhap = null; try { nhap = JSON.parse(localStorage.getItem(khoaNhap(maBai)) || 'null'); } catch (e) { }
+  const laW = dl.loai === 'Writing';
+  const tieuChi = laW ? (TIEU_CHI[dl.phan] || TIEU_CHI['Task 2']) : TIEU_CHI.Speaking;
+  const d = (nhap && nhap.cu) || { band: dl.diem || '', tc: [] };
+  C = { maBai, dl, b, cu: true, nhanXet: nhap && nhap.cu ? nhap.nhanXet : dl.nhan_xet || '' };
+  const luuCu = () => { try { localStorage.setItem(khoaNhap(maBai), JSON.stringify({ cu: d, nhanXet: C.nhanXet })); } catch (e) { } daLuu(); };
+  const o = (gt, nhan, ghi, to) => h('input', { value: gt || '', inputmode: 'decimal', 'aria-label': nhan, class: 'o-diem' + (to ? ' to' : ''),
+    oninput: (e) => { ghi(e.target.value.trim()); e.target.classList.toggle('sai', !!e.target.value.trim() && soBand(e.target.value) == null); luuCu(); } });
+  const nx = oSoan(C.nhanXet, (html) => { C.nhanXet = html; luuCu(); }, 'Nhận xét chung');
+  const traCu = async () => {
+    const band = soBand(d.band);
+    if (band == null) return bao('Thầy chưa nhập band ' + dl.loai + ' (số từ 0 đến 9).', 6);
+    if (!(await hoi({ tieuDe: 'Trả bài cho ' + (b.ho_ten || 'học viên') + '?', noiDung: 'Band ' + dl.loai + ': ' + band.toFixed(1) + '. Học viên sẽ thấy điểm và nhận xét.', co: 'Trả bài' }))) return;
+    const tc = tieuChi.map((t, i) => ({ ten: t, diem: d.tc[i] || '' })).filter((y) => y.diem);
+    cho(true, 'Đang trả bài…');
+    try {
+      const r = await traBai(maBai, { chi_tiet_diem: { band: band.toFixed(1), tieuChi: tc }, diem: band.toFixed(1), nhan_xet: C.nhanXet || '', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(), da_xem: false });
+      if (!r || !r.length) throw new Error('Máy chủ không cho lưu. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+      C.daTra = true;
+      try { localStorage.removeItem(khoaNhap(maBai)); } catch (e) { }
+      bao('Đã trả bài cho ' + (b.ho_ten || 'học viên') + '.', 4);
+      T.ds = await layBaiCham().catch(() => T.ds);
+      const tiep = T.ds.filter((x) => x.trang_thai !== 'Đã chấm' && x.ma_bai !== maBai).slice(-1)[0];
+      location.hash = tiep ? '#/thay/cham/' + encodeURIComponent(tiep.ma_bai) : '#/thay/cho-cham';
+    } catch (e) { bao(e.message, 8); }
+    finally { cho(false); }
+  };
+  T.goc.replaceChildren(h('div', { class: 'thi man-cham' },
+    h('header', { class: 'thi-tren' },
+      h('a', { href: '#/thay/cho-cham', class: 'thi-lui', 'aria-label': 'Về danh sách chờ chấm (bài chấm dở được lưu)' }, '←'),
+      h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
+        h('div', { class: 'so', style: 'font-size:20px;font-weight:800' }, (b.ho_ten || '') + ' · ' + (dl.ma_de || '')),
+        h('div', { style: 'font-size:13px;color:#D8CCC2' }, dl.loai + ' · ' + (dl.phan || '') + ' · ' + (dl.ket_qua || '') + ' · nộp ' + luc(new Date(dl.nop_luc)) + (dl.trang_thai === 'Đã chấm' ? ' · đã trả bài, sửa lại được' : ''))),
+      h('span', { id: 'cham-luu', style: 'font-size:12px;color:#D8CCC2' }, '')),
+    h('div', { class: 'thi-than' },
+      h('article', { class: 'thi-doc', id: 'cham-trai' },
+        h('h2', { style: 'margin-top:0' }, 'Bài nộp từ web cũ'),
+        h('p', null, laW ? 'Bài viết của em nằm trên Google Drive.' : 'File ghi âm của em nằm trên Google Drive.', ' Thầy mở bài ở tab mới, nghe / đọc rồi nhập điểm và nhận xét bên phải.'),
+        dl.link_bai ? h('a', { class: 'nut chinh', href: dl.link_bai, target: '_blank', rel: 'noopener', style: 'display:inline-flex;min-height:48px' }, laW ? 'Mở bài viết trên Drive ↗' : 'Mở file ghi âm trên Drive ↗')
+          : h('p', { class: 'loi' }, 'Bài này không có link Drive. Thầy kiểm tra lại trong Sheet web cũ.'),
+        h('p', { class: 'phu', style: 'font-size:13px' }, 'Nếu Drive báo không tìm thấy file thì bài đã bị xóa hoặc chuyển chỗ trên Drive; thầy vẫn trả điểm được từ đây.')),
+      h('aside', { class: 'thi-cau cham-phai', id: 'cham-phai' },
+        h('fieldset', { class: 'the-diem' }, h('legend', null, dl.loai),
+          h('div', { class: 'luoi-diem' }, tieuChi.map((t, i) => [h('span', null, t), o(d.tc[i], dl.loai + ' · ' + t, (v) => { d.tc[i] = v; })]),
+            h('b', null, 'Band ' + dl.loai), o(d.band, 'Band ' + dl.loai, (v) => { d.band = v; }, true))),
+        h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b', null, 'Nhận xét chung'), nx),
+        h('button', { class: 'nut chinh', type: 'button', style: 'min-height:48px', onclick: traCu }, dl.trang_thai === 'Đã chấm' ? 'Lưu & trả lại bài' : 'Lưu & trả bài'),
+        h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Bài chấm dở tự lưu trên máy này.')))));
 }

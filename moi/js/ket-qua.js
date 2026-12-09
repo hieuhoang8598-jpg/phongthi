@@ -2,7 +2,7 @@
 import { h } from './giao-dien.js';
 import { xemBaiNL } from './sb.js';
 import { moXemLai } from './lam-nl.js';
-import { veKetQuaWS } from './ket-qua-ws.js';
+import { veKetQuaWS, htmlAnToan } from './ket-qua-ws.js';
 
 const vuaNop = new Map(); // ma_bai → kết quả máy chủ vừa trả khi nộp (khỏi tải lại)
 const cuiVuaNop = new Map();
@@ -41,7 +41,7 @@ function veBaiCu(dl, goc) {
         dl.ket_qua ? h('p', { style: 'margin:6px 0 0;opacity:.8' }, dl.ket_qua) : null),
       dl.diem ? h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:13px;opacity:.8' }, 'Điểm'), h('div', { class: 'so', style: 'font-size:64px;line-height:.9' }, dl.diem))
         : h('div', { class: 'cho-cham' }, h('b', null, dl.trang_thai || 'Chưa chấm'))),
-    dl.nhan_xet ? h('div', { class: 'the-diem' }, h('b', null, 'Nhận xét của thầy'), h('p', { style: 'margin:0;white-space:pre-wrap' }, dl.nhan_xet)) : null,
+    dl.nhan_xet ? h('div', { class: 'the-diem' }, h('b', null, 'Nhận xét của thầy'), /<[a-z][^>]*>/i.test(dl.nhan_xet) ? h('div', null, htmlAnToan(dl.nhan_xet)) : h('p', { style: 'margin:0;white-space:pre-wrap' }, dl.nhan_xet)) : null,
     dl.link_bai ? h('a', { class: 'nut chinh', href: dl.link_bai, target: '_blank', rel: 'noopener', style: 'width:max-content' }, dl.loai === 'Speaking' ? 'Nghe bài nói (Google Drive)' : 'Mở bài đã chữa (Google Docs)') : null,
     h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, 'Bài này làm trên web cũ nên chỉ xem được điểm và nhận xét. Các bài làm từ nay sẽ xem lại được đầy đủ.')));
 }
