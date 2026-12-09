@@ -483,3 +483,36 @@ export async function layHocSinhGon() {
   return chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc, anh').order('ho_ten'))
     .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc').order('ho_ten')));
 }
+
+/* ---------- Thầy: lịch dạy tổng (các lớp + lịch riêng) ---------- */
+const CHUA_CHAY_SQL_RIENG = 'Cần chạy file SQL mới trước: supabase/migrations/20261209000005_lich_rieng.sql (Supabase → SQL Editor).';
+const loiRieng = (e) => {
+  const m = String((e && e.message) || e || '');
+  if (/lich_rieng_hop_le/.test(m)) return new Error('Lịch chưa đúng: giờ tan phải sau giờ vào, hằng tuần thì chọn ít nhất một thứ, một lần thì chọn ngày.');
+  if (/lich_rieng|schema cache|does not exist/i.test(m)) return new Error(CHUA_CHAY_SQL_RIENG);
+  return e instanceof Error ? e : new Error(m);
+};
+const COT_LR = 'id, ten, ghi_chu, kieu, thu, tu_ngay, den_ngay, ngay, gio_vao, gio_tan';
+/** Mọi buổi của các lớp đang học có lịch + buổi nghỉ + lịch riêng của thầy */
+export async function layLichDay() {
+  const lop = (await layLopLich()).filter((l) => l.dang_hoc && l.bat_dau && l.so_buoi && (l.thu_hoc || []).length);
+  const [buoi, nghi, rieng] = await Promise.all([
+    Promise.all(lop.map((l) => chay(sb.rpc('buoi_lop', { p_lop: l.ma })).then((ds) => ds.map((b) => ({ ...b, lop: l.ma }))))).then((x) => x.flat()).catch((e) => { throw loiLich(e); }),
+    chay(sb.from('lich_doi').select('lop, ngay_goc, ly_do').is('ngay_moi', null)).catch((e) => { throw loiLich(e); }),
+    chay(sb.from('lich_rieng').select(COT_LR).order('tao_luc')).catch((e) => { throw loiRieng(e); }),
+  ]);
+  return { lop, buoi, nghi, rieng };
+}
+export async function luuLichRieng(d) {
+  const dong = { ten: d.ten, ghi_chu: d.ghi_chu || '', kieu: d.kieu, thu: d.kieu === 'Hằng tuần' ? d.thu : [],
+    tu_ngay: d.kieu === 'Hằng tuần' ? d.tu_ngay || null : null, den_ngay: d.kieu === 'Hằng tuần' ? d.den_ngay || null : null,
+    ngay: d.kieu === 'Một lần' ? d.ngay : null, gio_vao: d.gio_vao, gio_tan: d.gio_tan };
+  try {
+    const r = await chay((d.id ? sb.from('lich_rieng').update(dong).eq('id', d.id) : sb.from('lich_rieng').insert(dong)).select(COT_LR));
+    if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+    return r[0];
+  } catch (e) { throw loiRieng(e); }
+}
+export async function xoaLichRieng(id) {
+  try { await chay(sb.from('lich_rieng').delete().eq('id', id)); } catch (e) { throw loiRieng(e); }
+}

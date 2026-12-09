@@ -10,6 +10,7 @@ import { veHoSo } from './thay-ho-so.js';
 import { veDanhGiaLop } from './thay-danh-gia.js';
 import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
+import { veLichDay } from './thay-lich.js';
 
 let T = null; // { goc, thay, ds }
 let C = null; // bài đang chấm
@@ -44,6 +45,7 @@ export async function veThay() {
   if (trang === 'danh-gia') { noi.classList.add('rong'); return veDanhGiaLop(noi); }
   if (trang === 'hoc-lieu') { noi.classList.add('rong'); return veHocLieuThay(noi); }
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
+  if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
   try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
@@ -52,7 +54,7 @@ export async function veThay() {
 
 function thanhThay(hien) {
   const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
-  const muc = [['cho-cham', 'Chờ chấm'], ['lop', 'Lớp học'], ['hoc-vien', 'Học viên'], ['kho-de', 'Kho đề'], ['hoc-lieu', 'Học liệu']];
+  const muc = [['cho-cham', 'Chờ chấm'], ['lich', 'Lịch dạy'], ['lop', 'Lớp học'], ['hoc-vien', 'Học viên'], ['kho-de', 'Kho đề'], ['hoc-lieu', 'Học liệu']];
   return h('header', { class: 'thanh-thay' },
     h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'Trang thầy'),
     h('nav', { 'aria-label': 'Trang thầy', class: 'menu-thay' }, muc.map(([k, chu]) =>
