@@ -2,7 +2,7 @@
 import { h, bao, cho, luc } from './giao-dien.js';
 import { layDeThay, suaDe, dongBoKhoDe, layHocVienThay, linkFileThay } from './sb.js';
 import { moTaiDe } from './thay-tai-de.js';
-import { dangCuaDe } from './kho-de.js';
+import { dangCuaDe, dangWCuaDe, locWriting } from './kho-de.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const LOAI = [['', 'Tất cả'], ['Reading', 'Reading'], ['Listening', 'Listening'], ['Writing', 'Writing'], ['Speaking', 'Speaking'], ['khac', 'Kỹ năng / Bài tập']];
@@ -16,14 +16,15 @@ export async function veKhoDeThay(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải kho đề…'));
   try {
     const [de, hv] = await Promise.all([layDeThay(), layHocVienThay()]);
-    K = { de, lop: hv.lop, demDe: hv.demDe, loai: (K && K.loai) || '', dang: (K && K.dang) || '', chiLoi: false, chiGo: false, tim: '' };
+    K = { de, lop: hv.lop, demDe: hv.demDe, loai: (K && K.loai) || '', dang: (K && K.dang) || '', task: (K && K.task) || '', dangW: (K && K.dangW) || '', chiLoi: false, chiGo: false, tim: '' };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
 
 function moTa(d) {
   if (d.loai === 'Reading' || d.loai === 'Listening') return d.loai + ' · ' + d.so_cau + ' câu';
-  if (d.loai === 'Writing' || d.loai === 'Speaking') return d.loai;
+  if (d.loai === 'Writing') { const dg = dangWCuaDe(d.tt); return d.loai + ((d.tt && d.tt.de) || []).map((x) => ' ' + x.phan).join(' +') + (dg.length ? ' · ' + dg.join(', ') : ''); }
+  if (d.loai === 'Speaking') return d.loai;
   return d.loai + ' · ' + d.so_cau + ' câu';
 }
 
@@ -65,10 +66,12 @@ function ve(noi) {
   } }, 'Đồng bộ kho đề');
   const khungTai = KHUNG_TAI; // giữ nguyên khung Tải đề lên (và kết quả) khi vẽ lại trang
   const nutTai = h('button', { class: 'nut', type: 'button', style: 'min-height:48px', onclick: () => moTaiDe(khungTai, () => veKhoDe2(noi)) }, 'Tải đề lên');
+  if (K.loai === 'Writing') K.dang = '';
+  const W = K.loai === 'Writing' ? locWriting(K.de.filter((d) => !daGo(d) && d.loai === 'Writing'), K, () => ve(noi), 'tkd-dang-w') : null;
   const bang = h('div', { class: 'bang-khung' });
   const veBang = () => {
     const q = K.tim.trim().toLowerCase();
-    const ds = K.de.filter((d) => (K.chiGo ? daGo(d) : !daGo(d)) && (!K.chiLoi || d.loi) && (!K.loai || (K.loai === 'khac' ? !MAU_LOAI[d.loai] : d.loai === K.loai)) && (!K.dang || dangCuaDe(d.tt)[K.dang])
+    const ds = K.de.filter((d) => (K.chiGo ? daGo(d) : !daGo(d)) && (!K.chiLoi || d.loi) && (!K.loai || (K.loai === 'khac' ? !MAU_LOAI[d.loai] : d.loai === K.loai)) && (!K.dang || dangCuaDe(d.tt)[K.dang]) && (!W || W.khop(d))
       && (!q || [d.ma_de, d.ten, d.khoa, d.nhom].some((v) => String(v || '').toLowerCase().includes(q))));
     dat(bang, ds.length ? h('table', { class: 'bang' },
       h('thead', null, h('tr', null, ['Mã đề', 'Tên', 'Loại', 'Khóa · nhóm', 'Giao cho lớp', 'Đã nộp', 'Mở cho học viên'].map((t) => h('th', { scope: 'col' }, t)))),
@@ -125,7 +128,7 @@ function ve(noi) {
     h('div', { class: 'hv-loc' },
       h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm mã đề, tên…', 'aria-label': 'Tìm đề', value: K.tim, oninput: (e) => { K.tim = e.target.value; veBang(); } }),
       h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc loại đề' }, LOAI.map(([k, chu]) => h('button', { type: 'button', 'aria-pressed': String(K.loai === k), onclick: () => { K.loai = k; ve(noi); } }, chu))),
-      chonDang(noi),
+      W ? [W.nhomTask, W.chon] : chonDang(noi),
       coLoi.length ? h('button', { type: 'button', class: 'nut nho', 'aria-pressed': String(K.chiLoi), style: 'color:var(--sai);border-color:var(--sai)', onclick: () => { K.chiLoi = !K.chiLoi; ve(noi); } }, '⚠ Có lỗi (' + coLoi.length + ')') : null,
       soGo ? h('button', { type: 'button', class: 'nut nho', 'aria-pressed': String(K.chiGo), onclick: () => { K.chiGo = !K.chiGo; ve(noi); } }, (K.chiGo ? '← Đề đang dùng' : 'Đã gỡ (' + soGo + ')')) : null),
     bang);

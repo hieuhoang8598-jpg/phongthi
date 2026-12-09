@@ -28,7 +28,8 @@ export function moTaDe(d) {
   if (d.loai === 'Kỹ năng') return 'Bài về nhà kỹ năng · ' + d.soCau + ' câu';
   if ((d.loai === 'Writing' || d.loai === 'Speaking') && d.tt && d.tt.de) {
     const ds = d.tt.de;
-    return d.loai + ' ' + ds.map((x) => x.phan).join(' + ') + (d.loai === 'Speaking' ? ' · ' + ds.reduce((s, x) => s + (x.soCau || 0), 0) + ' câu' : ' · ' + (d.tt.thoiGian || 0) + ' phút');
+    const dangW = d.loai === 'Writing' ? [...new Set(ds.flatMap((x) => (Array.isArray(x.dang) ? x.dang : [])))] : [];
+    return d.loai + ' ' + ds.map((x) => x.phan).join(' + ') + (dangW.length ? ' · ' + dangW.join(', ') : '') + (d.loai === 'Speaking' ? ' · ' + ds.reduce((s, x) => s + (x.soCau || 0), 0) + ' câu' : ' · ' + (d.tt.thoiGian || 0) + ' phút');
   }
   return d.loai + ' · ' + d.soCau + ' câu';
 }
