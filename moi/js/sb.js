@@ -426,3 +426,57 @@ export async function themLinkGoc(maBuoi, ten, url) {
   return r[0];
 }
 export async function xoaLinkGoc(id) { await chay(sb.from('hoc_lieu_goc').delete().eq('id', id)); }
+
+/* ---------- Thầy: lịch lớp + điểm danh ---------- */
+const CHUA_CHAY_SQL_LICH = 'Cần chạy file SQL mới trước: supabase/migrations/20261209000003_lich_lop_diem_danh.sql (Supabase → SQL Editor).';
+const loiLich = (e) => {
+  const m = String((e && e.message) || e || '');
+  if (/thu_hoc|gio_vao|so_buoi|lich_doi|diem_danh|buoi_lop|schema cache|does not exist/i.test(m) && !/lich_hop_le/.test(m)) return new Error(CHUA_CHAY_SQL_LICH);
+  if (/lich_hop_le/.test(m)) return new Error('Lịch chưa đúng: giờ tan phải sau giờ vào, số buổi từ 1 đến 200.');
+  return e instanceof Error ? e : new Error(m);
+};
+export async function layLopLich() {
+  try { return await chay(sb.from('lop').select('ma, khoa, dang_hoc, bat_dau, thu_hoc, gio_vao, gio_tan, so_buoi').order('ma')); }
+  catch (e) { throw loiLich(e); }
+}
+export async function luuLichLop(ma, thay) {
+  try {
+    const r = await chay(sb.from('lop').update(thay).eq('ma', ma).select('ma, khoa, dang_hoc, bat_dau, thu_hoc, gio_vao, gio_tan, so_buoi'));
+    if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+    return r[0];
+  } catch (e) { throw loiLich(e); }
+}
+/** Các buổi của lớp (máy chủ xếp theo lịch, đã trừ buổi nghỉ / đổi ngày buổi dạy bù) + buổi nghỉ + điểm danh */
+export async function layBuoiLop(ma) {
+  try {
+    const [buoi, doi, dd] = await Promise.all([
+      chay(sb.rpc('buoi_lop', { p_lop: ma })),
+      chay(sb.from('lich_doi').select('ngay_goc, ngay_moi, gio_vao, ly_do').eq('lop', ma).order('ngay_goc')),
+      chay(sb.from('diem_danh').select('ngay_goc, ma_hs, trang_thai, ghi_chu, cap_nhat').eq('lop', ma).limit(20000)),
+    ]);
+    return { buoi, doi, dd };
+  } catch (e) { throw loiLich(e); }
+}
+/** Nghỉ (ngayMoi trống) hoặc dạy bù một buổi theo lịch */
+export async function luuLichDoi(lop, ngayGoc, ngayMoi, gioVao, lyDo) {
+  try {
+    await chay(sb.from('lich_doi').upsert({ lop, ngay_goc: ngayGoc, ngay_moi: ngayMoi || null, gio_vao: (ngayMoi && gioVao) || null, ly_do: lyDo || '' }, { onConflict: 'lop,ngay_goc' }));
+  } catch (e) { throw loiLich(e); }
+}
+export async function xoaLichDoi(lop, ngayGoc) {
+  try { await chay(sb.from('lich_doi').delete().eq('lop', lop).eq('ngay_goc', ngayGoc)); } catch (e) { throw loiLich(e); }
+}
+/** Lưu điểm danh cả lớp một buổi: ds = [{ ma_hs, trang_thai, ghi_chu }] */
+export async function luuDiemDanh(lop, ngayGoc, ds) {
+  const luc = new Date().toISOString();
+  try {
+    const r = await chay(sb.from('diem_danh').upsert(ds.map((x) => ({ lop, ngay_goc: ngayGoc, ma_hs: x.ma_hs, trang_thai: x.trang_thai, ghi_chu: x.ghi_chu || '', cap_nhat: luc })),
+      { onConflict: 'lop,ngay_goc,ma_hs' }).select('ma_hs'));
+    if (r.length !== ds.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
+  } catch (e) { throw loiLich(e); }
+}
+/** Học viên (gọn) để điểm danh: không tải bài nộp */
+export async function layHocSinhGon() {
+  return chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc, anh').order('ho_ten'))
+    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc').order('ho_ten')));
+}
