@@ -326,7 +326,7 @@ mark.vung-bc { background: #FFE08A; color: inherit; padding: 2px 0; border-radiu
 .dong-cham .ky-nang { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-family: var(--f-tieu-de); font-weight: 900; font-size: 20px; color: var(--trang); }
 .dong-cham .ky-nang.W { background: var(--w); } .dong-cham .ky-nang.S { background: var(--s); }
 .chip.do { background: var(--cam-nhat); color: var(--cam-dam); }
-.cham .thi-doc { padding: 24px 36px; }
+.man-cham .thi-doc { padding: 24px 36px; }
 .chip-de-xuat { display: inline-flex; align-items: center; gap: 6px; padding: 6px 14px; border-radius: 999px; background: var(--ok-nhat); color: var(--ok); font-weight: 600; }
 .de-goc { background: var(--nen-phu); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; }
 .de-goc summary { cursor: pointer; font-weight: 600; }
