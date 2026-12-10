@@ -6,7 +6,7 @@ import { docFileDe, ghepAudio, bangKyNang, luuFileDe, KHOA_HOC } from './doc-de/
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const MB = (n) => (n / 1048576).toFixed(n > 10485760 ? 0 : 1) + ' MB';
-const MAU = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writing: 'var(--w)', Speaking: 'var(--s)' };
+const MAU = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writing: 'var(--w)', Speaking: 'var(--s)', 'Bài tập': 'var(--cam-dam)' };
 
 /** Mở khung tải đề lên trong `noi`; xong việc gọi `xong()` để tải lại danh sách đề */
 export function moTaiDe(noi, xong) {
@@ -15,7 +15,7 @@ export function moTaiDe(noi, xong) {
   const nhap = h('input', { type: 'file', multiple: true, accept: '.docx,.mp3,.m4a,.wav,audio/*', hidden: true, onchange: (e) => { them(e.target.files); e.target.value = ''; } });
   const vung = h('label', { class: 'tai-de-vung', tabindex: '0', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nhap.click(); } } },
     nhap, h('b', null, 'Kéo thả file vào đây, hoặc bấm để chọn'),
-    h('span', { class: 'phu' }, 'File Word .docx (đề Reading / Listening Full test, Writing, Speaking). Đề Listening: kéo kèm file mp3.'));
+    h('span', { class: 'phu' }, 'File Word .docx (đề Reading / Listening Full test, Writing, Speaking, bài Grammar cho Extra practice). Đề Listening: kéo kèm file mp3.'));
   ['dragenter', 'dragover'].forEach((ev) => vung.addEventListener(ev, (e) => { e.preventDefault(); vung.classList.add('dang-keo'); }));
   ['dragleave', 'drop'].forEach((ev) => vung.addEventListener(ev, (e) => { e.preventDefault(); vung.classList.remove('dang-keo'); }));
   vung.addEventListener('drop', (e) => them(e.dataTransfer.files));
@@ -62,9 +62,9 @@ export function moTaiDe(noi, xong) {
         h('div', { style: 'flex:1;min-width:240px' },
           h('div', { style: 'display:flex;gap:8px;align-items:baseline;flex-wrap:wrap' },
             h('b', { style: 'font-size:18px' }, k.ma || k.file.name),
-            k.loai ? h('span', { style: 'font-weight:600;color:' + (MAU[k.loai] || 'inherit') }, k.loai) : null,
+            k.loai ? h('span', { style: 'font-weight:600;color:' + (MAU[k.loai] || 'inherit') }, k.loai === 'Bài tập' ? 'Grammar · Extra practice' + (k.tenChuDe ? ' · ' + k.tenChuDe : '') : k.loai) : null,
             k.ten ? h('span', null, k.ten) : null),
-          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
+          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' : k.loai === 'Bài tập' ? k.soPhan + ' mức · ' + k.soCau + ' câu' : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
         tt,
         d.trangThai !== 'dangLuu' && d.trangThai !== 'xong' ? h('button', { type: 'button', class: 'nut nho', 'aria-label': 'Bỏ file ' + k.file.name, onclick: () => { T.de.splice(i, 1); capNhat(); } }, 'Bỏ') : null),
       k.chan ? h('p', { class: 'loi', style: 'margin:8px 0 0' }, k.chan) : null,

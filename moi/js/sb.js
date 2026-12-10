@@ -163,6 +163,32 @@ async function goiChamBai(body) {
   }
   return r.data;
 }
+/* ---------- Extra practice (bài tập ngắn, chấm ngay từng câu) ---------- */
+/** Kiểm tra một câu → { kq, so } */
+export const kiemCau = (deId, muc, n, traLoi, luot, onLai = false) => goiChamBai({ hanh_dong: 'kiem_cau', de_id: deId, muc, n, tra_loi: traLoi, luot, on_lai: onLai });
+/** Xong một mức → { dung, tong, luc } */
+export const xongMuc = (deId, muc, luot) => goiChamBai({ hanh_dong: 'xong_muc', de_id: deId, muc, luot });
+/** Các lần xong một mức của em (chưa chạy SQL Extra practice thì trả rỗng) */
+export async function layLuyenMuc() {
+  try {
+    const ds = await chay(sb.from('luyen_muc').select('de_id, chu_de, muc, dung, tong, luc').order('luc'));
+    return ds.map((l) => ({ deId: l.de_id, chuDe: l.chu_de, muc: l.muc, dung: l.dung, tong: l.tong, luc: new Date(l.luc) }));
+  } catch (e) { return []; }
+}
+/** Sổ câu sai của em: [{ deId, muc, cau, lan, han: 'YYYY-MM-DD' }] */
+export async function laySoCauSai() {
+  try {
+    const ds = await chay(sb.from('so_cau_sai').select('de_id, muc, cau, lan, han').order('han'));
+    return ds.map((x) => ({ deId: x.de_id, muc: x.muc, cau: x.cau, lan: x.lan, han: x.han }));
+  } catch (e) { return []; }
+}
+/** Nội dung bài tập (phần học viên xem, không có đáp án) */
+export async function taiDeBT(id) {
+  const ds = await chay(sb.from('de').select('id, ma_de, ten, khoa, pub:noi_dung->de').eq('id', id).limit(1));
+  if (!ds.length || !ds[0].pub) throw new Error('Bài này không còn mở. Em tải lại trang nhé.');
+  return { ...ds[0].pub, id: ds[0].id, maKho: ds[0].ma_de, tenKho: ds[0].ten };
+}
+
 export const nopBaiNL = (deId, pv, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop', de_id: deId, pv, tra_loi: traLoi, giay_lam: giayLam });
 export const xemBaiNL = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
 

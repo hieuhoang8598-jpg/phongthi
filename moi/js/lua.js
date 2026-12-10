@@ -1,5 +1,6 @@
 // Giữ lửa bản cơ bản: củi, cấp lửa, chuỗi tuần — tính từ danh sách bài đã nộp.
 import { LUA } from './cau-hinh.js';
+import { cuiLuyen } from './ngu-phap.js';
 
 const GIO_VN = 7 * 3600e3;
 
@@ -18,9 +19,10 @@ export function cuiBai(b) {
   return LUA.CUI_KHAC;
 }
 
-export function tinhLua(baiNop, bayGio = new Date()) {
+/** luyen: các lần xong một mức Extra practice (+3 củi mỗi lần, tối đa +15 mỗi ngày; không tính vào chuỗi tuần) */
+export function tinhLua(baiNop, luyen = [], bayGio = new Date()) {
   const theoTuan = new Map();
-  let cui = 0;
+  let cui = cuiLuyen(luyen, LUA.CUI_LUYEN, LUA.CUI_LUYEN_NGAY);
   baiNop.forEach((b) => {
     cui += cuiBai(b);
     const t = maTuan(b.nopLuc);

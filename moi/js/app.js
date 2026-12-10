@@ -1,6 +1,6 @@
 // Khung web mới: đăng nhập, thanh menu, chuyển trang theo địa chỉ (#/hom-nay, #/kho-de…).
 import { h, bao, cho, chuTat } from './giao-dien.js';
-import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaTraiLop, sb, laThay, dangNhapGoogle } from './sb.js';
+import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaTraiLop, sb, laThay, dangNhapGoogle, layLuyenMuc, laySoCauSai } from './sb.js';
 import { moTrangThay, veThay } from './thay.js';
 import { tinhLua } from './lua.js';
 import { veTrangChu } from './trang-chu.js';
@@ -14,12 +14,13 @@ import { veTienTrinh, quenTienTrinh } from './tien-trinh.js';
 import { avatarLua } from './avatar.js';
 import { moHoSo } from './ho-so-em.js';
 import { veHocLieu } from './hoc-lieu.js';
+import { veExtra, moLuyen, moOnTap } from './extra.js';
 
-const S = { hs: null, khoa: '', de: [], baiNop: [], lua: null, luaTrai: null };
+const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null };
 const goc = document.getElementById('app');
 
 const TRANG = [
-  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'], ['#/hoc-lieu', 'Materials'],
+  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/extra', 'Extra practice'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'], ['#/hoc-lieu', 'Materials'],
 ];
 
 /* ---------- Đăng nhập ---------- */
@@ -83,7 +84,9 @@ function deTheoMa(ma) {
 
 function veTrang() {
   dungBai(); dungBaiWS();
-  const [, r = 'hom-nay', ma, pv] = location.hash.split('/').map(decodeURIComponent);
+  const [, r = 'hom-nay', ma, pv, muc] = location.hash.split('/').map(decodeURIComponent);
+  if (r === 'extra' && ma === 'on') return moOnTap(S, goc); // ôn Sổ câu sai: toàn màn hình
+  if (r === 'extra' && ma && pv && muc) return moLuyen(S, goc, ma, pv, muc); // luyện một mức: toàn màn hình
   if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
   if (r === 'lam' && ma) { // Writing / Speaking: vào thẳng màn làm bài toàn màn hình
     const d = deTheoMa(ma);
@@ -103,15 +106,18 @@ function veTrang() {
   if (r === 'kho-de') return veKhoDe(S, noi);
   if (r === 'tien-trinh') return veTienTrinh(S, noi, ma);
   if (r === 'hoc-lieu') return veHocLieu(S, noi);
+  if (r === 'extra') return veExtra(S, noi, ma);
   if (r === 'hom-nay' || r === '') return veTrangChu(S, noi);
   noi.append(h('div', { class: 'khung', style: 'padding-top:48px;padding-bottom:48px' },
     h('p', { class: 'trong' }, 'Phần này thầy đang làm, em quay lại sau nhé. ', h('a', { href: '#/hom-nay' }, 'Về trang Today'))));
 }
 
 async function taiDuLieu() {
-  const [hs, de, baiNop, luaTrai] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop()]);
-  S.hs = hs; S.de = de; S.baiNop = baiNop; S.luaTrai = luaTrai; quenTienTrinh();
-  S.lua = tinhLua(baiNop);
+  const [hs, de, baiNop, luaTrai, luyen, soSai] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop(), layLuyenMuc(), laySoCauSai()]);
+  // Extra practice tách riêng: không lẫn vào Test bank, Today, Homework summary
+  S.hs = hs; S.de = de.filter((d) => d.nhom !== 'Extra practice'); S.ep = de.filter((d) => d.nhom === 'Extra practice' && d.tt && d.tt.chuDe);
+  S.baiNop = baiNop; S.luaTrai = luaTrai; S.luyen = luyen; S.soSai = soSai; quenTienTrinh();
+  S.lua = tinhLua(baiNop, luyen);
   let nho = ''; try { nho = localStorage.getItem('plb:khoa:' + hs.maHS) || ''; } catch (e) { }
   S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];
 }

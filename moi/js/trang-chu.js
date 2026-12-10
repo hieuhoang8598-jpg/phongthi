@@ -5,6 +5,7 @@ import { avatarLua } from './avatar.js';
 import { moDoiAnh } from './ho-so-em.js';
 import { LUA } from './cau-hinh.js';
 import { laNL, laFull } from './lua.js';
+import { theDiemYeu } from './extra.js';
 
 const TEN_PHAN = { Reading: 'passage', Listening: 'section' };
 
@@ -62,7 +63,7 @@ function daiLua(L, S) {
             h('span', { class: 'phu' }, L.capSau ? ['còn ', so(L.con), ' củi nữa thành ', h('b', null, L.capSau)] : 'Em đã lên cấp cao nhất rồi!')),
           h('div', { class: 'thanh', role: 'progressbar', 'aria-label': L.capSau ? 'Tiến tới ' + L.capSau : 'Cấp cao nhất', 'aria-valuenow': L.phanTram, 'aria-valuemin': 0, 'aria-valuemax': 100, style: 'margin-top:10px' },
             h('div', { style: 'width:' + Math.max(2, L.phanTram) + '%' })),
-          h('p', { class: 'mo phu', style: 'margin:8px 0 0' }, 'Full test +' + LUA.CUI_FULL + ' · luyện 1 phần +' + LUA.CUI_PHAN + ' · bài khác +' + LUA.CUI_KHAC + ' · tuần đủ ' + LUA.BAI_MOI_TUAN + ' bài +' + LUA.CUI_GIU_CHUOI + ' củi')),
+          h('p', { class: 'mo phu', style: 'margin:8px 0 0' }, 'Full test +' + LUA.CUI_FULL + ' · luyện 1 phần +' + LUA.CUI_PHAN + ' · bài khác +' + LUA.CUI_KHAC + ' · tuần đủ ' + LUA.BAI_MOI_TUAN + ' bài +' + LUA.CUI_GIU_CHUOI + ' · Extra practice +' + LUA.CUI_LUYEN + ' mỗi mức (tối đa +' + LUA.CUI_LUYEN_NGAY + '/ngày)')),
         h('div', { class: 'o-chuoi' },
           h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:8px' },
             h('b', null, L.chuoi ? 'Chuỗi ' + L.chuoi + ' tuần' : 'Bắt đầu chuỗi tuần'),
@@ -155,6 +156,7 @@ export function veTrangChu(S, noi) {
           canLam.length ? canLam.slice(0, 6).map((d, i) => theDe(S, d, i === 0))
             : h('p', { class: 'trong' }, 'Chưa có bài về nhà mới. Em vào ', h('a', { href: '#/kho-de' }, 'Kho đề'), ' để luyện thêm nhé.'),
           canLam.length > 6 ? h('a', { href: '#/kho-de', style: 'font-weight:600' }, 'Xem cả ' + canLam.length + ' bài trong Kho đề') : null),
+        theDiemYeu(S),
         daCham.length ? h('div', { class: 'nhom-the' },
           h('h2', null, 'Bài đã chấm gần đây'),
           daCham.map((b) => h('div', { class: 'the-de', style: 'flex-wrap:wrap' },
