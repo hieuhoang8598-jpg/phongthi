@@ -872,3 +872,11 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .ep-yeu-dong { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border-top: 1px solid #F2E3D5; padding-top: 14px; }
 .ep-yeu-so { width: 44px; height: 44px; border-radius: 12px; background: var(--sai-nhat); color: #8E2A22; display: flex; align-items: center; justify-content: center; font-family: var(--f-tieu-de); font-weight: 900; font-size: 22px; flex: none; }
 .ep-yeu-so.on { background: var(--do-dang-nhat); color: var(--cam-dam); }
+
+/* Menu 3 mục + hàng tab con (Materials: Test bank · Extra practice · In-class materials; Learning progress: Individual · Class) */
+.menu-con { border-top: 1px solid var(--ke-2); }
+.menu-con .khung { display: flex; gap: 4px; flex-wrap: wrap; padding-top: 0; padding-bottom: 0; }
+.menu-con a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; color: var(--chu-phu); font-weight: 500; text-decoration: none; border-bottom: 3px solid transparent; }
+.menu-con a:hover { color: var(--den); }
+.menu-con a[aria-current="page"] { color: var(--den); font-weight: 700; border-bottom-color: var(--cam); }
+@media (max-width: 760px) { .menu-con .khung { flex-wrap: nowrap; overflow-x: auto; } .menu-con a { white-space: nowrap; } }
