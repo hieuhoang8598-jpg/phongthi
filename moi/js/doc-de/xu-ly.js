@@ -1,6 +1,7 @@
 // "Tải đề lên" trên Trang thầy: đọc file Word ngay trên trình duyệt → kiểm tra → tải audio / ảnh / file gốc lên máy chủ tệp
 // → lưu đề vào Supabase (qua máy chủ quan-ly, chỉ thầy). Cách tách phần học viên xem / phần riêng giống hệt sbTachDe_ (Apps Script).
 import { docDocx } from './docx.js';
+import { laFileBT, docBaiTap, congKhaiBT, tomTatBT } from './bai-tap.js';
 import { phanTichDeNL_, tomTatNL_, ganKyNang_, kyNangMau_, laFileKN_, laFileWS_, phanTichWS_, tomTatWS_, NL } from './phan-tich.js';
 
 export const KHOA_HOC = ['Nhóm lửa', 'Thắp lửa', 'Bùng cháy'];
@@ -17,6 +18,15 @@ export async function docFileDe(file) {
       const de = phanTichWS_(els);
       Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: de.de.length });
       if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Tên bộ đề> – Writing" (hoặc – Speaking).';
+      return kq;
+    }
+    if (laFileBT(els)) { // bài tập ngắn (Ngữ pháp · Extra practice)
+      const de = docBaiTap(els);
+      Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: de.muc.length, mon: de.mon, chuDe: de.chuDe, tenChuDe: de.tenChuDe });
+      if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Tên bài> – Grammar".';
+      else if (/^G-/i.test(de.ma) && !de.chuDe) kq.chan = 'Mã ' + de.ma + ' chưa đúng chủ điểm. Dùng G-POS, G-STR, G-TEN, G-SVA, G-ART, G-CON, G-CPD, G-CPX hoặc G-REL, VD G-ART-01.';
+      else if (!/^G-/i.test(de.ma)) kq.chan = 'Web mới mới nhận bài Grammar cho Extra practice (mã bắt đầu bằng G-, VD G-ART-01). Bài về nhà dạng này làm ở bước sau.';
+      else if (!de.soCau) kq.chan = 'Chưa đọc được câu nào. Thầy xem lại file theo mẫu Mau_6_Grammar.docx nhé.';
       return kq;
     }
     if (laFileKN_(els)) { kq.chan = 'Đây là bài kỹ năng (Pillar / Ex). Web mới chưa nhận loại này, thầy vẫn thả vào Kho đề trên Drive như cũ.'; return kq; }
@@ -78,6 +88,14 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   tienDo('Đang tải file gốc…');
   const fileGoc = await tai(kq.file, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   let congKhai = {}, rieng;
+  if (kq.loai === 'Bài tập') { // Extra practice: đáp án chỉ ở phần riêng; luôn nhóm "Extra practice"
+    const xem = congKhaiBT(de);
+    for (const k of khoa) congKhai[k] = { tomTat: tomTatBT(de), de: xem };
+    rieng = { de };
+    tienDo('Đang lưu đề…');
+    return luu({ ma_de: kq.ma, ten: kq.ten, loai: 'Bài tập', nhom: 'Extra practice', khoa, so_cau: kq.soCau, loi: kq.loi.join('\n'),
+      cong_khai: congKhai, rieng, file_goc: fileGoc, ghi_de: ghiDe });
+  }
   if (kq.loai === 'Writing' || kq.loai === 'Speaking') {
     // ảnh đề → máy chủ tệp; gợi ý chấm chỉ ở phần riêng (giống sbTachDe_ + sbDayAnhR2_)
     const anhR2 = [];

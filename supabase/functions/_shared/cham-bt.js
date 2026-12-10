@@ -1,0 +1,77 @@
+// Chấm một câu bài tập ngắn (Ngữ pháp · Extra practice). Cách chấm giống Apps Script cũ (apps-script/02-cham-bai-tap.gs cham_),
+// thêm: đáp án "Ø" / "(bỏ)" (lưu là chuỗi rỗng) khớp khi học viên để trống hoặc gõ - / x / 0 / ø.
+// Dùng ở máy chủ nop-bai (Deno) và để chạy thử bằng Node.
+
+export function norm(s) { return String(s == null ? '' : s).trim(); }
+
+export function chuanDA(s) {
+  return String(s == null ? '' : s).normalize('NFC').toLowerCase()
+    .replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')
+    .replace(/\s+/g, ' ').replace(/\s+([,.!?;:])/g, '$1').trim()
+    .replace(/[.!?]+$/, '').trim();
+}
+const laRong = (x) => /^(|-|–|—|x|0|ø|∅|\(bỏ\)|bỏ)$/i.test(chuanDA(x));
+
+function khop(x, alts) {
+  const n = chuanDA(x);
+  return alts.some((al) => (al === '' ? laRong(x) : n !== '' && chuanDA(al) === n));
+}
+const hienDA = (al) => (al === '' ? 'Ø (không dùng từ nào)' : al);
+
+/** it: câu gốc (có đáp án); a: câu trả lời của học viên → { trangThai: 'dung'|'mot-phan'|'sai'|'cho-cham', diem, toiDa, dapAn, cuaEm, giaiThich, … } */
+export function chamCau(it, a) {
+  const pts = it.pts || 1;
+  const r = { trangThai: 'sai', diem: 0, toiDa: pts, dapAn: '', cuaEm: '', giaiThich: it.exp || '' };
+  const xet = (diem) => { r.diem = Math.round(diem * 100) / 100; r.trangThai = r.diem >= pts ? 'dung' : r.diem > 0 ? 'mot-phan' : 'sai'; };
+  switch (it.t) {
+    case 'mcq': case 'tf': {
+      const chon = a === null || a === undefined || a === '' ? -1 : Number(a);
+      r.cuaEm = chon >= 0 && it.opts[chon] != null ? it.opts[chon] : '';
+      r.dapAn = it.opts[it.ans]; r.dungIdx = it.ans;
+      xet(chon === it.ans ? pts : 0);
+      break;
+    }
+    case 'fill': {
+      const arr = Array.isArray(a) ? a : [a];
+      let dung = 0;
+      r.dungTung = it.ans.map((alts, k) => { const ok = khop(arr[k], alts); if (ok) dung++; return ok; });
+      r.cuaEm = it.ans.map((_, k) => norm(arr[k]) || '___').join(' | ');
+      r.dapAnTung = it.ans.map((alts) => hienDA(alts[0]));
+      r.dapAn = it.ans.map((alts) => alts.map(hienDA).join(' / ')).join(' | ');
+      xet(pts * dung / it.ans.length);
+      break;
+    }
+    case 'rewrite': case 'order': {
+      r.cuaEm = norm(Array.isArray(a) ? a.join(' ') : a);
+      r.dapAn = it.ans[0]; r.dapAnKhac = it.ans.slice(1);
+      xet(khop(r.cuaEm, it.ans) ? pts : 0);
+      break;
+    }
+    case 'error': {
+      const seg = a && a.seg !== undefined && a.seg !== null && a.seg !== '' ? Number(a.seg) : -1;
+      const fix = a ? norm(a.fix) : '';
+      r.cuaEm = seg >= 0 && it.segs[seg] != null ? it.segs[seg] + (it.ansFix ? ' → ' + (laRong(fix) ? '(bỏ)' : fix) : '') : '';
+      r.dapAn = it.segs[it.ansSeg] + (it.ansFix ? ' → ' + it.ansFix.map((x) => (x === '' ? '(bỏ)' : x)).join(' / ') : '');
+      r.dungIdx = it.ansSeg; r.dungCho = seg === it.ansSeg;
+      if (!it.ansFix) xet(seg === it.ansSeg ? pts : 0);
+      else { r.dungSua = seg === it.ansSeg && khop(fix, it.ansFix); xet((seg === it.ansSeg ? pts / 2 : 0) + (r.dungSua ? pts / 2 : 0)); }
+      break;
+    }
+    case 'match': {
+      const arr = Array.isArray(a) ? a : [];
+      let dung = 0;
+      r.dungTung = it.right.map((ph, k) => { const ok = norm(arr[k]) === ph; if (ok) dung++; return ok; });
+      r.cuaEm = it.left.map((l, k) => l + ' – ' + (norm(arr[k]) || '?')).join('; ');
+      r.dapAnTung = it.right.slice();
+      r.dapAn = it.left.map((l, k) => l + ' – ' + it.right[k]).join('; ');
+      xet(pts * dung / it.left.length);
+      break;
+    }
+    case 'write': r.trangThai = 'cho-cham'; r.cuaEm = String(a || '').replace(/\r/g, '').trim(); break;
+    case 'speak': r.trangThai = 'cho-cham'; r.cuaEm = a && a.khoa ? 'Đã ghi âm' : ''; break;
+  }
+  return r;
+}
+
+/** Câu web tự chấm được (Viết / Ghi âm do thầy chấm) */
+export const tuCham = (it) => it.t !== 'write' && it.t !== 'speak';

@@ -379,7 +379,7 @@ async function nop() {
     w.daNop = true;
     try { localStorage.removeItem(khoaNhap(w.S, w.d.ma)); } catch (e) { }
     const cuiCu = w.S.lua ? w.S.lua.cui : 0;
-    try { w.S.baiNop = await layBaiNop(); w.S.lua = tinhLua(w.S.baiNop); } catch (e) { }
+    try { w.S.baiNop = await layBaiNop(); w.S.lua = tinhLua(w.S.baiNop, w.S.luyen); } catch (e) { }
     nhoKetQua(r.ma_bai, null, w.S.lua ? Math.max(0, w.S.lua.cui - cuiCu) : 0);
     if (W === w) location.hash = '#/ket-qua/' + encodeURIComponent(r.ma_bai);
   } catch (e) { bao(e.message, 8); }

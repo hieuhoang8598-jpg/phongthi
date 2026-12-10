@@ -4,8 +4,12 @@
 //
 // POST { hanh_dong: 'nop', de_id, pv, tra_loi, giay_lam }  → { ma_bai, kq, transcript }
 // POST { hanh_dong: 'xem', ma_bai }                        → { ma_bai, de_id, pv, tra_loi, kq, transcript, nop_luc, giay_lam }
+// Extra practice (bài tập ngắn, chấm ngay từng câu):
+// POST { hanh_dong: 'kiem_cau', de_id, muc, n, tra_loi, luot, on_lai } → { kq, so }   (so = thay đổi ở Sổ câu sai)
+// POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
+import { chamCau, tuCham } from '../_shared/cham-bt.js';
 
 const NGUON = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -24,6 +28,12 @@ function cors(req: Request) {
 const tra = (req: Request, obj: unknown, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...cors(req) } });
 class Loi extends Error { status: number; constructor(msg: string, status = 400) { super(msg); this.status = status; } }
+
+/** Ngày theo giờ Việt Nam (YYYY-MM-DD), cộng thêm `them` ngày */
+const ngayVN = (them = 0) => new Date(Date.now() + 7 * 3600e3 + them * 864e5).toISOString().slice(0, 10);
+const LA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+/** Sổ câu sai: sau lần ôn đúng thứ 1 → 3 ngày, thứ 2 → 7 ngày, thứ 3 → rời sổ */
+const LUI_ON = [1, 3, 7];
 
 const phutGiay = (s: number) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
 
@@ -118,6 +128,74 @@ Deno.serve(async (req) => {
       if (!d || !d.pub || !['Writing', 'Speaking'].includes(d.loai)) throw new Loi('Đề này chưa sẵn sàng. Em báo thầy nhé.', 409);
       return { ...d.pub, id: d.id, maKho: d.ma_de, tenKho: d.ten, khoa: d.khoa, loai: d.loai };
     };
+
+    /** Bài tập ngắn (Extra practice): đề + đáp án, sau khi chắc học viên được xem đề này */
+    const layBT = async (deId: string) => {
+      if (!LA_UUID.test(String(deId))) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: thay } = await nguoi.from('de').select('id').eq('id', deId).limit(1);
+      if (!thay?.length) throw new Loi('Bài này không còn mở cho em.', 403);
+      const [{ data: d }, { data: da }] = await Promise.all([
+        may.from('de').select('id, ma_de, khoa, loai').eq('id', deId).single(),
+        may.from('de_dap_an').select('dap_an').eq('de_id', deId).single(),
+      ]);
+      const bt = da?.dap_an?.de;
+      if (!d || d.loai !== 'Bài tập' || !bt || !Array.isArray(bt.muc)) throw new Loi('Bài này chưa sẵn sàng. Em báo thầy nhé.', 409);
+      return { d, bt };
+    };
+
+    if (body.hanh_dong === 'kiem_cau') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới luyện được.', 403);
+      const luot = String(body.luot || '');
+      if (!LA_UUID.test(luot)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { d, bt } = await layBT(body.de_id);
+      const mucSo = Number(body.muc), n = Number(body.n);
+      const muc = bt.muc.find((m: any) => m.so === mucSo);
+      const it = muc && muc.cau.find((c: any) => c.n === n);
+      if (!it || !tuCham(it)) throw new Loi('Không tìm thấy câu này. Em tải lại trang nhé.', 404);
+      const traLoi = body.tra_loi === undefined ? null : body.tra_loi;
+      if (JSON.stringify(traLoi).length > 4000) throw new Loi('Câu trả lời quá dài.');
+      const kq = chamCau(it, traLoi);
+      const dung = kq.trangThai === 'dung', onLai = body.on_lai === true;
+      const { error } = await may.from('luyen_cau').insert({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n, luot, on_lai: onLai, dung, diem: kq.diem, tra_loi: traLoi });
+      if (error) {
+        if (error.code === '23505') throw new Loi('Câu này em đã kiểm tra rồi.', 409);
+        throw new Loi('Chưa lưu được câu trả lời. Em bấm Kiểm tra lại nhé.', 500);
+      }
+      const khoaSo = { ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n };
+      let so: any = null;
+      if (!dung) {
+        await may.from('so_cau_sai').upsert({ ...khoaSo, lan: 0, han: ngayVN(LUI_ON[0]), sai_luc: new Date().toISOString() }, { onConflict: 'ma_hs,de_id,muc,cau' });
+        so = { vao: true, han: ngayVN(LUI_ON[0]) };
+      } else if (onLai) {
+        const { data: cu } = await may.from('so_cau_sai').select('lan').match(khoaSo).limit(1);
+        if (cu?.length) {
+          const lan = cu[0].lan + 1;
+          if (lan >= LUI_ON.length) { await may.from('so_cau_sai').delete().match(khoaSo); so = { roi: true }; }
+          else { await may.from('so_cau_sai').update({ lan, han: ngayVN(LUI_ON[lan]) }).match(khoaSo); so = { lan, han: ngayVN(LUI_ON[lan]) }; }
+        }
+      }
+      return tra(req, { kq, so });
+    }
+
+    if (body.hanh_dong === 'xong_muc') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới luyện được.', 403);
+      const luot = String(body.luot || '');
+      if (!LA_UUID.test(luot)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: daCo } = await may.from('luyen_muc').select('dung, tong, luc').eq('luot', luot).eq('ma_hs', hs.ma_hs).limit(1);
+      if (daCo?.length) return tra(req, daCo[0]);
+      const { d, bt } = await layBT(body.de_id);
+      const mucSo = Number(body.muc);
+      const muc = bt.muc.find((m: any) => m.so === mucSo);
+      if (!muc) throw new Loi('Không tìm thấy mức này.', 404);
+      const tong = muc.cau.filter(tuCham).length;
+      const { data: rows } = await may.from('luyen_cau').select('cau, dung').eq('luot', luot).eq('ma_hs', hs.ma_hs).eq('de_id', d.id).eq('muc', mucSo).eq('on_lai', false);
+      if (!tong || (rows || []).length < tong) throw new Loi('Em làm hết các câu của mức này rồi mới xong được nhé.');
+      const dung = (rows || []).filter((r: any) => r.dung).length;
+      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
+        .select('dung, tong, luc').single();
+      if (error) throw new Loi('Chưa lưu được kết quả. Em bấm lại nhé.', 500);
+      return tra(req, lm);
+    }
 
     if (body.hanh_dong === 'goi_y') { // chỉ thầy: gợi ý chấm của đề W/S (học viên không bao giờ nhận phần này)
       if (!laThay) throw new Loi('Chỉ thầy xem được gợi ý chấm.', 403);

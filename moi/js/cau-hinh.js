@@ -24,4 +24,6 @@ export const LUA = {
   CUI_PHAN: 15,         // luyện 1 phần / nhóm câu Nghe / Đọc
   CUI_KHAC: 10,         // bài kỹ năng, bài tập, Writing / Speaking
   CUI_GIU_CHUOI: 20,    // mỗi tuần đủ bài
+  CUI_LUYEN: 3,         // Extra practice: mỗi lần xong một mức
+  CUI_LUYEN_NGAY: 15,   // Extra practice: tối đa mỗi ngày
 };

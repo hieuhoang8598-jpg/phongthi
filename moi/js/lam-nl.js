@@ -548,7 +548,7 @@ async function nop() {
     r.daNop = true;
     try { localStorage.removeItem(khoaNhap(r.S, r.d.ma)); } catch (e) { }
     const cuiCu = r.S.lua ? r.S.lua.cui : 0;
-    try { r.S.baiNop = await layBaiNop(); r.S.lua = tinhLua(r.S.baiNop); } catch (e) { }
+    try { r.S.baiNop = await layBaiNop(); r.S.lua = tinhLua(r.S.baiNop, r.S.luyen); } catch (e) { }
     dl.cui = r.S.lua ? Math.max(0, r.S.lua.cui - cuiCu) : 0;
     dl.de_id = r.d.id; dl.pv = r.de.pv; dl.tra_loi = r.tl;
     nhoKetQua(dl.ma_bai, dl);
