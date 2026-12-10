@@ -7,6 +7,7 @@
 // Extra practice (bài tập ngắn, chấm ngay từng câu):
 // POST { hanh_dong: 'kiem_cau', de_id, muc, n, tra_loi, luot, on_lai } → { kq, so }   (so = thay đổi ở Sổ câu sai)
 // POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
+// Bài đọc mở rộng (Extra practice · Reading) dùng chung kiem_cau / xong_muc với muc = 1; chu_de ghi 'R:<chủ đề>', không vào Sổ câu sai.
 // Bài tập về nhà ngắn (Ex 1, Ex 2…, nộp một lần): POST { hanh_dong: 'nop_bt', de_id, tra_loi: { "<Ex>": { "<câu>": … } }, giay_lam }
 //          → giống 'xem' (điểm + từng câu đúng sai, giải thích)
 // Từ vựng: POST { hanh_dong: 'kiem_tu', de_id, n, kieu (1 Nghĩa · 2 Ví dụ · 3 Điền từ), tra_loi, luot, on_lai } → { kq, so }
@@ -227,7 +228,8 @@ Deno.serve(async (req) => {
         if (error.code === '23505') throw new Loi('Câu này em đã kiểm tra rồi.', 409);
         throw new Loi('Chưa lưu được câu trả lời. Em bấm Kiểm tra lại nhé.', 500);
       }
-      const so = await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
+      // bài đọc mở rộng: câu hỏi chỉ kiểm tra hiểu bài, không vào Sổ câu sai (hỏi lại mà không có bài đọc thì vô nghĩa)
+      const so = bt.mon === 'Reading' ? null : await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
       return tra(req, { kq, so });
     }
 
@@ -245,7 +247,7 @@ Deno.serve(async (req) => {
       const { data: rows } = await may.from('luyen_cau').select('cau, dung').eq('luot', luot).eq('ma_hs', hs.ma_hs).eq('de_id', d.id).eq('muc', mucSo).eq('on_lai', false);
       if (!tong || (rows || []).length < tong) throw new Loi('Em làm hết các câu của mức này rồi mới xong được nhé.');
       const dung = (rows || []).filter((r: any) => r.dung).length;
-      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
+      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: (bt.mon === 'Reading' ? 'R:' : '') + String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
         .select('dung, tong, luc').single();
       if (error) throw new Loi('Chưa lưu được kết quả. Em bấm lại nhé.', 500);
       return tra(req, lm);

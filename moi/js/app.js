@@ -17,6 +17,7 @@ import { moHoSo } from './ho-so-em.js';
 import { veHocLieu } from './hoc-lieu.js';
 import { veExtra, moLuyen, moOnTap } from './extra.js';
 import { moTuVung } from './tu-vung.js';
+import { moBaiDoc } from './doc-mo-rong.js';
 
 const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null };
 const goc = document.getElementById('app');
@@ -97,6 +98,7 @@ function veTrang() {
   const [, r = 'hom-nay', ma, pv, muc, cheDo] = location.hash.split('/').map(decodeURIComponent);
   if (r === 'extra' && ma === 'on') return moOnTap(S, goc); // ôn Sổ câu sai: toàn màn hình
   if (r === 'extra' && ma === 'tu-vung' && pv && muc) return moTuVung(S, goc, pv, muc, cheDo); // học từ / kiểm tra: toàn màn hình
+  if (r === 'extra' && ma === 'reading' && pv) return moBaiDoc(S, goc, pv); // đọc một bài: toàn màn hình
   if (r === 'extra' && ma && pv && muc) return moLuyen(S, goc, ma, pv, muc); // luyện một mức: toàn màn hình
   if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
   if (r === 'lam' && ma) { // Writing / Speaking, bài tập ngắn: vào thẳng màn làm bài toàn màn hình
