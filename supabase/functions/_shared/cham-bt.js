@@ -75,3 +75,42 @@ export function chamCau(it, a) {
 
 /** Câu web tự chấm được (Viết / Ghi âm do thầy chấm) */
 export const tuCham = (it) => it.t !== 'write' && it.t !== 'speak';
+
+/** Hai chuỗi khác nhau đúng 1 chữ (thêm, bớt hoặc đổi một chữ cái) → "sai chính tả một chữ" */
+function lechMotChu(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, khac = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++khac > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return khac + (a.length - i) + (b.length - j) === 1;
+}
+
+/**
+ * Chấm một câu kiểm tra Từ vựng. w: mục từ (có dienDA); kieu: 1 Nghĩa · 2 Ví dụ · 3 Điền từ.
+ * Kiểu 1, 2: a = số thứ tự (n) của từ em chọn. Kiểu 3: a = chữ em gõ.
+ */
+export function chamTu(w, kieu, a) {
+  const r = { trangThai: 'sai', diem: 0, toiDa: 1, dapAn: '', cuaEm: '', giaiThich: '', dungN: w.n, tu: w.tu };
+  let dung = false;
+  if (kieu === 1) {
+    r.dapAn = w.nghia + (w.nghiaVi ? ' (' + w.nghiaVi + ')' : '');
+    dung = Number(a) === w.n;
+    r.giaiThich = w.viDu || '';
+  } else if (kieu === 2) {
+    r.dapAn = w.viDuTu || w.tu;
+    dung = Number(a) === w.n;
+    r.giaiThich = w.tu + ': ' + w.nghia + (w.nghiaVi ? ' (' + w.nghiaVi + ')' : '');
+  } else {
+    r.cuaEm = norm(a);
+    const dap = (w.dienDA && w.dienDA.length ? w.dienDA : [w.tu]);
+    r.dapAn = dap[0]; r.dapAnKhac = dap.slice(1);
+    dung = khop(a, dap);
+    if (!dung && r.cuaEm) r.ganDung = dap.some((x) => lechMotChu(chuanDA(a), chuanDA(x)));
+    r.giaiThich = w.tu + ': ' + w.nghia + (w.nghiaVi ? ' (' + w.nghiaVi + ')' : '');
+  }
+  if (dung) { r.trangThai = 'dung'; r.diem = 1; }
+  return r;
+}

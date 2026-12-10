@@ -7,9 +7,11 @@
 // Extra practice (bài tập ngắn, chấm ngay từng câu):
 // POST { hanh_dong: 'kiem_cau', de_id, muc, n, tra_loi, luot, on_lai } → { kq, so }   (so = thay đổi ở Sổ câu sai)
 // POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
+// Từ vựng: POST { hanh_dong: 'kiem_tu', de_id, n, kieu (1 Nghĩa · 2 Ví dụ · 3 Điền từ), tra_loi, luot, on_lai } → { kq, so }
+//          POST { hanh_dong: 'xong_kt', de_id, luot } → { dung, tong, luc }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
-import { chamCau, tuCham } from '../_shared/cham-bt.js';
+import { chamCau, tuCham, chamTu } from '../_shared/cham-bt.js';
 
 const NGUON = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -139,9 +141,63 @@ Deno.serve(async (req) => {
         may.from('de_dap_an').select('dap_an').eq('de_id', deId).single(),
       ]);
       const bt = da?.dap_an?.de;
-      if (!d || d.loai !== 'Bài tập' || !bt || !Array.isArray(bt.muc)) throw new Loi('Bài này chưa sẵn sàng. Em báo thầy nhé.', 409);
+      if (!d || d.loai !== 'Bài tập' || !bt || !(Array.isArray(bt.muc) || Array.isArray(bt.tu))) throw new Loi('Bài này chưa sẵn sàng. Em báo thầy nhé.', 409);
       return { d, bt };
     };
+
+    /** Ghi Sổ câu sai sau khi chấm: sai → quay lại sau 1 ngày; ôn đúng → 3 ngày → 7 ngày → rời sổ */
+    const capNhatSo = async (khoaSo: Record<string, unknown>, dung: boolean, onLai: boolean) => {
+      if (!dung) {
+        await may.from('so_cau_sai').upsert({ ...khoaSo, lan: 0, han: ngayVN(LUI_ON[0]), sai_luc: new Date().toISOString() }, { onConflict: 'ma_hs,de_id,muc,cau' });
+        return { vao: true, han: ngayVN(LUI_ON[0]) };
+      }
+      if (!onLai) return null;
+      const { data: cu } = await may.from('so_cau_sai').select('lan').match(khoaSo).limit(1);
+      if (!cu?.length) return null;
+      const lan = cu[0].lan + 1;
+      if (lan >= LUI_ON.length) { await may.from('so_cau_sai').delete().match(khoaSo); return { roi: true }; }
+      await may.from('so_cau_sai').update({ lan, han: ngayVN(LUI_ON[lan]) }).match(khoaSo);
+      return { lan, han: ngayVN(LUI_ON[lan]) };
+    };
+
+    if (body.hanh_dong === 'kiem_tu') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới luyện được.', 403);
+      const luot = String(body.luot || '');
+      if (!LA_UUID.test(luot)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { d, bt } = await layBT(body.de_id);
+      const kieu = Number(body.kieu), n = Number(body.n);
+      const w = Array.isArray(bt.tu) ? bt.tu.find((x: any) => x.n === n) : null;
+      if (!w || ![1, 2, 3].includes(kieu) || (kieu === 3 && !(w.dienDA || []).length) || (kieu === 2 && !w.viDuTu)) throw new Loi('Không tìm thấy câu này. Em tải lại trang nhé.', 404);
+      const traLoi = body.tra_loi === undefined ? null : body.tra_loi;
+      if (JSON.stringify(traLoi).length > 500) throw new Loi('Câu trả lời quá dài.');
+      const kq = chamTu(w, kieu, traLoi);
+      const dung = kq.trangThai === 'dung', onLai = body.on_lai === true;
+      const { error } = await may.from('luyen_cau').insert({ ma_hs: hs.ma_hs, de_id: d.id, muc: kieu, cau: n, luot, on_lai: onLai, dung, diem: kq.diem, tra_loi: traLoi });
+      if (error) {
+        if (error.code === '23505') throw new Loi('Câu này em đã kiểm tra rồi.', 409);
+        throw new Loi('Chưa lưu được câu trả lời. Em bấm Kiểm tra lại nhé.', 500);
+      }
+      const so = await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: kieu, cau: n }, dung, onLai);
+      return tra(req, { kq, so });
+    }
+
+    if (body.hanh_dong === 'xong_kt') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới luyện được.', 403);
+      const luot = String(body.luot || '');
+      if (!LA_UUID.test(luot)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: daCo } = await may.from('luyen_muc').select('dung, tong, luc').eq('luot', luot).eq('ma_hs', hs.ma_hs).limit(1);
+      if (daCo?.length) return tra(req, daCo[0]);
+      const { d, bt } = await layBT(body.de_id);
+      if (!Array.isArray(bt.tu)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: rows } = await may.from('luyen_cau').select('dung').eq('luot', luot).eq('ma_hs', hs.ma_hs).eq('de_id', d.id).eq('on_lai', false);
+      const tong = (rows || []).length;
+      if (tong < 4) throw new Loi('Em làm thêm vài câu rồi mới xong bài kiểm tra được nhé.');
+      const dung = (rows || []).filter((r: any) => r.dung).length;
+      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: 'V:' + String(bt.chuDe || ''), muc: 0, luot, dung, tong })
+        .select('dung, tong, luc').single();
+      if (error) throw new Loi('Chưa lưu được kết quả. Em bấm lại nhé.', 500);
+      return tra(req, lm);
+    }
 
     if (body.hanh_dong === 'kiem_cau') {
       if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới luyện được.', 403);
@@ -149,7 +205,7 @@ Deno.serve(async (req) => {
       if (!LA_UUID.test(luot)) throw new Loi('Yêu cầu không hợp lệ.');
       const { d, bt } = await layBT(body.de_id);
       const mucSo = Number(body.muc), n = Number(body.n);
-      const muc = bt.muc.find((m: any) => m.so === mucSo);
+      const muc = (bt.muc || []).find((m: any) => m.so === mucSo);
       const it = muc && muc.cau.find((c: any) => c.n === n);
       if (!it || !tuCham(it)) throw new Loi('Không tìm thấy câu này. Em tải lại trang nhé.', 404);
       const traLoi = body.tra_loi === undefined ? null : body.tra_loi;
@@ -161,19 +217,7 @@ Deno.serve(async (req) => {
         if (error.code === '23505') throw new Loi('Câu này em đã kiểm tra rồi.', 409);
         throw new Loi('Chưa lưu được câu trả lời. Em bấm Kiểm tra lại nhé.', 500);
       }
-      const khoaSo = { ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n };
-      let so: any = null;
-      if (!dung) {
-        await may.from('so_cau_sai').upsert({ ...khoaSo, lan: 0, han: ngayVN(LUI_ON[0]), sai_luc: new Date().toISOString() }, { onConflict: 'ma_hs,de_id,muc,cau' });
-        so = { vao: true, han: ngayVN(LUI_ON[0]) };
-      } else if (onLai) {
-        const { data: cu } = await may.from('so_cau_sai').select('lan').match(khoaSo).limit(1);
-        if (cu?.length) {
-          const lan = cu[0].lan + 1;
-          if (lan >= LUI_ON.length) { await may.from('so_cau_sai').delete().match(khoaSo); so = { roi: true }; }
-          else { await may.from('so_cau_sai').update({ lan, han: ngayVN(LUI_ON[lan]) }).match(khoaSo); so = { lan, han: ngayVN(LUI_ON[lan]) }; }
-        }
-      }
+      const so = await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
       return tra(req, { kq, so });
     }
 
@@ -185,7 +229,7 @@ Deno.serve(async (req) => {
       if (daCo?.length) return tra(req, daCo[0]);
       const { d, bt } = await layBT(body.de_id);
       const mucSo = Number(body.muc);
-      const muc = bt.muc.find((m: any) => m.so === mucSo);
+      const muc = (bt.muc || []).find((m: any) => m.so === mucSo);
       if (!muc) throw new Loi('Không tìm thấy mức này.', 404);
       const tong = muc.cau.filter(tuCham).length;
       const { data: rows } = await may.from('luyen_cau').select('cau, dung').eq('luot', luot).eq('ma_hs', hs.ma_hs).eq('de_id', d.id).eq('muc', mucSo).eq('on_lai', false);
