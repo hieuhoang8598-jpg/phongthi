@@ -5,8 +5,8 @@
 // Ngày từng buổi do máy chủ xếp (hàm buoi_lop); ở đây chỉ tính lại để xem trước khi thầy đổi lịch.
 // Quyền sửa do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay").
 import { h, bao, hoi, THU } from './giao-dien.js';
-import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh, layHocSinhGon, layNoiDungLop, luuNoiDungLop, layMaBaiVeNha } from './sb.js';
-import { oNoiDung, moSuaNoiDung, baiChuaGan, layLaiMau } from './thay-lo-trinh.js';
+import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh, layHocSinhGon, layNoiDungLop, luuNoiDungLop, layMaBaiVeNha, layLoTrinh, luuLoTrinh, layLopCuaKhoa, tangSoBuoi } from './sb.js';
+import { oNoiDung, moSuaNoiDung, baiChuaGan, daiLoTrinh } from './thay-lo-trinh.js';
 import { ganBai, gon } from './lo-trinh.js';
 import { oAnh } from './avatar.js';
 
@@ -67,7 +67,7 @@ function tomTat(ds) {
 }
 const coMat = (t) => t === 'Có mặt' || t === 'Muộn';
 
-let L = null; // { ds lớp, chon, lop, buoi, doi, dd, hs, nd: nội dung từng buổi (null = chưa chạy SQL), bai: mã bài về nhà }
+let L = null; // { ds lớp, chon, lop, buoi, doi, dd, hs, nd: nội dung từng buổi (null = chưa chạy SQL), rieng: lớp có lộ trình riêng, cungKhoa: các lớp cùng khóa, bai: mã bài về nhà }
 
 export async function veLopThay(noi, maLop, ngayGoc) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải…'));
@@ -77,8 +77,10 @@ export async function veLopThay(noi, maLop, ngayGoc) {
     const chon = maLop && ds.some((l) => l.ma === maLop) ? maLop : (dangHoc[0] || ds[0] || {}).ma;
     if (!chon) { dat(noi, h('h1', { class: 'tieu-de-trang' }, 'My classes'), h('p', { class: 'trong' }, 'Chưa có lớp nào. Thầy thêm lớp ở trang My students trước nhé.')); return; }
     const lop = ds.find((l) => l.ma === chon);
-    const [{ buoi, doi, dd }, nd, bai] = await Promise.all([layBuoiLop(chon), layNoiDungLop(chon), lop.khoa ? layMaBaiVeNha(lop.khoa, chon).catch(() => []) : []]);
-    L = { ds, dangHoc, chon, lop, buoi, doi, dd, nd: nd && gon(nd), bai, hs: hs.filter((x) => x.dang_hoc) };
+    const [{ buoi, doi, dd }, r, bai] = await Promise.all([layBuoiLop(chon), layNoiDungLop(chon), lop.khoa ? layMaBaiVeNha(lop.khoa, chon).catch(() => []) : []]);
+    const [chung, cungKhoa] = r && lop.khoa ? await Promise.all([layLoTrinh(lop.khoa), layLopCuaKhoa(lop.khoa)]) : [[], []];
+    const nd = r && (r.rieng || chung);
+    L = { ds, dangHoc, chon, lop, buoi, doi, dd, nd: nd && gon(nd), rieng: !!(r && r.rieng), cungKhoa, bai, hs: hs.filter((x) => x.dang_hoc) };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   if (ngayGoc) return veDiemDanh(noi, ngayGoc);
   veLich(noi);
@@ -167,9 +169,15 @@ function veLich(noi) {
   // ---------- Nội dung từng buổi ----------
   const coND = L.nd !== null;
   const gan = coND ? ganBai(L.nd, L.bai, lop.khoa) : null;
-  const luuND = async (ds, themBuoi) => { await luuNoiDungLop(lop.ma, ds, themBuoi); bao('Đã lưu nội dung lớp ' + lop.ma + '.', 3); const y = window.scrollY; await veLopThay(noi, lop.ma); window.scrollTo(0, y); };
+  const dungChung = coND && !L.rieng && !!lop.khoa;
+  // caKhoa: sửa vào lộ trình chung (mọi lớp dùng chung đổi theo); không thì lưu thành lộ trình riêng của lớp
+  const luuND = async (ds, themBuoi, caKhoa) => {
+    if (caKhoa) { await luuLoTrinh(lop.khoa, ds); if (themBuoi) await tangSoBuoi(lop.ma, themBuoi); } else await luuNoiDungLop(lop.ma, ds, themBuoi);
+    bao(caKhoa ? 'Đã lưu lộ trình chung ' + lop.khoa + '.' : ds ? 'Đã lưu lộ trình riêng của lớp ' + lop.ma + '.' : 'Lớp ' + lop.ma + ' đã dùng lộ trình chung.', 4); const y = window.scrollY; await veLopThay(noi, lop.ma); window.scrollTo(0, y);
+  };
   const ngayBuoi = (i) => { const b = L.buoi[i]; return 'Buổi ' + (i + 1) + (b ? ', ' + tenNgay(b.ngay) : ''); };
-  const suaND = (i) => moSuaNoiDung({ ds: L.nd, i, soBuoi: lop.so_buoi, tenBuoi: ngayBuoi, khoa: lop.khoa, dsBai: lop.khoa ? L.bai : null, luu: luuND });
+  const suaND = (i) => moSuaNoiDung({ ds: L.nd, i, soBuoi: lop.so_buoi, tenBuoi: ngayBuoi, khoa: lop.khoa, dsBai: lop.khoa ? L.bai : null, luu: luuND,
+    chonCho: dungChung ? { ma: lop.ma, lop: L.cungKhoa.filter((l) => !l.rieng) } : null });
   const thua = coND ? L.nd.slice(L.buoi.length) : [];
 
   const tbody = h('tbody', null, dong.map((b) => {
@@ -203,17 +211,15 @@ function veLich(noi) {
     h('div', { class: 'lop-bo-cuc' },
       h('div', { class: 'lop-chinh' }, formLich,
         h('p', { class: 'dai-den', style: 'margin:0' }, h('b', null, 'Điểm danh:'), ' mặc định cả lớp Có mặt, thầy chỉ bấm em nào muộn hoặc vắng. Muộn vẫn tính là có mặt.'),
+        coND && lop.khoa ? daiLoTrinh(lop, L.rieng, L.cungKhoa, L.nd, luuND) : null,
         L.buoi.length ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang bang-buoi' },
           h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Buổi'), h('th', { scope: 'col' }, 'Ngày học'), coND ? h('th', { scope: 'col' }, 'Nội dung') : null, h('th', { scope: 'col' }, 'Điểm danh'), h('th', { scope: 'col' }, h('span', { class: 'an' }, 'Thao tác')))),
           tbody))
           : h('p', { class: 'trong' }, 'Lớp chưa có lịch. Thầy nhập lịch học ở trên rồi bấm Lưu lịch.'),
         !coND ? h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, 'Muốn ghi nội dung từng buổi, thầy chạy file SQL supabase/migrations/20261210000002_lo_trinh.sql trước nhé.') : [
           L.buoi.length && thua.length ? h('p', { class: 'nhac-email', style: 'margin:0' }, h('b', null, thua.length + ' nội dung chưa có ngày học'), ' vì lớp chỉ có ' + L.buoi.length + ' buổi: '
-            + thua.slice(0, 3).map((x) => [(x.ma || []).join(' + '), x.ten].filter(Boolean).join(' · ')).join('; ') + (thua.length > 3 ? '…' : '') + '. Thầy tăng Số buổi ở trên, hoặc bỏ bớt nội dung.') : null,
-          baiChuaGan(gan.chuaGan),
-          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
-            lop.khoa ? h('button', { class: 'nut nho', type: 'button', onclick: () => layLaiMau(lop, (ds) => luuND(ds)) }, 'Chép lại từ lộ trình mẫu') : null,
-            h('a', { class: 'nut nho', href: '#/thay/lo-trinh/' + encodeURIComponent(lop.khoa || 'Thắp lửa') }, 'Sửa lộ trình mẫu'))]),
+            + thua.slice(0, 3).map((x) => [(x.ma || []).join(' + '), x.ten].filter(Boolean).join(' · ')).join('; ') + (thua.length > 3 ? '…' : '') + '. Thầy tăng Số buổi ở trên' + (L.rieng ? ', hoặc bỏ bớt nội dung.' : ', hoặc tách lộ trình riêng nếu lớp này học ít buổi hơn.')) : null,
+          baiChuaGan(gan.chuaGan)]),
       h('aside', { class: 'lop-phu' }, theChuyenCan(hsLop))));
 }
 

@@ -612,6 +612,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nd-chu { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .nd-ma { font-family: var(--f-tieu-de); font-weight: 800; font-size: 17px; line-height: 1; padding: 3px 8px; border-radius: 8px; background: var(--cam-nhat); color: #8A3A00; }
 .nd-bai { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
+.lt-lop { margin-bottom: 14px; } .lt-lop p { margin: 0; font-size: 14px; } .lt-lop p + p { margin-top: 6px; }
+.lt-dai { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 14px 18px; font-size: 14px; }
 .hop.hop-nd { max-width: 560px; max-height: 92vh; overflow: auto; }
 .hop-nd [hidden] { display: none; }
 .hop-nd .hop-nut { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 16px; background: var(--trang); border-top: 1px solid var(--ke-2); }
