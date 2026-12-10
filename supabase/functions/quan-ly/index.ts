@@ -158,10 +158,10 @@ Deno.serve(async (req) => {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(maDe)) throw new Loi('Mã đề chỉ gồm chữ, số, dấu chấm, gạch ngang (VD V9-T4-R).');
       const loai = String(body.loai || '');
       if (!['Reading', 'Listening', 'Writing', 'Speaking', 'Bài tập'].includes(loai)) throw new Loi('Web mới chỉ nhận đề Reading, Listening, Writing, Speaking và bài tập ngắn.');
-      // bài Grammar / Từ vựng (mã G-… / V-…) luôn ở nhóm Extra practice; bài tập về nhà và đề khác: Practice hoặc Bài về nhà
-      const laExtra = loai === 'Bài tập' && /^[GV]-/i.test(maDe);
+      // bài Grammar / Từ vựng / bài đọc mở rộng (mã G-… / V-… / RD-…) luôn ở nhóm Extra practice; bài tập về nhà và đề khác: Practice hoặc Bài về nhà
+      const laExtra = loai === 'Bài tập' && /^(G|V|RD)-/i.test(maDe);
       const nhom = laExtra ? 'Extra practice' : body.nhom === 'Practice' ? 'Practice' : 'Bài về nhà';
-      if (laExtra && !/^[GV]-[A-Z]{3}-/i.test(maDe)) throw new Loi('Bài Extra practice cần mã dạng G-ART-01 (Grammar) hoặc V-EDU-01 (Từ vựng).');
+      if (laExtra && !/^([GV]-[A-Z]{3}-|RD-[A-Z]{3}-[1-3]-\d)/i.test(maDe)) throw new Loi('Bài Extra practice cần mã dạng G-ART-01 (Grammar), V-EDU-01 (Từ vựng) hoặc RD-FOO-2-01 (Reading).');
       const dsKhoa = (Array.isArray(body.khoa) ? body.khoa : []).map(String).filter((k: string) => KHOA_HOC.includes(k));
       if (!dsKhoa.length) throw new Loi('Thầy chọn ít nhất một khóa nhé.');
       if (body.chi_kiem) { // hỏi trước khi tải file: mã đề này đã có ở khóa nào chưa

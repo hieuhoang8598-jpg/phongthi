@@ -4,6 +4,7 @@ import { docDocx } from './docx.js';
 import { laFileBT, docBaiTap, congKhaiBT, tomTatBT } from './bai-tap.js';
 import { tachCauNgan, soCauNgan } from './viet-ngan.js';
 import { laFileTu, docBaiTu, congKhaiTu, tomTatTu } from './bai-tu.js';
+import { laFileDoc, docBaiDoc, congKhaiDoc, tomTatDoc, RE_MA_DOC } from './bai-doc.js';
 import { phanTichDeNL_, tomTatNL_, ganKyNang_, kyNangMau_, laFileKN_, laFileWS_, phanTichWS_, tomTatWS_, NL } from './phan-tich.js';
 
 export const KHOA_HOC = ['Nhóm lửa', 'Thắp lửa', 'Bùng cháy'];
@@ -16,6 +17,14 @@ export async function docFileDe(file) {
   let els;
   try { els = await docDocx(file); } catch (e) { kq.chan = e.message || 'Không đọc được file này.'; return kq; }
   try {
+    if (laFileDoc(els)) { // Reading (đọc mở rộng) · Extra practice
+      const de = docBaiDoc(els);
+      Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: 1, mon: de.mon, chuDe: de.chuDe, tenChuDe: de.tenChuDe, mucDo: de.mucDo, soTu: de.soTu });
+      if (!RE_MA_DOC.test(de.ma)) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "RD-<chủ đề 3 chữ>-<mức 1–3>-<số> <Tên bài> – Extensive reading", VD RD-FOO-2-01.';
+      else if (!de.doan.length) kq.chan = 'Chưa thấy bài đọc. Bài đọc nằm dưới tiêu đề (Heading 2) "Bài đọc", theo mẫu Mau_8_Reading.docx.';
+      else if (!de.soCau) kq.chan = 'Chưa đọc được câu hỏi nào. Thầy xem lại phần "Câu hỏi" và "Đáp án (giáo viên)" theo mẫu Mau_8_Reading.docx nhé.' + (de.loi.length ? ' ' + de.loi.filter((x) => /^Câu hỏi/.test(x)).slice(0, 3).join(' ') : '');
+      return kq;
+    }
     if (laFileWS_(els)) {
       const de = phanTichWS_(els);
       de.loi.push(...tachCauNgan(de)); // "Câu 1. …" → bài viết ngắn, mỗi câu một ô
@@ -98,10 +107,10 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   tienDo('Đang tải file gốc…');
   const fileGoc = await tai(kq.file, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   let congKhai = {}, rieng;
-  if (kq.loai === 'Bài tập') { // đáp án chỉ ở phần riêng; mã G- / V- luôn vào nhóm "Extra practice", bài về nhà theo nhóm thầy chọn
-    const laTu = de.mon === 'Vocabulary';
-    const xem = laTu ? congKhaiTu(de) : congKhaiBT(de);
-    for (const k of khoa) congKhai[k] = { tomTat: laTu ? tomTatTu(de) : tomTatBT(de), de: xem };
+  if (kq.loai === 'Bài tập') { // đáp án chỉ ở phần riêng; mã G- / V- / RD- luôn vào nhóm "Extra practice", bài về nhà theo nhóm thầy chọn
+    const [taoXem, taoTT] = de.mon === 'Vocabulary' ? [congKhaiTu, tomTatTu] : de.mon === 'Reading' ? [congKhaiDoc, tomTatDoc] : [congKhaiBT, tomTatBT];
+    const xem = taoXem(de);
+    for (const k of khoa) congKhai[k] = { tomTat: taoTT(de), de: xem };
     rieng = { de };
     tienDo('Đang lưu đề…');
     return luu({ ma_de: kq.ma, ten: kq.ten, loai: 'Bài tập', nhom: de.veNha ? nhom : 'Extra practice', khoa, so_cau: kq.soCau, loi: kq.loi.join('\n'),

@@ -7,6 +7,7 @@
 import { h, bao } from './giao-dien.js';
 import { CHU_DE, MUC, NGUONG, chuDeTheoMa, tienDoChuDe } from './ngu-phap.js';
 import { kiemCau, kiemTu, xongMuc, taiDeBT, layLuyenMuc, laySoCauSai } from './sb.js';
+import { veDocMoRong, deDoc } from './doc-mo-rong.js';
 import { veTuVung, deTu, cauTuOn, TEN_KIEU } from './tu-vung.js';
 import { tinhLua, maTuan } from './lua.js';
 import { LUA } from './cau-hinh.js';
@@ -33,7 +34,7 @@ export const HANG_MUC = [
   { k: 'reading', ten: 'Reading', tieuDe: 'Đọc mở rộng', moTa: 'Đọc bài theo chủ đề em thích, vừa với trình độ của em, kèm vài câu hỏi hiểu ý.' },
   { k: 'free-writing', ten: 'Free writing', tieuDe: 'Viết tự do', moTa: 'Mỗi ngày viết vài dòng về một chủ đề, web đếm số từ và chuỗi ngày em viết.' },
 ];
-const hangMucCo = (S, k) => (k === 'ngu-phap' ? deEP(S).length > 0 : k === 'tu-vung' ? deTu(S).length > 0 : false); // hạng mục khác: chưa có bài
+const hangMucCo = (S, k) => (k === 'ngu-phap' ? deEP(S).length > 0 : k === 'tu-vung' ? deTu(S).length > 0 : k === 'reading' ? deDoc(S).length > 0 : false); // hạng mục khác: chưa có bài
 export function thanhHangMuc(S, dang) {
   return h('nav', { class: 'ep-hang-muc', 'aria-label': 'Hạng mục Extra practice' }, HANG_MUC.map((m) =>
     h('a', { href: m.k === 'ngu-phap' ? '#/extra' : '#/extra/' + m.k, 'aria-current': m.k === dang ? 'page' : null, class: hangMucCo(S, m.k) ? '' : 'sap' },
@@ -42,7 +43,7 @@ export function thanhHangMuc(S, dang) {
 
 /** Đề Extra practice của khóa đang chọn (học viên có nhiều khóa: mỗi mã một bản) */
 export function deEP(S, mon = 'Grammar') {
-  const ds = S.ep.filter((d) => (mon === 'Vocabulary' ? d.tt.mon === 'Vocabulary' : d.tt.mon !== 'Vocabulary'));
+  const ds = S.ep.filter((d) => (d.tt.mon === 'Vocabulary' || d.tt.mon === 'Reading' ? d.tt.mon : 'Grammar') === mon);
   const cua = ds.filter((d) => d.khoa === S.khoa);
   const them = ds.filter((d) => d.khoa !== S.khoa && !cua.some((x) => x.ma === d.ma));
   return cua.concat(them.filter((d, i) => them.findIndex((x) => x.ma === d.ma) === i));
@@ -67,6 +68,7 @@ const linkLuyen = (cd, de, muc) => '#/extra/' + cd + '/' + encodeURIComponent(de
 export function veExtra(S, noi, ma, con) {
   if (ma && chuDeTheoMa(ma)) return veChuDe(S, noi, ma);
   if (ma === 'tu-vung') return veTuVung(S, noi, con);
+  if (ma === 'reading' && deDoc(S).length) return veDocMoRong(S, noi);
   const hm = HANG_MUC.find((m) => m.k === ma);
   if (hm && hm.k !== 'ngu-phap') return veSapCo(S, noi, hm);
   const { yeu, on, td, ds } = viecNen(S);
@@ -86,7 +88,7 @@ export function veExtra(S, noi, ma, con) {
       h('p', { class: 'ep-goi-y-phu' }, 'Các chủ điểm xếp từ dễ đến khó, đi lần lượt là vừa sức.'), h('a', { class: 'nut chinh', href: '#/extra/' + tiep.ma }, 'Vào ' + tiep.ten)];
   }
   const tuanNay = maTuan(new Date());
-  const luyenTuan = S.luyen.filter((l) => maTuan(l.luc) === tuanNay);
+  const luyenTuan = S.luyen.filter((l) => !/^R:/.test(l.chuDe) && maTuan(l.luc) === tuanNay);
   const cauTuan = luyenTuan.reduce((s, l) => s + l.tong, 0), dungTuan = luyenTuan.reduce((s, l) => s + l.dung, 0);
   const denHan = cauDenHan(S).length, conLai = S.soSai.length - denHan;
 
