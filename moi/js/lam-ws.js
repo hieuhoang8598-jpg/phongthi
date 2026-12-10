@@ -5,6 +5,7 @@ import { h, bao, cho, hoi } from './giao-dien.js';
 import { taiDeWS, linkNghe, taiGhiAm, linkGhiAm, nopBaiWS, layBaiNop } from './sb.js';
 import { tinhLua } from './lua.js';
 import { nhoKetQua } from './ket-qua.js';
+import { dongHan } from './trang-chu.js';
 
 let W = null; // trạng thái bài đang làm
 
@@ -104,7 +105,7 @@ function dau(phu, nutNop) {
     h('a', { href: '#/hom-nay', class: 'thi-lui', 'aria-label': 'Về trang Hôm nay (bài vẫn được lưu)' }, '←'),
     h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
       h('div', { class: 'so', style: 'font-size:20px;font-weight:800' }, W.d.ma + ' · ' + (W.de.ten || W.d.ten)),
-      h('div', { style: 'font-size:13px;color:#D8CCC2' }, phu)),
+      h('div', { style: 'font-size:13px;color:#D8CCC2' }, phu, dongHan(W.S, W.d))),
     W.de.loai === 'Writing'
       ? h('div', { class: 'thi-dong-ho' }, h('span', { id: 'ws-gio-nhan', style: 'font-size:12px;color:#D8CCC2' }, ''), h('span', { class: 'so', id: 'ws-gio', style: 'font-size:26px' }, '0:00'))
       : h('div', { class: 'thi-dong-ho' }, h('span', { class: 'so', style: 'font-size:26px' }, demGhi()), h('span', { style: 'font-size:12px;color:#D8CCC2' }, 'câu đã ghi')),

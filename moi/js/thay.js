@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { htmlAnToan } from './ket-qua-ws.js';
 import { veHocVien } from './thay-hoc-vien.js';
@@ -12,6 +12,8 @@ import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
 import { veLichDay } from './thay-lich.js';
 import { veLoTrinh } from './thay-lo-trinh.js';
+import { veKetQua } from './ket-qua.js';
+import { xetHan } from './han.js';
 
 let T = null; // { goc, thay, ds }
 let C = null; // bài đang chấm
@@ -41,6 +43,8 @@ export async function veThay() {
   if (!T) return;
   dungThay();
   const [, , trang, ma, phu] = location.hash.split('/').map(decodeURIComponent);
+  T.goc.classList.toggle('thay-xem', trang === 'xem');
+  if (trang === 'xem' && ma) return xemBaiTuCham(ma, phu);
   if (trang === 'cham' && ma) return moCham(ma);
   const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
   T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang || 'cho-cham'), noi);
@@ -53,8 +57,29 @@ export async function veThay() {
   if (trang === 'lo-trinh') { noi.classList.add('rong'); return veLoTrinh(noi, ma); }
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
-  try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
+  try {
+    T.ds = await layBaiCham();
+    // hạn hiện tại của các lớp có bài chờ chấm, để gắn nhãn Muộn
+    const lop = [...new Set(T.ds.filter((b) => b.trang_thai !== 'Đã chấm' && b.lop).map((b) => b.lop))];
+    T.han = Object.fromEntries(await Promise.all(lop.map(async (l) => [l, await layHan(l)])));
+  } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   veDanhSach(noi);
+}
+
+/** Thầy mở bài Nghe / Đọc / bài tập tự chấm của học viên: dùng lại màn xem kết quả của học viên, nút quay về trỏ tới Homework của lớp */
+async function xemBaiTuCham(ma, lop) {
+  const ve = lop ? '#/thay/lop/' + encodeURIComponent(lop) + '/homework' : '#/thay/hoc-vien';
+  if (!T.nghe) { T.nghe = true; T.goc.addEventListener('click', (e) => {
+    const a = T.goc.classList.contains('thay-xem') && e.target.closest('a[href="#/hom-nay"]');
+    if (a) { e.preventDefault(); location.hash = T.veLai; }
+  }, true); }
+  T.veLai = ve;
+  await veKetQua({ hs: { hoTen: '', maHS: '', mucTieu: null }, de: [], baiNop: [], luyen: [], han: {}, lua: null }, ma, T.goc);
+}
+/** Nhãn Muộn cho bài chờ chấm */
+function nhanMuon(b) {
+  const x = xetHan(((T.han || {})[b.lop] || {})[b.de_id], { nopLuc: new Date(b.nop_luc), han: b.han ? new Date(b.han) : null });
+  return x && x.k === 'muon' ? h('span', { class: 'chip muon', style: 'margin-left:8px' }, x.chu) : null;
 }
 
 function thanhThay(hien) {
@@ -76,7 +101,7 @@ function veDanhSach(noi) {
     h('span', { class: 'ky-nang ' + (b.loai === 'Writing' ? 'W' : 'S'), 'aria-hidden': 'true' }, b.loai === 'Writing' ? 'W' : 'S'),
     h('span', { style: 'flex:1;min-width:0' },
       h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
-      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua)),
+      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
     h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
       localStorage.getItem(khoaNhap(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));

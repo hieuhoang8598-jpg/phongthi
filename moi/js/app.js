@@ -1,6 +1,6 @@
 // Khung web mới: đăng nhập, thanh menu, chuyển trang theo địa chỉ (#/hom-nay, #/kho-de…).
 import { h, bao, cho, chuTat } from './giao-dien.js';
-import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaTraiLop, sb, laThay, dangNhapGoogle, layLuyenMuc, laySoCauSai } from './sb.js';
+import { dangNhap, dangXuat, phienHienTai, layHocSinh, layDe, layBaiNop, layLuaTraiLop, sb, laThay, dangNhapGoogle, layLuyenMuc, laySoCauSai, layHan } from './sb.js';
 import { moTrangThay, veThay } from './thay.js';
 import { tinhLua } from './lua.js';
 import { veTrangChu } from './trang-chu.js';
@@ -19,7 +19,7 @@ import { veExtra, moLuyen, moOnTap } from './extra.js';
 import { moTuVung } from './tu-vung.js';
 import { moBaiDoc } from './doc-mo-rong.js';
 
-const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null };
+const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null, han: {} };
 const goc = document.getElementById('app');
 
 // Menu 3 mục (thầy chốt 10/12/2026); mục có trang con thì hiện thêm một hàng tab ngay dưới thanh trên.
@@ -127,10 +127,10 @@ function veTrang() {
 }
 
 async function taiDuLieu() {
-  const [hs, de, baiNop, luaTrai, luyen, soSai] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop(), layLuyenMuc(), laySoCauSai()]);
+  const [hs, de, baiNop, luaTrai, luyen, soSai, han] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop(), layLuyenMuc(), laySoCauSai(), layHan()]);
   // Extra practice tách riêng: không lẫn vào Test bank, Today, Homework summary
   S.hs = hs; S.de = de.filter((d) => d.nhom !== 'Extra practice'); S.ep = de.filter((d) => d.nhom === 'Extra practice' && d.tt && d.tt.chuDe);
-  S.baiNop = baiNop; S.luaTrai = luaTrai; S.luyen = luyen; S.soSai = soSai; quenTienTrinh();
+  S.baiNop = baiNop; S.luaTrai = luaTrai; S.luyen = luyen; S.soSai = soSai; S.han = han; quenTienTrinh();
   S.lua = tinhLua(baiNop, luyen);
   let nho = ''; try { nho = localStorage.getItem('plb:khoa:' + hs.maHS) || ''; } catch (e) { }
   S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];

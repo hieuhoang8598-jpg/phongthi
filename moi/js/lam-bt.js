@@ -1,5 +1,6 @@
 // Bài tập về nhà ngắn (file Word chia Ex 1, Ex 2…, VD TL-W01-HW): làm hết các Ex rồi nộp một lần, máy chủ chấm, xem lại từng câu.
 // Khác Extra practice: không báo đúng sai khi đang làm. Đáp án chỉ ở máy chủ (nop-bai: nop_bt / xem).
+import { dongHan } from './trang-chu.js';
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
 import { taiDeBT, nopBaiBT, layBaiNop } from './sb.js';
 import { tinhLua } from './lua.js';
@@ -113,7 +114,7 @@ function veLam(cuonToi) {
   const { dsEx, pub, d } = L, m = dsEx.find((x) => x.so === L.ex), k = dsEx.indexOf(m), tong = dsEx.reduce((s, x) => s + x.cau.length, 0);
   const chuTab = (x) => { const xong = soXong(x) === x.cau.length; return [xong ? icon('dung') : null, tenEx(x)]; };
   const doiEx = (so, n) => { L.ex = so; luuNhap(); veLam(n); if (!n) scrollTo(0, 0); };
-  const than = khung({ goc: L.goc, ve: 'Về Today (bài vẫn được lưu)', tieuDe: pub.ten || d.ten, phu: 'Bài về nhà · ' + d.ma, dsEx, ex: m.so, doiEx, dauEx: chuTab,
+  const than = khung({ goc: L.goc, ve: 'Về Today (bài vẫn được lưu)', tieuDe: pub.ten || d.ten, phu: 'Bài về nhà · ' + d.ma + dongHan(L.S, d), dsEx, ex: m.so, doiEx, dauEx: chuTab,
     nut: h('button', { type: 'button', class: 'nut chinh', onclick: nop }, 'Nộp bài') });
   const ben = h('aside', { class: 'ep-ben' });
   const capNhat = () => {

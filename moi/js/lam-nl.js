@@ -5,7 +5,7 @@ import { linkNghe, nopBaiNL, layBaiNop } from './sb.js';
 import { tinhLua } from './lua.js';
 import { nhoKetQua } from './ket-qua.js';
 import { taiDe, deTheoPhamVi, TF_CHON, khoaNhieu, tatCaO, daTraLoi, soTuQua } from './de-nl.js';
-import { baiCuaDe } from './trang-chu.js';
+import { baiCuaDe, dongHan } from './trang-chu.js';
 
 let R = null; // bài đang làm
 
@@ -25,7 +25,7 @@ export async function veChonPhamVi(S, d, noi) {
   noi.replaceChildren(h('div', { class: 'khung', style: 'padding-top:32px;padding-bottom:48px;display:flex;flex-direction:column;gap:20px;max-width:900px' },
     h('a', { href: '#/kho-de', style: 'font-weight:600' }, '← Kho đề'),
     h('div', null, h('p', { class: 'nhan-nho' }, d.loai + ' · ' + d.khoa), h('h1', { class: 'so', style: 'font-size:48px;margin:4px 0 0' }, d.ma + ' · ' + d.ten),
-      h('p', { class: 'phu', style: 'margin:8px 0 0' }, d.soCau + ' câu · ' + (daLam.length ? 'em đã luyện ' + daLam.length + ' lần' : 'em chưa làm đề này'))),
+      h('p', { class: 'phu', style: 'margin:8px 0 0' }, d.soCau + ' câu · ' + (daLam.length ? 'em đã luyện ' + daLam.length + ' lần' : 'em chưa làm đề này') + dongHan(S, d))),
     nhap ? h('p', { class: 'trong', style: 'border-style:solid;background:var(--do-dang-nhat);color:var(--do-dang)' }, 'Em đang làm dở ' + (nhap.tenPv || nhap.pv) + '. Bấm "Làm tiếp" để quay lại đúng chỗ.') : null,
     h('div', { class: 'nhom-the' }, h('h2', null, 'Làm cả đề'),
       nut('FULL', 'Full test', (d.loai === 'Reading' ? '60 phút' : 'nghe 1 lần, băng chạy liền') + ' · tính band', true)),
@@ -87,7 +87,7 @@ function veKhung() {
       h('a', { href: '#/lam/' + encodeURIComponent(R.d.ma), class: 'thi-lui', 'aria-label': 'Thoát, bài vẫn được lưu nháp' }, '←'),
       h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
         h('div', { class: 'so', style: 'font-size:20px;font-weight:800' }, de.ma + ' · ' + de.loai + ' ' + de.tenPv),
-        h('div', { id: 'thi-luu', style: 'font-size:13px;color:#D8CCC2' }, R.S.hs.hoTen + ' · bài tự lưu nháp trên máy')),
+        h('div', { id: 'thi-luu', style: 'font-size:13px;color:#D8CCC2' }, R.S.hs.hoTen + ' · bài tự lưu nháp trên máy' + dongHan(R.S, R.d))),
       h('div', { class: 'thi-dong-ho' }, h('span', { id: 'thi-gio-nhan', style: 'font-size:12px;color:#D8CCC2' }, ''), dongHo),
       nutNop),
     h('div', { class: 'thi-cong' }, tabs, h('span', { style: 'flex:1' }),
