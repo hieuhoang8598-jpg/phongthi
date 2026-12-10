@@ -11,11 +11,12 @@ export const KHOA_HOC = ['Nhóm lửa', 'Thắp lửa', 'Bùng cháy'];
 const AUDIO_TOI_DA = 95 * 1024 * 1024;
 
 /** Đọc 1 file .docx → { ma, ten, loai, soCau, de, loi:[], chan:'' (lỗi chặn không lưu được), canAudio } */
-export async function docFileDe(file) {
+async function docFileDe0(file) {
   const kq = { file, ma: '', ten: '', loai: '', soCau: 0, de: null, loi: [], chan: '', canAudio: 0, soPhan: 0 };
   if (!/\.docx$/i.test(file.name)) { kq.chan = 'Chỉ nhận file Word .docx. Google Tài liệu: Tệp → Tải xuống → Microsoft Word (.docx).'; return kq; }
   let els;
   try { els = await docDocx(file); } catch (e) { kq.chan = e.message || 'Không đọc được file này.'; return kq; }
+  if (els.anhBo) kq.nhacAnh = 'Có ' + els.anhBo + ' ảnh web không đọc được (nặng hơn 2,5 MB hoặc không phải PNG / JPG). Thầy chụp lại hoặc nén nhỏ rồi chèn lại nhé.';
   try {
     if (laFileDoc(els)) { // Reading (đọc mở rộng) · Extra practice
       const de = docBaiDoc(els);
@@ -64,6 +65,14 @@ export async function docFileDe(file) {
   return kq;
 }
 
+/** Đọc file + đếm số hình đọc được (để thầy thấy ngay hình có vào web không) */
+export async function docFileDe(file) {
+  const kq = await docFileDe0(file);
+  if (kq.nhacAnh) kq.loi.push(kq.nhacAnh);
+  if (kq.veNha) kq.soHinh = kq.de.muc.flatMap((m) => [...(m.khoi || []), ...m.cau.flatMap((c) => c.khoi || [])]).filter((k) => k.k === 'img').length;
+  return kq;
+}
+
 /** Ghép file mp3 với đề: 1 file cho cả đề, hoặc mỗi Section một file (số Section trong tên file, hoặc theo thứ tự tên) */
 export function ghepAudio(kq, dsMp3) {
   if (kq.loai !== 'Listening' || !dsMp3.length) return [];
@@ -107,7 +116,25 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   tienDo('Đang tải file gốc…');
   const fileGoc = await tai(kq.file, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   let congKhai = {}, rieng;
+  // ảnh trong đề → máy chủ tệp (Writing / Speaking, bài tập về nhà)
+  const anhR2 = [];
+  const daTai = new Map();
+  const taiAnh = async (src) => {
+    if (daTai.has(src)) return daTai.get(src);
+    const m = src.match(/^data:([^;]+);base64,(.*)$/);
+    if (!m) return '';
+    const u8 = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+    const k = await tai(new Blob([u8], { type: m[1] }), m[1]);
+    daTai.set(src, k); anhR2.push(k);
+    return k;
+  };
+  let n = 0;
+  const xuLy = async (khoi) => { if (khoi.k === 'img' && /^data:/.test(khoi.src || '')) { tienDo('Đang tải ảnh ' + (++n) + '…'); khoi.r2 = await taiAnh(khoi.src); delete khoi.src; } };
   if (kq.loai === 'Bài tập') { // đáp án chỉ ở phần riêng; mã G- / V- / RD- luôn vào nhóm "Extra practice", bài về nhà theo nhóm thầy chọn
+    if (de.veNha) {
+      for (const m of de.muc) for (const k of [...(m.khoi || []), ...m.cau.flatMap((c) => c.khoi || [])]) await xuLy(k);
+      if (anhR2.length) de.anhR2 = anhR2; // máy chủ tệp chỉ cho mở ảnh có trong danh sách này
+    }
     const [taoXem, taoTT] = de.mon === 'Vocabulary' ? [congKhaiTu, tomTatTu] : de.mon === 'Reading' ? [congKhaiDoc, tomTatDoc] : [congKhaiBT, tomTatBT];
     const xem = taoXem(de);
     for (const k of khoa) congKhai[k] = { tomTat: taoTT(de), de: xem };
@@ -118,19 +145,6 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   }
   if (kq.loai === 'Writing' || kq.loai === 'Speaking') {
     // ảnh đề → máy chủ tệp; gợi ý chấm chỉ ở phần riêng (giống sbTachDe_ + sbDayAnhR2_)
-    const anhR2 = [];
-    const daTai = new Map();
-    const taiAnh = async (src) => {
-      if (daTai.has(src)) return daTai.get(src);
-      const m = src.match(/^data:([^;]+);base64,(.*)$/);
-      if (!m) return '';
-      const u8 = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
-      const k = await tai(new Blob([u8], { type: m[1] }), m[1]);
-      daTai.set(src, k); anhR2.push(k);
-      return k;
-    };
-    let n = 0;
-    const xuLy = async (khoi) => { if (khoi.k === 'img' && /^data:/.test(khoi.src || '')) { tienDo('Đang tải ảnh ' + (++n) + '…'); khoi.r2 = await taiAnh(khoi.src); delete khoi.src; } };
     for (const d of de.de) {
       for (const k of [...d.noiDung, ...(d.cau || []).flatMap((c) => c.khoi)]) {
         await xuLy(k);

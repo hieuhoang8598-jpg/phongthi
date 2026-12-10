@@ -4,6 +4,7 @@ import { h, bao, cho, hoi, luc } from './giao-dien.js';
 import { taiDeBT, nopBaiBT, layBaiNop } from './sb.js';
 import { tinhLua } from './lua.js';
 import { nhoKetQua } from './ket-qua.js';
+import { anhR2 } from './lam-ws.js';
 import { oCau, hopKetQua, icon } from './extra.js';
 
 const khoaNhap = (S, ma) => 'plb:nhap:' + S.hs.maHS + ':' + ma;
@@ -52,6 +53,10 @@ function khung({ goc, ve, tieuDe, phu, nut, dsEx, ex, doiEx, dauEx }) {
       dsEx.length > 1 ? h('div', { class: 'khung bt-hang-ex' }, h('nav', { class: 'ep-muc', 'aria-label': 'Các Ex trong bài' }, dsEx.map((m) =>
         h('button', { type: 'button', id: 'bt-ex-' + m.so, 'aria-current': m.so === ex ? 'page' : null, onclick: () => doiEx(m.so) }, dauEx(m))))) : null),
     h('main', { class: 'khung ep-hai-cot', id: 'bt-than' })));
+  // thanh trên cao thấp tùy số Ex: hình và cột số câu đứng yên ngay dưới thanh này
+  const tab = goc.querySelector('.ep-muc [aria-current]'), hang = goc.querySelector('.bt-hang-ex');
+  if (tab && hang) hang.scrollLeft = tab.offsetLeft - hang.offsetLeft - 60; // điện thoại: đưa tab Ex đang làm vào tầm nhìn
+  const man = goc.querySelector('.ep-man'); man.style.setProperty('--dau', man.querySelector('.ep-dau').offsetHeight + 'px');
   return goc.querySelector('#bt-than');
 }
 /** Ô số câu của mọi Ex ở cột phải. trangThai(m, c) → '' | 'da' | 'dung' | 'sai' */
@@ -61,6 +66,25 @@ function oSoCau(dsEx, ex, trangThai, chon) {
     h('div', { class: 'ep-o-so' }, m.cau.map((c) => { const k = trangThai(m, c); return h('button', { type: 'button', class: k + (m.so === ex ? ' o-ex' : ''), 'aria-label': tenEx(m) + ' câu ' + c.n + ', ' + (chu[k] || 'chưa làm'), onclick: () => chon(m.so, c.n) }, c.n); }))));
 }
 const toiCau = (n) => { const e = document.getElementById('bt-cau-' + n); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+/** Hình / bảng số liệu của Ex hoặc của một câu. Bấm hình để phóng to. */
+function veKhoi(deId, khoi) {
+  return (khoi || []).map((k) => {
+    if (k.k === 'p') return h('p', { class: 'bt-hd' }, k.t);
+    if (k.k === 'tbl') return h('div', { class: 'bang-khung bt-bang' }, h('table', { class: 'bang' }, h('tbody', null, k.rows.map((r) => h('tr', null, r.map((o) => h('td', null, o)))))));
+    if (k.k === 'img' && (k.r2 || k.src)) return h('button', { type: 'button', class: 'bt-hinh', 'aria-label': 'Phóng to hình trong đề', onclick: (e) => { const i = e.currentTarget.querySelector('img'); if (i && i.src) phongTo(i.src); } }, anhR2(deId, k.r2, k.src));
+    return null;
+  });
+}
+function phongTo(src) {
+  const truoc = document.activeElement;
+  const dong = () => { nen.remove(); document.removeEventListener('keydown', phim); if (truoc) truoc.focus({ preventScroll: true }); };
+  const phim = (e) => { if (e.key === 'Escape') dong(); };
+  const nut = h('button', { type: 'button', class: 'nut', 'aria-label': 'Đóng hình', onclick: dong }, '✕ Đóng');
+  const nen = h('div', { class: 'hop-nen bt-phong', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Hình trong đề', onclick: (e) => { if (e.target === nen) dong(); } }, nut, h('img', { src, alt: 'Hình trong đề' }));
+  document.body.append(nen); document.addEventListener('keydown', phim); nut.focus();
+}
+/** Đầu Ex: hướng dẫn + hình. Hình cuối cùng đứng yên khi cuộn (màn hình lớn) để vừa nhìn hình vừa làm câu. */
+const hinhEx = (deId, m) => (m.khoi ? h('div', { class: 'bt-khoi-ex' }, veKhoi(deId, m.khoi.filter((k) => k.k !== 'p'))) : null);
 const dauExVe = (m) => [h('p', { class: 'nhan-nho' }, tenEx(m) + ' · ' + m.cau.length + ' câu'), m.ten ? h('h1', { class: 'bt-ten-ex' }, m.ten) : null, m.hd ? h('p', { class: 'bt-hd' }, m.hd) : null];
 const loiMo = (goc, chu) => goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'trong' }, chu, ' ', h('a', { href: '#/hom-nay' }, 'Về trang Today'))));
 
@@ -101,12 +125,12 @@ function veLam(cuonToi) {
       h('p', { class: 'mo', style: 'margin:12px 0 0' }, 'Bài tự lưu trên máy này. Em sửa thoải mái trước khi nộp; nộp xong mới biết đúng sai.')));
     const tab = document.getElementById('bt-ex-' + m.so); if (tab) tab.replaceChildren(...chuTab(m).filter(Boolean));
   };
-  than.append(h('section', { class: 'ep-than', 'aria-label': tenEx(m) }, h('div', null, dauExVe(m)),
+  than.append(h('section', { class: 'ep-than', 'aria-label': tenEx(m) }, h('div', null, dauExVe(m)), hinhEx(d.id, m),
     m.cau.map((c) => {
       let o;
       const doi = () => { (L.tl[m.so] = L.tl[m.so] || {})[c.n] = c.t === 'order' ? o.layTraLoi.viTri() : o.layTraLoi(); L.daGo = true; luuNhap(); capNhat(); };
       o = oCau({ ...c, batBuoc: !pub.coRong }, tlCua(m, c), null, doi, () => toiCau(c.n + 1));
-      return h('article', { class: 'ep-cau bt-cau', id: 'bt-cau-' + c.n, 'aria-label': 'Câu ' + c.n }, h('span', { class: 'bt-so', 'aria-hidden': 'true' }, c.n), h('div', { class: 'bt-noi' }, o.el));
+      return h('article', { class: 'ep-cau bt-cau', id: 'bt-cau-' + c.n, 'aria-label': 'Câu ' + c.n }, h('span', { class: 'bt-so', 'aria-hidden': 'true' }, c.n), h('div', { class: 'bt-noi' }, veKhoi(d.id, c.khoi), o.el));
     }),
     h('div', { class: 'bt-chan' }, k > 0 ? h('button', { type: 'button', class: 'nut to', onclick: () => doiEx(dsEx[k - 1].so) }, '← ' + tenEx(dsEx[k - 1])) : h('span'),
       k + 1 < dsEx.length ? h('button', { type: 'button', class: 'nut chinh to', onclick: () => doiEx(dsEx[k + 1].so) }, 'Sang ' + tenEx(dsEx[k + 1]) + ' →') : h('button', { type: 'button', class: 'nut chinh to', onclick: nop }, 'Nộp bài'))), ben);
@@ -164,12 +188,13 @@ export function veKetQuaBT(S, dl, goc, cuiMoi) {
         cuiMoi ? h('span', { class: 'ep-cui' }, '+' + cuiMoi + ' củi') : null),
       h('div', { id: 'bt-cau-ds', class: 'bt-dau-xem' }, h('div', { style: 'flex:1 1 300px' }, dauExVe(m)),
         km.dung < km.tong ? h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', checked: chiSai, onchange: (e) => { chiSai = e.target.checked; ve(); } }), 'Chỉ xem câu chưa đúng') : h('span', { class: 'chip xong' }, 'Đúng hết Ex này')),
+      hinhEx(de.id, m),
       hien.map((c) => {
         const r = km.cau[c.n], x = (dl.tra_loi[m.so] || {})[c.n];
         if (!r) return null;
         const o = oCau(c, c.t === 'order' ? viTriManh(c.chips, x) : x, r, () => { }, null);
         return h('article', { class: 'ep-cau bt-cau', id: 'bt-cau-' + c.n, 'aria-label': 'Câu ' + c.n }, h('span', { class: 'bt-so ' + (r.trangThai === 'dung' ? 'dung' : 'sai'), 'aria-hidden': 'true' }, c.n),
-          h('div', { class: 'bt-noi' }, o.el, r.boTrong ? h('p', { class: 'mo', style: 'margin:0' }, 'Em chưa trả lời câu này.') : null, hopKetQua(r, null, c.t)));
+          h('div', { class: 'bt-noi' }, veKhoi(de.id, c.khoi), o.el, r.boTrong ? h('p', { class: 'mo', style: 'margin:0' }, 'Em chưa trả lời câu này.') : null, hopKetQua(r, null, c.t)));
       }),
       h('div', { class: 'bt-chan' }, k > 0 ? h('button', { type: 'button', class: 'nut to', onclick: () => doiEx(dsEx[k - 1].so) }, '← ' + tenEx(dsEx[k - 1])) : h('span'),
         k + 1 < dsEx.length ? h('button', { type: 'button', class: 'nut chinh to', onclick: () => doiEx(dsEx[k + 1].so) }, 'Xem ' + tenEx(dsEx[k + 1]) + ' →') : h('a', { class: 'nut chinh to', href: '#/hom-nay' }, 'Về Today'))),
