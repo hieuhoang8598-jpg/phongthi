@@ -16,9 +16,7 @@ export async function veTienTrinh(S, noi, tab) {
     h('div', null,
       h('p', { class: 'nhan-nho' }, 'Learning progress'),
       h('h1', { class: 'tt-tieu' }, 'Mỗi ngày lại cố gắng thêm một chút nữa nhé')),
-    h('nav', { class: 'tt-tab', 'aria-label': 'Tiến trình' }, TAB.map(([k, chu]) =>
-      h('a', { href: '#/tien-trinh/' + k, 'aria-current': k === tab ? 'page' : null }, chu))),
-    than));
+    than)); // tab Personal Growth / Homework summary nằm ở hàng tab con của menu (app.js)
   if (tab === 'bai-ve-nha') return veBaiVeNha(S, than);
   than.append(h('p', { class: 'phu' }, 'Đang tải hành trình…'));
   try {

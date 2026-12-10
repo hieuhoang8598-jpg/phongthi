@@ -23,7 +23,7 @@ const goc = document.getElementById('app');
 const TRANG = [
   { href: '#/hom-nay', chu: 'Today', con: [['#/hom-nay', 'Today']] },
   { href: '#/kho-de', chu: 'Materials', con: [['#/kho-de', 'Test bank'], ['#/extra', 'Extra practice'], ['#/hoc-lieu', 'In-class materials']] },
-  { href: '#/tien-trinh', chu: 'Learning progress', con: [['#/tien-trinh', 'Individual'], ['#/lop', 'Class']] },
+  { href: '#/tien-trinh', chu: 'Learning progress', con: [['#/tien-trinh/hanh-trinh', 'Personal Growth'], ['#/tien-trinh/bai-ve-nha', 'Homework summary'], ['#/lop', 'Class']] },
 ];
 
 /* ---------- Đăng nhập ---------- */
@@ -65,7 +65,9 @@ function veDangNhap(loi) {
 
 /* ---------- Khung sau khi đăng nhập ---------- */
 function thanhTren() {
-  const hien = location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay';
+  let hien = location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay';
+  // Learning progress: tab con theo phần thứ 3 của địa chỉ (#/tien-trinh/bai-ve-nha); mặc định Personal Growth
+  if (hien === '#/tien-trinh') hien += '/' + (location.hash.split('/')[2] === 'bai-ve-nha' ? 'bai-ve-nha' : 'hanh-trinh');
   const muc = TRANG.find((t) => t.con.some(([href]) => href === hien)) || TRANG[0];
   const chonKhoa = S.hs.khoa.length > 1 ? h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:13px' },
     h('span', { style: 'width:10px;height:10px;border-radius:999px;background:' + MAU_KHOA[S.khoa] }),
