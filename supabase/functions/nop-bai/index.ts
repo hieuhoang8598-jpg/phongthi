@@ -7,6 +7,7 @@
 // Extra practice (bài tập ngắn, chấm ngay từng câu):
 // POST { hanh_dong: 'kiem_cau', de_id, muc, n, tra_loi, luot, on_lai } → { kq, so }   (so = thay đổi ở Sổ câu sai)
 // POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
+//          Câu dạng bài viết ('write'): chỉ lưu bài, không chấm đúng sai (kq.trangThai = 'cho-cham'), không vào Sổ câu sai.
 // Bài đọc mở rộng (Extra practice · Reading) dùng chung kiem_cau / xong_muc với muc = 1; chu_de ghi 'R:<chủ đề>', không vào Sổ câu sai.
 // Bài tập về nhà ngắn (Ex 1, Ex 2…, nộp một lần): POST { hanh_dong: 'nop_bt', de_id, tra_loi: { "<Ex>": { "<câu>": … } }, giay_lam }
 //          → giống 'xem' (điểm + từng câu đúng sai, giải thích)
@@ -14,7 +15,7 @@
 //          POST { hanh_dong: 'xong_kt', de_id, luot } → { dung, tong, luc }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
-import { chamCau, tuCham, chamTu, chamBai } from '../_shared/cham-bt.js';
+import { chamCau, tuCham, chamTu, chamBai, demTuViet, tuToiThieu } from '../_shared/cham-bt.js';
 
 const NGUON = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -218,16 +219,25 @@ Deno.serve(async (req) => {
       const mucSo = Number(body.muc), n = Number(body.n);
       const muc = (bt.muc || []).find((m: any) => m.so === mucSo);
       const it = muc && muc.cau.find((c: any) => c.n === n);
-      if (!it || !tuCham(it)) throw new Loi('Không tìm thấy câu này. Em tải lại trang nhé.', 404);
+      const laViet = it?.t === 'write', onLai = body.on_lai === true;
+      if (!it || !(tuCham(it) || (laViet && !onLai))) throw new Loi('Không tìm thấy câu này. Em tải lại trang nhé.', 404);
       const traLoi = body.tra_loi === undefined ? null : body.tra_loi;
-      if (JSON.stringify(traLoi).length > 4000) throw new Loi('Câu trả lời quá dài.');
+      if (JSON.stringify(traLoi).length > (laViet ? 20000 : 4000)) throw new Loi(laViet ? 'Bài viết quá dài.' : 'Câu trả lời quá dài.');
+      if (laViet && (typeof traLoi !== 'string' || demTuViet(traLoi) < tuToiThieu(it))) throw new Loi('Em viết ít nhất ' + tuToiThieu(it) + ' từ rồi mới nộp nhé.');
       const kq = chamCau(it, traLoi);
-      const dung = kq.trangThai === 'dung', onLai = body.on_lai === true;
+      const dung = laViet || kq.trangThai === 'dung'; // bài viết: nộp là tính đã làm
       const { error } = await may.from('luyen_cau').insert({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n, luot, on_lai: onLai, dung, diem: kq.diem, tra_loi: traLoi });
-      if (error) {
+      if (error && laViet) {
+        // nộp lại cùng một lượt (lần trước đã lưu nhưng rớt mạng trước khi web nhận được): giữ bản mới nhất, không báo lỗi
+        const { error: e2 } = error.code === '23505'
+          ? await may.from('luyen_cau').update({ tra_loi: traLoi }).match({ ma_hs: hs.ma_hs, luot, de_id: d.id, muc: mucSo, cau: n })
+          : { error };
+        if (e2) throw new Loi('Chưa lưu được bài viết. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
+      } else if (error) {
         if (error.code === '23505') throw new Loi('Câu này em đã kiểm tra rồi.', 409);
         throw new Loi('Chưa lưu được câu trả lời. Em bấm Kiểm tra lại nhé.', 500);
       }
+      if (laViet) return tra(req, { kq, so: null });
       // bài đọc mở rộng: câu hỏi chỉ kiểm tra hiểu bài, không vào Sổ câu sai (hỏi lại mà không có bài đọc thì vô nghĩa)
       const so = bt.mon === 'Reading' ? null : await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
       return tra(req, { kq, so });
@@ -243,10 +253,13 @@ Deno.serve(async (req) => {
       const mucSo = Number(body.muc);
       const muc = (bt.muc || []).find((m: any) => m.so === mucSo);
       if (!muc) throw new Loi('Không tìm thấy mức này.', 404);
-      const tong = muc.cau.filter(tuCham).length;
+      // mức có câu tự chấm: tính điểm theo các câu đó; mức chỉ có bài viết: nộp đủ là xong. Cả hai đều phải nộp hết bài viết.
+      const cham = muc.cau.filter(tuCham).map((c: any) => c.n), viet = muc.cau.filter((c: any) => c.t === 'write').map((c: any) => c.n);
+      const tinh = cham.length ? cham : viet, tong = tinh.length;
       const { data: rows } = await may.from('luyen_cau').select('cau, dung').eq('luot', luot).eq('ma_hs', hs.ma_hs).eq('de_id', d.id).eq('muc', mucSo).eq('on_lai', false);
-      if (!tong || (rows || []).length < tong) throw new Loi('Em làm hết các câu của mức này rồi mới xong được nhé.');
-      const dung = (rows || []).filter((r: any) => r.dung).length;
+      const daLam = new Set((rows || []).map((r: any) => r.cau));
+      if (!tong || [...cham, ...viet].some((n: number) => !daLam.has(n))) throw new Loi('Em làm hết các câu của mức này rồi mới xong được nhé.');
+      const dung = (rows || []).filter((r: any) => r.dung && tinh.includes(r.cau)).length;
       const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: (bt.mon === 'Reading' ? 'R:' : '') + String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
         .select('dung, tong, luc').single();
       if (error) throw new Loi('Chưa lưu được kết quả. Em bấm lại nhé.', 500);

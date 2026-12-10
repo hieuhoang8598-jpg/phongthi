@@ -30,6 +30,12 @@ export const chuDeTheoMa = (ma) => CHU_DE.find((c) => c.ma === ma) || null;
 
 const NGAY = 864e5;
 
+/** Mức chỉ có bài viết (thường là Apply): web không chấm đúng sai, nộp đủ bài là xong mức */
+export const mucViet = (d, so) => {
+  const m = d && d.tt && (d.tt.muc || []).find((x) => x.so === so);
+  return !!m && (m.dang || []).length > 0 && m.dang.every((x) => x === 'write');
+};
+
 /**
  * Tiến độ từng chủ điểm, tính từ các đề Extra practice (dsDe) và các lượt đã làm xong một mức (luot).
  * luot: [{ deId, chuDe, muc, dung, tong, luc: Date }]
@@ -52,7 +58,8 @@ export function tienDoChuDe(dsDe, luot) {
       const ds = Object.values(theoDe);
       const dung = ds.reduce((s, l) => s + l.dung, 0), tong = ds.reduce((s, l) => s + l.tong, 0);
       const moi = lc.filter((l) => l.muc === so).at(-1) || null;
-      return { coCau, daLam: ds.length > 0, phanTram: tong ? dung / tong : null, moi: moi ? moi.dung / moi.tong : null, xong: tong > 0 && dung / tong >= NGUONG,
+      const coDe = de.filter((d) => (d.tt.muc || []).some((m) => m.so === so && m.soCau > 0));
+      return { coCau, viet: coDe.length > 0 && coDe.every((d) => mucViet(d, so)), daLam: ds.length > 0, phanTram: tong ? dung / tong : null, moi: moi ? moi.dung / moi.tong : null, xong: tong > 0 && dung / tong >= NGUONG,
         xongLuc: (() => { // lúc mức này đạt lần đầu
           const l = lc.find((x) => x.muc === so && x.dung / x.tong >= NGUONG); return l ? l.luc : null; })() };
     });
@@ -62,7 +69,8 @@ export function tienDoChuDe(dsDe, luot) {
     let vung = false;
     if (xongHet) {
       const moc = new Date(Math.max(...coMuc.map((m) => m.xongLuc.getTime())));
-      vung = lc.some((l) => l.luc.getTime() - moc.getTime() >= NGAY_ON_LAI * NGAY && l.dung / l.tong >= NGUONG);
+      // lần làm lại phải là mức có chấm đúng sai (nộp lại bài viết chưa nói lên là còn nhớ)
+      vung = lc.some((l) => !mucViet(de.find((d) => d.id === l.deId), l.muc) && l.luc.getTime() - moc.getTime() >= NGAY_ON_LAI * NGAY && l.dung / l.tong >= NGUONG);
     }
     const daLam = lc.length > 0;
     // điểm yếu: đã làm, mà lượt gần nhất của một mức đang dưới 80% (chưa vững)
