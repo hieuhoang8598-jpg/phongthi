@@ -80,10 +80,13 @@ export function tienDoChuDe(dsDe, luot) {
   return out;
 }
 
-/** Củi từ Extra practice: mỗi lượt xong một mức +cuiBo, mỗi ngày (giờ VN) tối đa +toiDaNgay */
+/** Củi từ Extra practice: mỗi lượt xong một mức (hoặc một bài đọc, lần đầu) +cuiBo, mỗi ngày (giờ VN) tối đa +toiDaNgay */
 export function cuiLuyen(luot, cuiBo, toiDaNgay) {
-  const theoNgay = new Map();
-  luot.forEach((l) => { const n = Math.floor((l.luc.getTime() + 7 * 3600e3) / NGAY); theoNgay.set(n, (theoNgay.get(n) || 0) + cuiBo); });
+  const theoNgay = new Map(), daDoc = new Set();
+  luot.slice().sort((a, b) => a.luc - b.luc).forEach((l) => {
+    if (/^R:/.test(l.chuDe)) { if (daDoc.has(l.deId)) return; daDoc.add(l.deId); } // bài đọc: chỉ lần đầu có củi (làm lại là đã biết đáp án)
+    const n = Math.floor((l.luc.getTime() + 7 * 3600e3) / NGAY); theoNgay.set(n, (theoNgay.get(n) || 0) + cuiBo);
+  });
   let cui = 0; theoNgay.forEach((v) => { cui += Math.min(v, toiDaNgay); });
   return cui;
 }

@@ -27,6 +27,7 @@ function moTa(d) {
   if (d.loai === 'Writing') { const dg = dangWCuaDe(d.tt); return d.loai + ((d.tt && d.tt.de) || []).map((x) => ' ' + x.phan).join(' +') + (dg.length ? ' · ' + dg.join(', ') : ''); }
   if (d.loai === 'Speaking') return d.loai;
   if (d.tt && d.tt.veNha) return 'Bài tập tự chấm · ' + d.tt.muc.length + ' Ex · ' + d.so_cau + ' câu';
+  if (d.tt && d.tt.mon === 'Reading') return 'Bài đọc mở rộng · mức ' + d.tt.mucDo + ' · ' + d.tt.soTu + ' từ';
   return d.loai + ' · ' + d.so_cau + ' câu';
 }
 
