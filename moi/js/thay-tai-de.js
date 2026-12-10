@@ -86,7 +86,7 @@ export function moTaiDe(noi, xong) {
             h('b', { style: 'font-size:18px' }, k.ma || k.file.name),
             k.loai ? h('span', { style: 'font-weight:600;color:' + (MAU[k.loai] || 'inherit') }, k.veNha ? 'Bài tập tự chấm' : k.soCauNgan ? 'Writing · bài viết ngắn' : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? 'Từ vựng' : 'Grammar') + ' · Extra practice' + (k.tenChuDe ? ' · ' + k.tenChuDe : '') : k.loai) : null,
             k.ten ? h('span', null, k.ten) : null),
-          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' + (k.soCauNgan ? ' · ' + k.soCauNgan + ' câu viết ngắn' : '') : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? k.soCau + ' từ' : k.soPhan + (k.veNha ? ' Ex · ' : ' mức · ') + k.soCau + ' câu') : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
+          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' + (k.soCauNgan ? ' · ' + k.soCauNgan + ' câu viết ngắn' : '') : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? k.soCau + ' từ' : k.soPhan + (k.veNha ? ' Ex · ' : ' mức · ') + k.soCau + ' câu' + (k.soHinh ? ' · ' + k.soHinh + ' hình' : '')) : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
         tt,
         d.trangThai !== 'dangLuu' && d.trangThai !== 'xong' ? h('button', { type: 'button', class: 'nut nho', 'aria-label': 'Bỏ file ' + k.file.name, onclick: () => { T.de.splice(i, 1); capNhat(); } }, 'Bỏ') : null),
       k.chan ? h('p', { class: 'loi', style: 'margin:8px 0 0' }, k.chan) : null,

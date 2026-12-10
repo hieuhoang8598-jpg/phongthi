@@ -49,7 +49,7 @@ function veRuns(cha, runs) {
   });
   return cha;
 }
-function anhR2(deId, khoa, src) {
+export function anhR2(deId, khoa, src) {
   const img = h('img', { alt: 'Hình trong đề', style: 'max-width:100%;height:auto;display:block;margin:8px 0 16px;border:1px solid var(--ke);border-radius:12px' });
   if (src) img.src = src;
   else if (khoa) linkNghe(deId, khoa).then((u) => { img.src = u; }).catch((e) => img.replaceWith(h('p', { class: 'loi' }, 'Chưa tải được hình: ' + e.message)));

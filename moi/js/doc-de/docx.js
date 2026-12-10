@@ -109,6 +109,7 @@ export async function docDocx(file) {
     if (duong in anhCache) return anhCache[duong];
     const u = await z.doc(duong);
     const duoi = (duong.split('.').pop() || '').toLowerCase();
+    if (!u || u.length > ANH_TOI_DA || !LOAI_ANH[duoi]) els.anhBo = (els.anhBo || 0) + 1; // để nhắc thầy, không bỏ ảnh trong im lặng
     anhCache[duong] = u && u.length <= ANH_TOI_DA && LOAI_ANH[duoi] ? 'data:' + LOAI_ANH[duoi] + ';base64,' + b64(u) : null;
     return anhCache[duong];
   };

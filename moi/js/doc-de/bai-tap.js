@@ -7,6 +7,7 @@
 //  Khóa gợi ý: Thắp lửa                         (tùy chọn)
 //  ## Mức 1 – Understand / Mức 2 – Use / Mức 3 – Apply   (bài về nhà: "Ex 1 – …" cũng được)
 //  Dòng chữ ngay dưới tiêu đề Ex, trước câu 1 = hướng dẫn của Ex (học viên thấy ở đầu Ex)
+//  Hình / bảng số liệu đặt trước câu 1 = dùng chung cho cả Ex; đặt dưới một câu = của riêng câu đó (bài về nhà)
 //  1. (Trắc nghiệm) She is ___ honest girl. A. a · B. an · C. the
 //  1. (Nối) Câu hướng dẫn  + ngay dưới: bảng 2 cột xếp đúng cặp (dòng đầu in đậm = tiêu đề)
 //  ## Đáp án (giáo viên)
@@ -42,6 +43,9 @@ export function laFileBT(els) {
   const h1 = els.find((e) => e.k === 'h1');
   return !!h1 && RE_DUOI.test(h1.t);
 }
+
+/** Bảng Word → bảng chữ để hiện cho học viên */
+const bangChu = (rows) => ({ k: 'tbl', rows: rows.map((row) => row.map((ps) => ps.map((p) => chu(p.r)).join('\n').trim())) });
 
 /** Tách "A. a · B. an · C. the" ra khỏi câu hỏi → [câu, [lựa chọn]] */
 function tachLuaChon(s) {
@@ -82,7 +86,7 @@ export function docBaiTap(els) {
       const mm = moMuc(e.t);
       if (vung === 'da') { mucDA = mm ? mm.so : null; if (!mm) loi.push('Tiêu đề "' + e.t + '" trong phần Đáp án phải là "' + M + '1", "' + M + '2"…'); continue; }
       if (mm) { if (kq.muc.some((x) => x.so === mm.so)) loi.push('Có hai phần cùng số ' + M + mm.so + ', thầy đánh số lại nhé.');
-        muc = { so: mm.so, ten: mm.ten, hd: '', cau: [] }; kq.muc.push(muc); vung = 'muc'; cauCuoi = null; continue;
+        muc = { so: mm.so, ten: mm.ten, hd: '', khoi: [], cau: [] }; kq.muc.push(muc); vung = 'muc'; cauCuoi = null; continue;
       }
       loi.push('Tiêu đề "' + e.t + '" không phải "' + M + '<số> – …", web bỏ qua phần này.');
       vung = 'bo'; continue;
@@ -104,15 +108,16 @@ export function docBaiTap(els) {
           const t2 = t.replace(/^\d+[.)]\s+/, '');
           const mD = t2.match(/^\(([^)]+)\)\s*(.*)$/);
           const dang = mD ? DANG[khoa(mD[1]).replace(/[^a-z]/g, '')] : null;
-          cauCuoi = { n: muc.cau.length + 1, t: dang || '', q: mD ? sach(mD[2]) : t2, bang: null, dangGoc: mD ? mD[1] : '' };
+          cauCuoi = { n: muc.cau.length + 1, t: dang || '', q: mD ? sach(mD[2]) : t2, bang: null, khoi: [], dangGoc: mD ? mD[1] : '' };
           muc.cau.push(cauCuoi);
         } else if (cauCuoi && !cauCuoi.bang) cauCuoi.q = sach(cauCuoi.q + '\n' + t); // dòng xuống thêm của câu (VD các lựa chọn ở dòng riêng)
-        else if (!cauCuoi) muc.hd = muc.hd ? muc.hd + '\n' + t : t; // hướng dẫn của Ex, trước câu 1
+        else if (!cauCuoi) { muc.hd = muc.hd ? muc.hd + '\n' + t : t; muc.khoi.push({ k: 'p', t }); } // hướng dẫn của Ex, trước câu 1
         continue;
       }
-      if (e.k === 'hint' && kq.veNha && !cauCuoi) { const t = sach(e.t); if (t) muc.hd = muc.hd ? muc.hd + '\n' + t : t; continue; } // khung hướng dẫn 1 ô
-      if (e.k === 'tbl' && cauCuoi) { cauCuoi.bang = e.rows; continue; }
-      if (e.k === 'img' && cauCuoi) { cauCuoi.img = e.src; continue; }
+      if (e.k === 'hint' && kq.veNha && !cauCuoi) { const t = sach(e.t); if (t) { muc.hd = muc.hd ? muc.hd + '\n' + t : t; muc.khoi.push({ k: 'p', t }); } continue; } // khung hướng dẫn 1 ô
+      if (e.k === 'tbl' && cauCuoi && cauCuoi.t === 'match' && !cauCuoi.bang) { cauCuoi.bang = e.rows; continue; }
+      if (e.k === 'tbl') { (cauCuoi || muc).khoi.push(bangChu(e.rows)); continue; }
+      if (e.k === 'img') { (cauCuoi || muc).khoi.push({ k: 'img', src: e.src }); continue; }
       continue;
     }
     if (vung === 'da' && e.k === 'tbl') {
@@ -136,11 +141,14 @@ export function docBaiTap(els) {
   // 2) ghép đáp án vào từng câu
   kq.muc.forEach((m) => {
     const ds = dapAn[m.so] || [];
+    const coHinh = m.khoi.some((k) => k.k !== 'p'); // chỉ có chữ thì dùng hd là đủ
+    if (coHinh && !kq.veNha) loi.push(M + m.so + ': có ảnh / bảng ở đầu mức, web chưa hiện trong bài Extra practice nên bỏ qua.');
+    if (!coHinh || !kq.veNha) delete m.khoi;
     if (!ds.length && m.cau.length) loi.push(M + m.so + ': chưa có bảng đáp án.');
     m.cau = m.cau.map((c) => {
       const tenCau = M + m.so + ' câu ' + c.n + ': ';
       const it = { n: c.n, t: c.t, q: c.q, pts: 1 };
-      if (c.img) loi.push(tenCau + 'có ảnh, web chưa hiện ảnh trong bài tập ngắn nên bỏ qua ảnh này.');
+      if (c.khoi.length) { if (kq.veNha) it.khoi = c.khoi; else loi.push(tenCau + 'có ảnh / bảng, web chưa hiện trong bài Extra practice nên bỏ qua.'); }
       if (!c.t) { loi.push(tenCau + 'đầu câu thiếu dạng trong ngoặc, VD (Trắc nghiệm), (Điền), (Tìm lỗi).' + (c.dangGoc ? ' Web không hiểu "(' + c.dangGoc + ')".' : '')); return null; }
       if (kq.veNha && (c.t === 'write' || c.t === 'speak')) { loi.push(tenCau + 'dạng (' + c.dangGoc + ') cần thầy chấm, bài tập tự chấm chưa nhận. Thầy chuyển câu này sang file bài viết ngắn (– Writing) nhé.'); return null; }
       const da = ds.find((x) => x.n === c.n);
@@ -231,11 +239,11 @@ function docMot(it, c, da) {
 export function congKhaiBT(bt) {
   const tron = (a) => { const b = a.slice(); for (let lan = 0; lan < 4; lan++) { for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } if (b.join('\u0001') !== a.join('\u0001')) break; } return b; };
   return {
-    ma: bt.ma, ten: bt.ten, loai: bt.loai, mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, ...(bt.veNha ? { veNha: true } : {}),
+    ma: bt.ma, ten: bt.ten, loai: bt.loai, mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, ...(bt.veNha ? { veNha: true } : {}), ...(bt.anhR2 ? { anhR2: bt.anhR2 } : {}),
     // cả bài có câu đáp án "không dùng từ nào" → web nhắc chung, không chỉ đích danh câu nào
     coRong: bt.muc.some((m) => m.cau.some((it) => it.t === 'fill' && it.ans.some((a) => a.includes('')))),
-    muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, ...(m.hd ? { hd: m.hd } : {}), cau: m.cau.map((it) => {
-      const p = { n: it.n, t: it.t, q: it.q };
+    muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, ...(m.hd ? { hd: m.hd } : {}), ...(m.khoi ? { khoi: m.khoi } : {}), cau: m.cau.map((it) => {
+      const p = { n: it.n, t: it.t, q: it.q, ...(it.khoi ? { khoi: it.khoi } : {}) };
       if (it.t === 'mcq' || it.t === 'tf') p.opts = it.opts;
       if (it.t === 'fill') p.soCho = it.ans.length;
       if (it.t === 'error') p.segs = it.segs;

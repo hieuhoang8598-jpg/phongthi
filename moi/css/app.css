@@ -961,7 +961,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .bt-diem-ex { font-size: 12px; font-weight: 700; color: #8E2A22; }
 .bt-diem-ex.du { color: #1F6B47; }
 .bt-dau-xem { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin-top: 10px; scroll-margin-top: 130px; }
-.ep-ben .the-phu:has(.bt-nhom-so) { position: sticky; top: 150px; }
+.ep-ben .the-phu:has(.bt-nhom-so) { position: sticky; top: calc(var(--dau, 129px) + 20px); max-height: calc(100vh - var(--dau, 129px) - 40px); overflow: auto; }
 @media (max-width: 900px) {
   .bt-hang-ex { overflow-x: auto; flex-wrap: nowrap !important; }
   .bt-hang-ex .ep-muc { flex-wrap: nowrap; }
@@ -976,3 +976,15 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .ws-hoi p { margin: 0 0 4px; }
 .cham-cau { display: flex; justify-content: space-between; align-items: center; gap: 8px 12px; flex-wrap: wrap; font-size: 14px; }
 .cham-cau .loc button { min-height: 40px; font-size: 13px; padding: 0 12px; }
+.bt-khoi-ex { display: flex; flex-direction: column; gap: 10px; }
+.bt-hinh { display: block; width: fit-content; max-width: 100%; padding: 8px; border: 1px solid var(--ke); border-radius: var(--bo-2); background: var(--trang); cursor: zoom-in; }
+.bt-hinh img { margin: 0 !important; border: 0 !important; border-radius: 6px !important; max-height: 420px; }
+.bt-bang .bang td { white-space: pre-line; }
+.bt-phong { flex-direction: column; gap: 12px; cursor: zoom-out; }
+.bt-phong img { max-width: min(96vw, 1200px); max-height: 84vh; background: var(--trang); border-radius: var(--bo-2); padding: 12px; cursor: default; }
+@media (min-width: 901px) and (min-height: 680px) {
+  .bt-khoi-ex:has(> .bt-hinh:only-child) { position: sticky; top: var(--dau, 129px); z-index: 3; background: var(--nen); padding: 10px 0; align-items: center; box-shadow: 0 10px 12px -12px rgba(60,30,0,.25); }
+  .bt-khoi-ex:has(> .bt-hinh:only-child) img { max-height: 36vh; width: auto; }
+  .ep-than:has(.bt-khoi-ex) .bt-cau { scroll-margin-top: calc(36vh + var(--dau, 129px) + 50px); }
+}
+@media (min-width: 901px) { .ep-ben:has(.bt-nhom-so) { align-self: stretch; } }
