@@ -1,5 +1,6 @@
 // Kết nối Supabase: đăng nhập và đọc dữ liệu. Quyền xem dữ liệu do máy chủ quyết định (bảo mật theo dòng).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { bangHan } from './han.js';
 import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA, R2_URL, APPS_SCRIPT_URL } from './cau-hinh.js';
 
 export const sb = createClient(SB_URL, SB_KHOA, {
@@ -122,14 +123,18 @@ export async function layDe() {
 }
 
 export async function layBaiNop() {
-  const ds = await chay(sb.from('bai_nop')
-    .select('ma_bai, ma_de, de_id, loai, phan, khoa, ket_qua, diem, trang_thai, nop_luc, cham_luc, da_xem, dang_cau')
-    .order('nop_luc', { ascending: false }));
+  const doc = (cot) => chay(sb.from('bai_nop').select(cot).order('nop_luc', { ascending: false }));
+  const cot = 'ma_bai, ma_de, de_id, loai, phan, khoa, ket_qua, diem, trang_thai, nop_luc, cham_luc, da_xem, dang_cau';
+  const ds = await doc(cot + ', han').catch(() => doc(cot)); // chưa chạy SQL hạn bài: đọc như cũ
   return ds.map((b) => ({
     maBai: b.ma_bai, maDe: b.ma_de, deId: b.de_id, loai: b.loai, phan: b.phan, khoa: b.khoa, ketQua: b.ket_qua,
     diem: b.diem, trangThai: b.trang_thai, nopLuc: new Date(b.nop_luc), chamLuc: b.cham_luc ? new Date(b.cham_luc) : null,
-    daXem: b.da_xem, dangCau: b.dang_cau || null,
+    daXem: b.da_xem, dangCau: b.dang_cau || null, han: b.han ? new Date(b.han) : null,
   }));
+}
+/** Hạn bài về nhà của một lớp (trống = lớp của em đang đăng nhập) → { [de_id]: { han, moLuc, buoi, suaTay, ma } }. Chưa chạy SQL hoặc lỗi → {} (web chạy như chưa có hạn). */
+export async function layHan(lop) {
+  try { return bangHan(await chay(sb.rpc('han_bai', lop ? { p_lop: lop } : {}))); } catch (e) { console.warn('han_bai', e); return {}; }
 }
 
 /** Lửa trại lớp: số bài tuần này của từng bạn cùng lớp (máy chủ chỉ trả tên + số bài) */
@@ -257,8 +262,8 @@ export async function dangNhapGoogle() {
 /** Bài Writing / Speaking (thầy xem tất cả) + tên học viên */
 export async function layBaiCham() {
   const [bai, hs] = await Promise.all([
-    chay(sb.from('bai_nop').select('ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc')
-      .in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300)),
+    (() => { const cot = 'ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc', doc = (c) => chay(sb.from('bai_nop').select(c).in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300));
+      return doc(cot + ', han').catch(() => doc(cot)); })(),
     chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop')),
   ]);
   const ten = Object.fromEntries(hs.map((x) => [x.ma_hs, x]));
@@ -561,6 +566,34 @@ export async function luuLoTrinh(khoa, ds) {
 export async function layMaBaiVeNha(khoa, lop) {
   const ds = await chay(sb.from('de').select('ma_de, lop').eq('nhom', 'Bài về nhà').eq('khoa', khoa).limit(2000));
   return ds.filter((d) => !lop || !(d.lop || []).length || d.lop.includes(lop)).map((d) => d.ma_de.toUpperCase());
+}
+
+/* ---------- Thầy: homework của lớp ---------- */
+const loiHan = (e) => (/han_bai|han_rieng|bai_nop\.han|schema cache|does not exist/i.test(String((e && e.message) || e || ''))
+  ? new Error('Cần chạy file SQL mới trước: supabase/migrations/20261211000001_han_bai.sql (Supabase → SQL Editor).') : e instanceof Error ? e : new Error(String(e)));
+/** Bài về nhà của lớp (theo thứ tự buổi), học viên đang học, mọi lần nộp (mới nhất trước). maHS: chỉ một em */
+export async function layHomework(lop, maHS) {
+  try {
+    const [han, hs] = await Promise.all([chay(sb.rpc('han_bai', { p_lop: lop })),
+      maHS ? [{ ma_hs: maHS, ho_ten: '' }] : chay(sb.from('hoc_sinh').select('ma_hs, ho_ten').eq('lop', lop).eq('dang_hoc', true).order('ho_ten'))]);
+    const bang = bangHan(han), id = han.map((x) => x.de_id), ma = hs.map((x) => x.ma_hs);
+    const [ten, bai] = id.length && ma.length ? await Promise.all([
+      chay(sb.from('de').select('id, ten').in('id', id)),
+      chay(sb.from('bai_nop').select('ma_bai, ma_hs, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, han').in('de_id', id).in('ma_hs', ma).order('nop_luc', { ascending: false }).limit(20000)),
+    ]) : [[], []];
+    const tenDe = Object.fromEntries(ten.map((x) => [x.id, x.ten]));
+    return { de: han.map((x) => ({ ...bang[x.de_id], id: x.de_id, ten: tenDe[x.de_id] || '' })), hs: hs.map((x) => ({ maHS: x.ma_hs, hoTen: x.ho_ten })),
+      bai: bai.map((b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, loai: b.loai, ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc), han: b.han ? new Date(b.han) : null })) };
+  } catch (e) { throw loiHan(e); }
+}
+/** Hạn riêng của một bài cho một lớp; han trống = không có hạn */
+export async function luuHanRieng(lop, maDe, han) {
+  let r;
+  try { r = await chay(sb.from('han_rieng').upsert({ lop, ma_de: maDe.toUpperCase(), han, cap_nhat: new Date().toISOString() }, { onConflict: 'lop,ma_de' }).select('ma_de')); } catch (e) { throw loiHan(e); }
+  if (!r.length) throw new Error(KHONG_LUU);
+}
+export async function xoaHanRieng(lop, maDe) {
+  try { await chay(sb.from('han_rieng').delete().eq('lop', lop).eq('ma_de', maDe.toUpperCase())); } catch (e) { throw loiHan(e); }
 }
 
 /* ---------- Thầy: lịch dạy tổng (các lớp + lịch riêng) ---------- */

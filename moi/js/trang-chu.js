@@ -6,6 +6,7 @@ import { moDoiAnh } from './ho-so-em.js';
 import { LUA } from './cau-hinh.js';
 import { laNL, laFull } from './lua.js';
 import { theDiemYeu } from './extra.js';
+import { xetHan, lanDau, gioHan } from './han.js';
 
 const TEN_PHAN = { Reading: 'passage', Listening: 'section' };
 
@@ -25,6 +26,13 @@ export function trangThaiDe(S, d) {
   if (n) return { k: 'xong', chu: laNL(d.loai) ? 'Đã luyện ' + n + ' lần' : 'Đã nộp' };
   return { k: 'chua', chu: 'Chưa làm' };
 }
+/** Hạn của một bài về nhà: { k, chip, chu } hoặc null (bài không có hạn) */
+export const hanDe = (S, d) => xetHan((S.han || {})[d.id], lanDau(baiCuaDe(d, S.baiNop)));
+/** " · hạn 19:00 Thứ Ba 15/12" khi bài chưa nộp và có hạn */
+export function dongHan(S, d) {
+  const h0 = (S.han || {})[d.id], x = hanDe(S, d);
+  return h0 && h0.han && x && (x.k === 'con' || x.k === 'qua' || x.k === 'sap') ? ' · hạn ' + gioHan(h0.han) + (x.k === 'qua' ? ', vẫn nộp được' : '') : '';
+}
 export function moTaDe(d) {
   if (laNL(d.loai) && d.tt && d.tt.phan) return d.tt.phan.length + ' ' + TEN_PHAN[d.loai] + ' · ' + d.soCau + ' câu';
   if (d.loai === 'Kỹ năng') return 'Bài về nhà kỹ năng · ' + d.soCau + ' câu';
@@ -39,13 +47,13 @@ export function moTaDe(d) {
   return d.loai + ' · ' + d.soCau + ' câu';
 }
 export function theDe(S, d, noi) {
-  const st = trangThaiDe(S, d);
+  const st = trangThaiDe(S, d), hn = hanDe(S, d);
   return h('a', { class: 'the-de' + (noi ? ' noi' : ''), href: '#/lam/' + encodeURIComponent(d.ma) },
     h('span', { class: 'ky-nang ' + chuKyNang(d.loai, d.tt && d.tt.kyNang), 'aria-hidden': 'true' }, chuKyNang(d.loai, d.tt && d.tt.kyNang)),
     h('span', { class: 'giua' },
-      h('span', { class: 'dong-dau' }, h('span', { class: 'ma' }, d.ma), h('span', { class: 'chip ' + st.k }, st.chu)),
+      h('span', { class: 'dong-dau' }, h('span', { class: 'ma' }, d.ma), h('span', { class: 'chip ' + st.k }, st.chu), hn ? h('span', { class: 'chip ' + hn.chip }, hn.chu) : null),
       h('span', { class: 'ten' }, d.ten),
-      h('span', { class: 'mo' }, moTaDe(d) + (d.nhom === 'Practice' ? ' · Practice' : ''))),
+      h('span', { class: 'mo' }, moTaDe(d) + (d.nhom === 'Practice' ? ' · Practice' : '') + dongHan(S, d))),
     h('span', { class: 'nut' + (noi ? ' chinh' : ''), 'aria-hidden': 'true' }, st.k === 'do' ? 'Làm tiếp' : st.k === 'xong' ? 'Làm lại' : 'Bắt đầu'));
 }
 
@@ -133,8 +141,14 @@ export function tenBai(b) {
 export function veTrangChu(S, noi) {
   const bayGio = new Date();
   const cuaKhoa = S.de.filter((d) => d.khoa === S.khoa);
-  const canLam = cuaKhoa.filter((d) => d.nhom === 'Bài về nhà' && trangThaiDe(S, d).k !== 'xong')
-    .sort((a, b) => (coNhap(S.hs.maHS, b) - coNhap(S.hs.maHS, a)) || (new Date(b.capNhat) - new Date(a.capNhat)));
+  const chuaNop = cuaKhoa.filter((d) => d.nhom === 'Bài về nhà' && trangThaiDe(S, d).k !== 'xong'); // kể cả bài đã nộp mà em đang làm lại dở
+  const hanCua = (d) => { const x = (S.han || {})[d.id]; return x && x.han && !baiCuaDe(d, S.baiNop).length ? x.han.getTime() : Infinity; };
+  const chuaToi = (d) => (hanDe(S, d) || {}).k === 'sap'; // bài của buổi chưa học
+  // quá hạn trước, rồi bài gần hạn nhất; bài không có hạn: đang làm dở trước, rồi mới nhất trước
+  const canLam = chuaNop.filter((d) => !chuaToi(d)).sort((a, b) => (hanCua(a) === hanCua(b) ? 0 : hanCua(a) - hanCua(b))
+    || (coNhap(S.hs.maHS, b) - coNhap(S.hs.maHS, a)) || (new Date(b.capNhat) - new Date(a.capNhat)));
+  const sapToi = chuaNop.filter(chuaToi).sort((a, b) => S.han[a.id].moLuc - S.han[b.id].moLuc);
+  const quaHan = canLam.filter((d) => (hanDe(S, d) || {}).k === 'qua').length;
   const doDang = cuaKhoa.filter((d) => coNhap(S.hs.maHS, d)).length;
   const thangNay = S.baiNop.filter((b) => b.nopLuc.getMonth() === bayGio.getMonth() && b.nopLuc.getFullYear() === bayGio.getFullYear()).length;
   const daCham = S.baiNop.filter((b) => b.diem).slice(0, 3);
@@ -150,7 +164,7 @@ export function veTrangChu(S, noi) {
         h('div', null,
           h('p', { class: 'nhan-nho' }, THU[bayGio.getDay()] + ', ' + ngayNgan(bayGio) + ' · ' + S.khoa),
           h('h1', { id: 'h-homnay' }, loiChao),
-          h('p', { class: 'phu', style: 'margin:8px 0 0' }, canLam.length ? 'Bài đang làm dở ở trên cùng. Mỗi bài nộp là thêm củi cho ngọn lửa của em.' : 'Vào Kho đề để luyện thêm, hoặc làm lại bài cũ để lên band nhé.')),
+          h('p', { class: 'phu', style: 'margin:8px 0 0' }, quaHan ? 'Em có ' + quaHan + ' bài quá hạn. Vẫn nộp được, làm sớm nhé.' : canLam.length ? 'Bài gần hạn nhất ở trên cùng. Mỗi bài nộp là thêm củi cho ngọn lửa của em.' : 'Vào Kho đề để luyện thêm, hoặc làm lại bài cũ để lên band nhé.')),
         h('div', { class: 'ba-o' },
           h('div', null, h('div', { class: 'so', style: 'color:var(--cam-dam)' }, canLam.length), h('div', { class: 'nhan' }, 'Bài về nhà cần làm')),
           h('div', null, h('div', { class: 'so', style: 'color:var(--do-dang)' }, doDang), h('div', { class: 'nhan' }, 'Đang làm dở')),
@@ -160,6 +174,9 @@ export function veTrangChu(S, noi) {
           canLam.length ? canLam.slice(0, 6).map((d, i) => theDe(S, d, i === 0))
             : h('p', { class: 'trong' }, 'Chưa có bài về nhà mới. Em vào ', h('a', { href: '#/kho-de' }, 'Kho đề'), ' để luyện thêm nhé.'),
           canLam.length > 6 ? h('a', { href: '#/kho-de', style: 'font-weight:600' }, 'Xem cả ' + canLam.length + ' bài trong Kho đề') : null),
+        sapToi.length ? h('div', { class: 'nhom-the' }, h('h2', null, 'Sắp tới'),
+          h('p', { class: 'mo', style: 'margin:-6px 0 0' }, 'Bài của buổi chưa học. Học xong buổi đó rồi làm nhé.'),
+          sapToi.slice(0, 3).map((d) => theDe(S, d, false))) : null,
         theDiemYeu(S),
         daCham.length ? h('div', { class: 'nhom-the' },
           h('h2', null, 'Bài đã chấm gần đây'),

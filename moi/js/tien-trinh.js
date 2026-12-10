@@ -4,7 +4,8 @@ import { layDanhGia, layKhoaHoc, layChuyenCan } from './sb.js';
 import { tinhChuyenCan, theChuyenCan } from './chuyen-can.js';
 import { tinhHanhTrinh, theHanhTrinh, phanKyNang, bangDanhGia } from './hanh-trinh.js';
 import { laNL, maTuan } from './lua.js';
-import { tenBai } from './trang-chu.js';
+import { tenBai, baiCuaDe, hanDe } from './trang-chu.js';
+import { lanDau } from './han.js';
 
 const TAB = [['hanh-trinh', 'Personal Growth'], ['bai-ve-nha', 'Homework summary']];
 let boNho = null; // { dg, khoa } — tải 1 lần mỗi lần vào trang
@@ -44,6 +45,7 @@ function veBaiVeNha(S, than) {
   const giao = S.de.filter((d) => d.khoa === S.khoa && d.nhom === 'Bài về nhà');
   const daNop = new Set(S.baiNop.map((b) => b.deId).filter(Boolean));
   const giaoDaNop = giao.filter((d) => daNop.has(d.id)).length;
+  const xh = giao.map((d) => hanDe(S, d)).filter((x) => x && ['dung', 'muon', 'qua'].includes(x.k)), dungHan = xh.filter((x) => x.k === 'dung').length;
   const tuLuyen = trongKy.filter((b) => (deTheoId[b.deId] || {}).nhom === 'Practice').length;
   const choCham = trongKy.filter((b) => (b.loai === 'Writing' || b.loai === 'Speaking') && b.trangThai !== 'Đã chấm');
 
@@ -57,6 +59,7 @@ function veBaiVeNha(S, than) {
     h('section', { class: 'tt-bon-o', 'aria-label': 'Tổng quan bài về nhà' },
       o('Bài thầy giao đã nộp · ' + S.khoa, [String(giaoDaNop), h('span', { class: 'tt-o-mau' }, '/' + giao.length)],
         giao.length > giaoDaNop ? h('a', { href: '#/kho-de' }, (giao.length - giaoDaNop) + ' bài chưa nộp →') : h('span', null, giao.length ? 'Đủ hết rồi, giỏi lắm!' : 'Chưa có bài giao'), true),
+      xh.length ? o('Nộp đúng hạn', [String(dungHan), h('span', { class: 'tt-o-mau' }, '/' + xh.length)], h('span', null, dungHan === xh.length ? 'bài đã hết hạn, giỏi lắm!' : 'bài có hạn')) : null,
       o('Chuỗi tuần', String(S.lua.chuoi || 0), h('span', null, 'tuần này ' + Math.min(S.lua.soTuanNay, 3) + '/3 bài')),
       o('Bài tự luyện thêm', String(tuLuyen), h('span', null, 'ở Kho đề luyện tập')),
       o('Chờ thầy chấm', String(choCham.length), h('span', null, choCham[0] ? tenBai(choCham[0]) : 'Không có bài nào'))),
@@ -137,6 +140,12 @@ function danhSach(ds, than, S) {
   const loai = (b) => (b.loai === 'Kỹ năng' || b.loai === 'Bài tập' ? 'Bài tập' : b.loai);
   const hien = ds.filter((b) => !loc || loai(b) === loc);
   const nut = (k, chu) => h('button', { type: 'button', 'aria-pressed': String(loc === k), onclick: () => { BL.loc = k; soDong = 15; veBaiVeNha(S, than); } }, chu);
+  // nhãn đúng hạn / muộn: chỉ ở lần nộp đầu của bài về nhà
+  const nhanHan = (b) => {
+    const d = S.de.find((x) => x.id === b.deId && x.nhom === 'Bài về nhà');
+    if (!d || lanDau(baiCuaDe(d, S.baiNop)) !== b) return null;
+    const x = hanDe(S, d); return x ? [' ', h('span', { class: 'chip ' + x.chip }, x.chu)] : null;
+  };
   const ketQua = (b) => {
     if (b.trangThai !== 'Đã chấm' && (b.loai === 'Writing' || b.loai === 'Speaking')) return h('span', { class: 'chip do' }, 'Chờ chấm');
     const band = soBand(b.diem);
@@ -149,7 +158,7 @@ function danhSach(ds, than, S) {
     hien.length ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang' },
       h('thead', null, h('tr', null, ['Ngày nộp', 'Bài', 'Loại', 'Kết quả', ''].map((c) => h('th', { scope: 'col' }, c)))),
       h('tbody', null, hien.slice(0, soDong).map((b) => h('tr', null,
-        h('td', null, luc(b.nopLuc)),
+        h('td', null, luc(b.nopLuc), nhanHan(b)),
         h('td', null, h('span', { class: 'ky-nang-nho ' + chuKyNang(b.loai) }, chuKyNang(b.loai)), ' ', tenBai(b)),
         h('td', { class: 'phu' }, loai(b)),
         h('td', null, ketQua(b)),
