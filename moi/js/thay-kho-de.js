@@ -23,8 +23,10 @@ export async function veKhoDeThay(noi) {
 
 function moTa(d) {
   if (d.loai === 'Reading' || d.loai === 'Listening') return d.loai + ' · ' + d.so_cau + ' câu';
+  if (d.loai === 'Writing' && d.tt && (d.tt.de || []).length && d.tt.de.every((x) => x.cauNgan)) return 'Writing · bài viết ngắn · ' + d.tt.de.reduce((s, x) => s + x.cauNgan, 0) + ' câu';
   if (d.loai === 'Writing') { const dg = dangWCuaDe(d.tt); return d.loai + ((d.tt && d.tt.de) || []).map((x) => ' ' + x.phan).join(' +') + (dg.length ? ' · ' + dg.join(', ') : ''); }
   if (d.loai === 'Speaking') return d.loai;
+  if (d.tt && d.tt.veNha) return 'Bài tập tự chấm · ' + d.tt.muc.length + ' Ex · ' + d.so_cau + ' câu';
   return d.loai + ' · ' + d.so_cau + ' câu';
 }
 

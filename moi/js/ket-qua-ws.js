@@ -44,7 +44,7 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
       h('h1', null, (de.maKho || '') + ' · ' + (de.ten || de.tenKho || '')),
       h('p', { class: 'phu', style: 'margin:6px 0 0;color:inherit;opacity:.8' }, dl.ket_qua + ' · làm trong ' + thoiGian(dl.giay_lam), cuiMoi ? h('b', { style: 'color:var(--cam);margin-left:8px' }, '+' + cuiMoi + ' củi') : null)),
     daCham
-      ? h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:13px;opacity:.8' }, 'Band ' + dl.loai), h('div', { class: 'so', style: 'font-size:72px;line-height:.9' }, dl.diem || ct.band || '—'))
+      ? h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:13px;opacity:.8' }, String(dl.diem).includes('/') ? 'Điểm' : 'Band ' + dl.loai), h('div', { class: 'so', style: 'font-size:72px;line-height:.9' }, dl.diem || ct.band || '—'))
       : h('div', { class: 'cho-cham' }, h('b', null, 'Thầy đang chấm'), h('span', null, 'Chấm xong, điểm và phần chữa hiện ở đây.')));
 
   const trai = h('div', { class: 'kq-ws-cot' }), phai = h('div', { class: 'kq-ws-cot hep' });
@@ -61,7 +61,10 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
           'Task 1 ', h('b', null, t1.toFixed(1)), ' × ⅓ + Task 2 ', h('b', null, t2.toFixed(1)), ' × ⅔ = ', h('b', null, tb.toFixed(2)),
           h('span', { class: 'phu' }, ' → làm tròn xuống 0.5 → '), h('b', { style: 'color:var(--w);font-size:22px' }, lamTronXuong(tb).toFixed(1))));
       }
-      ds.forEach((x) => phai.append(theDiem(x.phan || ('Đề ' + x.so), x.band, x.tieuChi)));
+      const CHU_CAU = { 1: ['Đúng', 'xong'], 0.5: ['Một phần', 'do'], 0: ['Chưa đúng', 'sai'] };
+      ds.forEach((x) => phai.append(x.cau ? h('div', { class: 'the-diem' },
+        h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:8px' }, h('b', null, 'Đề ' + x.so), h('b', { class: 'so', style: 'font-size:30px' }, x.cau.reduce((s, c) => s + (c.diem || 0), 0) + '/' + x.cau.length)),
+        x.cau.map((c) => h('div', { class: 'cham-cau' }, h('span', null, 'Câu ' + c.n), h('span', { class: 'chip ' + (CHU_CAU[c.diem] || ['', ''])[1] }, (CHU_CAU[c.diem] || ['—'])[0])))) : theDiem(x.phan || ('Đề ' + x.so), x.band, x.tieuChi)));
     }
     viet.forEach((v) => {
       const x = dsDe.find((y) => y.so === v.so) || {};

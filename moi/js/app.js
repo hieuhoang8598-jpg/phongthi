@@ -8,6 +8,7 @@ import { veKhoDe } from './kho-de.js';
 import { veChonPhamVi, moBaiNL, dungBai } from './lam-nl.js';
 import { veKetQua } from './ket-qua.js';
 import { moBaiWS, dungBaiWS } from './lam-ws.js';
+import { moBaiBT, dungBaiBT } from './lam-bt.js';
 import { laNL } from './lua.js';
 import { MAU_KHOA } from './cau-hinh.js';
 import { veTienTrinh, quenTienTrinh } from './tien-trinh.js';
@@ -92,15 +93,16 @@ function deTheoMa(ma) {
 }
 
 function veTrang() {
-  dungBai(); dungBaiWS();
+  dungBai(); dungBaiWS(); dungBaiBT();
   const [, r = 'hom-nay', ma, pv, muc, cheDo] = location.hash.split('/').map(decodeURIComponent);
   if (r === 'extra' && ma === 'on') return moOnTap(S, goc); // ôn Sổ câu sai: toàn màn hình
   if (r === 'extra' && ma === 'tu-vung' && pv && muc) return moTuVung(S, goc, pv, muc, cheDo); // học từ / kiểm tra: toàn màn hình
   if (r === 'extra' && ma && pv && muc) return moLuyen(S, goc, ma, pv, muc); // luyện một mức: toàn màn hình
   if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
-  if (r === 'lam' && ma) { // Writing / Speaking: vào thẳng màn làm bài toàn màn hình
+  if (r === 'lam' && ma) { // Writing / Speaking, bài tập ngắn: vào thẳng màn làm bài toàn màn hình
     const d = deTheoMa(ma);
     if (d && (d.loai === 'Writing' || d.loai === 'Speaking')) return moBaiWS(S, d, goc);
+    if (d && d.loai === 'Bài tập' && d.tt && d.tt.veNha) return moBaiBT(S, d, goc); // bài tập về nhà ngắn
   }
   if (r === 'lam' && pv) { // màn làm bài: toàn màn hình, không có thanh menu
     const d = deTheoMa(ma);

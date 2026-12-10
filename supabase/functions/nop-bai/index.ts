@@ -7,11 +7,13 @@
 // Extra practice (bài tập ngắn, chấm ngay từng câu):
 // POST { hanh_dong: 'kiem_cau', de_id, muc, n, tra_loi, luot, on_lai } → { kq, so }   (so = thay đổi ở Sổ câu sai)
 // POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
+// Bài tập về nhà ngắn (Ex 1, Ex 2…, nộp một lần): POST { hanh_dong: 'nop_bt', de_id, tra_loi: { "<Ex>": { "<câu>": … } }, giay_lam }
+//          → giống 'xem' (điểm + từng câu đúng sai, giải thích)
 // Từ vựng: POST { hanh_dong: 'kiem_tu', de_id, n, kieu (1 Nghĩa · 2 Ví dụ · 3 Điền từ), tra_loi, luot, on_lai } → { kq, so }
 //          POST { hanh_dong: 'xong_kt', de_id, luot } → { dung, tong, luc }
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
-import { chamCau, tuCham, chamTu } from '../_shared/cham-bt.js';
+import { chamCau, tuCham, chamTu, chamBai } from '../_shared/cham-bt.js';
 
 const NGUON = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -132,17 +134,25 @@ Deno.serve(async (req) => {
     };
 
     /** Bài tập ngắn (Extra practice): đề + đáp án, sau khi chắc học viên được xem đề này */
-    const layBT = async (deId: string) => {
+    const layBT = async (deId: string, veNha = false) => {
       if (!LA_UUID.test(String(deId))) throw new Loi('Yêu cầu không hợp lệ.');
       const { data: thay } = await nguoi.from('de').select('id').eq('id', deId).limit(1);
       if (!thay?.length) throw new Loi('Bài này không còn mở cho em.', 403);
       const [{ data: d }, { data: da }] = await Promise.all([
-        may.from('de').select('id, ma_de, khoa, loai').eq('id', deId).single(),
+        may.from('de').select('id, ma_de, khoa, loai, nhom').eq('id', deId).single(),
         may.from('de_dap_an').select('dap_an').eq('de_id', deId).single(),
       ]);
       const bt = da?.dap_an?.de;
       if (!d || d.loai !== 'Bài tập' || !bt || !(Array.isArray(bt.muc) || Array.isArray(bt.tu))) throw new Loi('Bài này chưa sẵn sàng. Em báo thầy nhé.', 409);
+      // bài về nhà không được kiểm tra từng câu (sẽ lộ đáp án trước khi nộp); bài Extra practice không nộp như bài về nhà
+      if (veNha === (d.nhom === 'Extra practice')) throw new Loi('Yêu cầu không hợp lệ.');
       return { d, bt };
+    };
+
+    /** Bài tập về nhà: phần học viên xem (không có đáp án), để web vẽ lại bài khi xem kết quả */
+    const deBT = async (deId: string) => {
+      const { data } = await may.from('de').select('id, ma_de, ten, khoa, pub:noi_dung->de').eq('id', deId).single();
+      return data?.pub ? { ...data.pub, id: data.id, maKho: data.ma_de, tenKho: data.ten, khoa: data.khoa } : null;
     };
 
     /** Ghi Sổ câu sai sau khi chấm: sai → quay lại sau 1 ngày; ôn đúng → 3 ngày → 7 ngày → rời sổ */
@@ -241,6 +251,25 @@ Deno.serve(async (req) => {
       return tra(req, lm);
     }
 
+    if (body.hanh_dong === 'nop_bt') {
+      if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
+      const { d, bt } = await layBT(body.de_id, true);
+      if (!Array.isArray(bt.muc)) throw new Loi('Yêu cầu không hợp lệ.');
+      const traLoi = body.tra_loi && typeof body.tra_loi === 'object' ? body.tra_loi : {};
+      if (JSON.stringify(traLoi).length > 45000) throw new Loi('Bài làm quá dài.');
+      const kq = chamBai(bt, traLoi);
+      if (!kq.daLam) throw new Loi('Em chưa làm câu nào. Làm xong rồi mới nộp nhé.');
+      // Nhóm lửa chấm thang 10; khóa khác ghi số điểm / số câu
+      const diem = d.khoa === 'Nhóm lửa' ? Math.round(kq.diem / kq.tong * 100) / 10 + '/10' : kq.diem + '/' + kq.tong;
+      const giay = Math.max(0, Math.min(864e3, Math.round(Number(body.giay_lam) || 0)));
+      const { data: bn, error } = await may.from('bai_nop').insert({
+        ma_hs: hs.ma_hs, lop: hs.lop, khoa: d.khoa, de_id: d.id, ma_de: d.ma_de, loai: 'Bài tập', phan: kq.muc.length + ' Ex', giay_lam: giay,
+        ket_qua: 'Đúng ' + kq.dung + '/' + kq.tong + ' câu', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(), diem, tra_loi: traLoi,
+      }).select('ma_bai, nop_luc').single();
+      if (error) throw new Loi('Chưa lưu được bài. Em bấm Nộp lại nhé, bài vẫn còn trên máy.', 500);
+      return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc, loai: 'Bài tập', diem, giay_lam: giay, tra_loi: traLoi, kq, de: await deBT(d.id) });
+    }
+
     if (body.hanh_dong === 'goi_y') { // chỉ thầy: gợi ý chấm của đề W/S (học viên không bao giờ nhận phần này)
       if (!laThay) throw new Loi('Chỉ thầy xem được gợi ý chấm.', 403);
       if (!/^[0-9a-f-]{36}$/.test(String(body.de_id))) throw new Loi('Yêu cầu không hợp lệ.');
@@ -259,13 +288,16 @@ Deno.serve(async (req) => {
         let tong = 0;
         const viet = dsDe.map((x: any) => {
           const chu = String((bai.viet || {})[x.so] || '').slice(0, 20000);
-          const tu = (chu.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+          // bài viết ngắn: web gửi "Câu 1. …" mỗi câu một dòng; không đếm chữ "Câu 1." vào số từ
+          const tu = ((x.cau ? chu.replace(/^Câu \d+\.( \(chưa trả lời\)$)?/gm, '') : chu).match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
           tong += tu;
           return { so: x.so, phan: x.phan, chu, tu };
         });
         if (!viet.some((v: any) => v.tu > 0)) throw new Loi('Bài viết còn trống, em viết rồi mới nộp nhé.');
         bai.viet = viet;
-        ketQua = viet.map((v: any) => (dsDe.length > 1 ? v.phan + ': ' : '') + v.tu + ' từ').join(' · ');
+        const cauNgan = dsDe.reduce((s: number, x: any) => s + (x.cau?.length || 0), 0);
+        if (cauNgan && dsDe.every((x: any) => x.cau)) phan = 'Bài viết ngắn';
+        ketQua = cauNgan && phan === 'Bài viết ngắn' ? cauNgan + ' câu · ' + tong + ' từ' : viet.map((v: any) => (dsDe.length > 1 ? v.phan + ': ' : '') + v.tu + ' từ').join(' · ');
       } else {
         const tienTo = 'ghi/' + hs.ma_hs + '/';
         let soCau = 0, daGhi = 0;
@@ -329,6 +361,12 @@ Deno.serve(async (req) => {
         if (daCham || laThay) { ra.diem = bn.diem; ra.nhan_xet = bn.nhan_xet; ra.chi_tiet_diem = bn.chi_tiet_diem; ra.cham_luc = bn.cham_luc; }
         else if (ra.bai) ra.bai = { viet: ra.bai.viet?.map((v: any) => ({ so: v.so, phan: v.phan, chu: v.chu, tu: v.tu })), noi: ra.bai.noi }; // chưa trả bài: không gửi phần chữa
         return tra(req, ra);
+      }
+      if (bn.loai === 'Bài tập') { // đã nộp thì được xem lại, kể cả khi bài đã đóng
+        const { data: da } = await may.from('de_dap_an').select('dap_an').eq('de_id', bn.de_id).limit(1);
+        const bt = da?.[0]?.dap_an?.de, de = await deBT(bn.de_id);
+        if (!bt || !Array.isArray(bt.muc) || !de) throw new Loi('Chưa mở lại được bài này. Em báo thầy nhé.', 409);
+        return tra(req, { ma_bai: bn.ma_bai, de_id: bn.de_id, loai: bn.loai, diem: bn.diem, nop_luc: bn.nop_luc, giay_lam: bn.giay_lam, tra_loi: bn.tra_loi || {}, kq: chamBai(bt, bn.tra_loi || {}), de });
       }
       const de = await layDeGoc(bn.de_id, false); // đã nộp thì được xem lại, kể cả khi đề đã đóng
       const pv = bn.ma_de.slice(bn.ma_de.lastIndexOf('/') + 1);

@@ -10,6 +10,11 @@ let W = null; // trạng thái bài đang làm
 
 const khoaNhap = (S, ma) => 'plb:nhap:' + S.hs.maHS + ':' + ma;
 export const demTu = (s) => (String(s || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+/** Bài viết ngắn: ghép câu trả lời từng ô thành một bài "Câu 1. …" (thầy chữa trên một bài liền như bài viết dài) */
+const ghepCau = (x, tl) => (x.cau.some((c) => demTu((tl || {})[c.n])) ? x.cau.map((c) => 'Câu ' + c.n + '. ' + (String((tl || {})[c.n] || '').trim() || '(chưa trả lời)')).join('\n') : '');
+const thieuCau = (x) => x.cau.filter((c) => !demTu((W.ngan[x.so] || {})[c.n]));
+/** Số từ em đã viết cho một đề (bài viết ngắn: cộng các ô) */
+const tuCua = (x) => (x.cau ? x.cau.reduce((s, c) => s + demTu((W.ngan[x.so] || {})[c.n]), 0) : demTu(W.viet[x.so]));
 const hai = (n) => String(n).padStart(2, '0');
 const mmss = (s) => (s < 0 ? '-' : '') + Math.floor(Math.abs(s) / 60) + ':' + hai(Math.abs(s) % 60);
 
@@ -17,7 +22,7 @@ function luuNhap() {
   if (!W || W.daNop) return;
   const noi = {}; // chỉ lưu bản ghi đã lên máy chủ
   Object.entries(W.noi).forEach(([so, m]) => Object.entries(m).forEach(([n, g]) => { if (g && g.khoa) (noi[so] = noi[so] || {})[n] = { khoa: g.khoa, giay: g.giay }; }));
-  try { localStorage.setItem(khoaNhap(W.S, W.d.ma), JSON.stringify({ loai: 'ws', t0: W.t0, viet: W.viet, noi, cur: W.cur })); } catch (e) { }
+  try { localStorage.setItem(khoaNhap(W.S, W.d.ma), JSON.stringify({ loai: 'ws', t0: W.t0, viet: W.viet, ngan: W.ngan, noi, cur: W.cur })); } catch (e) { }
   const e = document.getElementById('ws-luu');
   if (e) e.textContent = 'Đã lưu nháp trên máy lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
@@ -76,7 +81,7 @@ export async function moBaiWS(S, d, goc) {
   try { nhap = JSON.parse(localStorage.getItem(khoaNhap(S, d.ma)) || 'null'); } catch (e) { }
   if (nhap && nhap.loai !== 'ws') nhap = null;
   let hienChu = true; try { hienChu = localStorage.getItem('plb:hien-chu') !== '0'; } catch (e) { }
-  W = { S, d, de, goc, t0: nhap ? nhap.t0 : Date.now(), viet: (nhap && nhap.viet) || {}, noi: (nhap && nhap.noi) || {}, cur: (nhap && nhap.cur) || 0, hienChu, choTai: [] };
+  W = { S, d, de, goc, t0: nhap ? nhap.t0 : Date.now(), viet: (nhap && nhap.viet) || {}, ngan: (nhap && nhap.ngan) || {}, noi: (nhap && nhap.noi) || {}, cur: (nhap && nhap.cur) || 0, hienChu, choTai: [] };
   addEventListener('pagehide', luuNhap);
   if (de.loai === 'Writing') veWriting(); else veSpeaking();
   W.tick = setInterval(veGio, 1000); veGio();
@@ -114,25 +119,33 @@ function veWriting() {
   const tabs = dsDe.length > 1 ? h('div', { class: 'loc', role: 'tablist', 'aria-label': 'Các đề trong bài' }, dsDe.map((x, i) =>
     h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === W.cur), 'aria-pressed': String(i === W.cur), onclick: () => { W.cur = i; luuNhap(); veWriting(); } },
       'Đề ' + x.so + ' · ' + x.phan, h('span', { class: 'chip-tu', id: 'ws-tab-' + i }, '')))) : null;
-  const x = dsDe[W.cur];
+  const x = dsDe[W.cur], laNgan = !!x.cau;
   const vung = h('textarea', { id: 'ws-viet', class: 'ws-viet', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-describedby': 'ws-dem' });
   vung.value = W.viet[x.so] || '';
   const dem = h('div', { id: 'ws-dem', class: 'ws-dem' });
   const capNhat = () => {
-    const n = demTu(vung.value), toi = x.soTu || 0;
+    const n = tuCua(x), toi = x.soTu || 0;
     dem.replaceChildren(
       h('div', { style: 'display:flex;justify-content:space-between;gap:8px' },
         h('span', null, h('b', { class: 'so', style: 'font-size:22px' }, String(n)), ' từ'),
         toi ? h('span', { style: 'color:' + (n >= toi ? 'var(--ok)' : 'var(--cam-dam)') }, n >= toi ? 'Đủ ' + toi + ' từ tối thiểu' : 'còn ' + (toi - n) + ' từ nữa là đủ ' + toi) : null),
       toi ? h('div', { class: 'thanh', role: 'progressbar', 'aria-label': 'Số từ so với tối thiểu', 'aria-valuenow': String(n), 'aria-valuemin': '0', 'aria-valuemax': String(toi) },
         h('div', { style: 'width:' + Math.min(100, n / toi * 100) + '%;background:' + (n >= toi ? 'var(--ok)' : 'var(--cam)') })) : null);
-    dsDe.forEach((y, i) => { const e = document.getElementById('ws-tab-' + i); if (e) { const m = demTu(i === W.cur ? vung.value : W.viet[y.so]); e.textContent = m ? m + (y.soTu ? '/' + y.soTu : '') + ' từ' : 'chưa viết'; } });
+    dsDe.forEach((y, i) => { const e = document.getElementById('ws-tab-' + i); if (e) { const m = tuCua(y); e.textContent = m && y.cau ? (y.cau.length - thieuCau(y).length) + '/' + y.cau.length + ' câu' : m ? m + (y.soTu ? '/' + y.soTu : '') + ' từ' : 'chưa viết'; } });
   };
   let hen = 0;
   vung.addEventListener('input', () => { W.viet[x.so] = vung.value; capNhat(); clearTimeout(hen); hen = setTimeout(luuNhap, 400); });
 
+  // bài viết ngắn: mỗi câu một ô, câu hỏi nằm ngay trên ô viết
+  const oNgan = laNgan ? x.cau.map((c) => {
+    const tl = W.ngan[x.so] = W.ngan[x.so] || {}, id = 'ws-cau-' + c.n;
+    const o = h('textarea', { id, class: 'ws-viet ngan', rows: '3', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', 'aria-describedby': id + '-hoi' });
+    o.value = tl[c.n] || '';
+    o.addEventListener('input', () => { tl[c.n] = o.value; capNhat(); clearTimeout(hen); hen = setTimeout(luuNhap, 400); });
+    return h('div', { class: 'ws-o-cau' }, h('label', { for: id, class: 'nhan-nho', style: 'color:var(--w)' }, 'Câu ' + c.n), h('div', { class: 'ws-hoi', id: id + '-hoi' }, veNoiDung(W.de, c.khoi)), o);
+  }) : null;
   W.goc.replaceChildren(h('div', { class: 'thi ws' },
-    dau('Writing · ' + dsDe.length + ' đề' + (dsDe.length > 1 ? ' · làm xong các đề rồi nộp một lần' : '') + ' · bài tự lưu trên máy', nutNop),
+    dau((dsDe.every((y) => y.cau) ? 'Writing · bài viết ngắn · ' : 'Writing · ') + dsDe.length + ' đề' + (dsDe.length > 1 ? ' · làm xong các đề rồi nộp một lần' : '') + ' · bài tự lưu trên máy', nutNop),
     tabs ? h('div', { class: 'thi-cong' }, tabs, h('span', { style: 'flex:1' }),
       dsDe.length > 1 ? h('span', { class: 'phu' }, dsDe.map((y) => y.phan + ' khoảng ' + y.thoiGian + ' phút').join(' · ')) : null) : null,
     h('div', { class: 'thi-than' },
@@ -141,12 +154,11 @@ function veWriting() {
         h('h1', { class: 'thi-tieu-de', style: 'font-family:var(--f-tieu-de);font-weight:900' }, x.tieuDe || W.de.ten),
         h('div', { class: 'thi-chu' }, veNoiDung(W.de, x.noiDung || []))),
       h('section', { class: 'thi-cau ws-ben-phai', 'aria-label': 'Bài viết của em' },
-        h('label', { for: 'ws-viet', style: 'font-weight:700' }, 'Bài viết của em'),
-        vung, dem,
+        laNgan ? oNgan : [h('label', { for: 'ws-viet', style: 'font-weight:700' }, 'Bài viết của em'), vung], dem,
         h('p', { class: 'phu', id: 'ws-luu', style: 'margin:0;font-size:13px' }, 'Bài tự lưu trên máy khi em gõ.'),
         h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Như thi trên máy: không có sửa chính tả tự động.' + (dsDe.length > 1 ? ' Chuyển đề bất cứ lúc nào, bài đã viết vẫn được giữ.' : ''))))));
   capNhat(); veGio();
-  vung.focus({ preventScroll: true });
+  (laNgan ? document.getElementById('ws-cau-' + (thieuCau(x)[0] || x.cau[0]).n) : vung).focus({ preventScroll: true });
 }
 
 /* ================= SPEAKING ================= */
@@ -359,9 +371,9 @@ async function nop() {
   let noiDung;
   if (W.de.loai === 'Writing') {
     const dsDe = W.de.de || [];
-    const thieu = dsDe.filter((x) => x.soTu && demTu(W.viet[x.so]) < x.soTu);
-    if (dsDe.every((x) => !demTu(W.viet[x.so]))) return bao('Bài viết còn trống, em viết rồi mới nộp nhé.');
-    noiDung = thieu.length ? thieu.map((x) => 'Đề ' + x.so + ' (' + x.phan + ') mới có ' + demTu(W.viet[x.so]) + '/' + x.soTu + ' từ.').join(' ') + ' Nộp rồi thì không sửa được nữa.' : 'Nộp rồi thì không sửa được nữa.';
+    const thieu = dsDe.filter((x) => (x.soTu && tuCua(x) < x.soTu) || (x.cau && thieuCau(x).length));
+    if (dsDe.every((x) => !tuCua(x))) return bao('Bài viết còn trống, em viết rồi mới nộp nhé.');
+    noiDung = thieu.length ? thieu.map((x) => 'Đề ' + x.so + ' (' + x.phan + ')' + [x.cau && thieuCau(x).length ? ' chưa trả lời câu ' + thieuCau(x).map((c) => c.n).join(', ') : '', x.soTu && tuCua(x) < x.soTu ? ' mới có ' + tuCua(x) + '/' + x.soTu + ' từ' : ''].filter(Boolean).join(',') + '.').join(' ') + ' Nộp rồi thì không sửa được nữa.' : 'Nộp rồi thì không sửa được nữa.';
   } else {
     if (W.ghi) return bao('Em dừng ghi âm trước khi nộp nhé.');
     const ds = dsCau();
@@ -374,7 +386,7 @@ async function nop() {
   if (!ok || !W) return;
   const w = W; w.dangNop = true; cho(true, 'Đang nộp bài…');
   try {
-    const bai = w.de.loai === 'Writing' ? { viet: w.viet } : { noi: Object.fromEntries(Object.entries(w.noi).map(([so, m]) => [so, Object.fromEntries(Object.entries(m).map(([n, g]) => [n, { khoa: g.khoa, giay: g.giay }]))])) };
+    const bai = w.de.loai === 'Writing' ? { viet: Object.fromEntries((w.de.de || []).map((x) => [x.so, x.cau ? ghepCau(x, w.ngan[x.so]) : w.viet[x.so]])) } : { noi: Object.fromEntries(Object.entries(w.noi).map(([so, m]) => [so, Object.fromEntries(Object.entries(m).map(([n, g]) => [n, { khoa: g.khoa, giay: g.giay }]))])) };
     const r = await nopBaiWS(w.de.id, bai, Math.round((Date.now() - w.t0) / 1000));
     w.daNop = true;
     try { localStorage.removeItem(khoaNhap(w.S, w.d.ma)); } catch (e) { }

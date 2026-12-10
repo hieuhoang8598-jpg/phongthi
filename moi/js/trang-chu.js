@@ -20,7 +20,8 @@ export function coNhap(maHS, d) {
 export function trangThaiDe(S, d) {
   if (coNhap(S.hs.maHS, d)) return { k: 'do', chu: 'Đang làm dở' };
   const ds = baiCuaDe(d, S.baiNop), n = ds.length;
-  if (n && (d.loai === 'Writing' || d.loai === 'Speaking')) return { k: 'xong', chu: ds[0].trangThai === 'Đã chấm' ? 'Band ' + ds[0].diem : 'Chờ thầy chấm' };
+  if (n && (d.loai === 'Writing' || d.loai === 'Speaking')) return { k: 'xong', chu: ds[0].trangThai === 'Đã chấm' ? (String(ds[0].diem).includes('/') ? 'Điểm ' : 'Band ') + ds[0].diem : 'Chờ thầy chấm' };
+  if (n && d.loai === 'Bài tập' && ds[0].diem) return { k: 'xong', chu: 'Điểm ' + ds[0].diem };
   if (n) return { k: 'xong', chu: laNL(d.loai) ? 'Đã luyện ' + n + ' lần' : 'Đã nộp' };
   return { k: 'chua', chu: 'Chưa làm' };
 }
@@ -29,9 +30,12 @@ export function moTaDe(d) {
   if (d.loai === 'Kỹ năng') return 'Bài về nhà kỹ năng · ' + d.soCau + ' câu';
   if ((d.loai === 'Writing' || d.loai === 'Speaking') && d.tt && d.tt.de) {
     const ds = d.tt.de;
+    const ngan = ds.reduce((s, x) => s + (x.cauNgan || 0), 0);
+    if (ngan && ds.every((x) => x.cauNgan)) return 'Writing bài viết ngắn · ' + ngan + ' câu · ' + (d.tt.thoiGian || 0) + ' phút';
     const dangW = d.loai === 'Writing' ? [...new Set(ds.flatMap((x) => (Array.isArray(x.dang) ? x.dang : [])))] : [];
     return d.loai + ' ' + ds.map((x) => x.phan).join(' + ') + (dangW.length ? ' · ' + dangW.join(', ') : '') + (d.loai === 'Speaking' ? ' · ' + ds.reduce((s, x) => s + (x.soCau || 0), 0) + ' câu' : ' · ' + (d.tt.thoiGian || 0) + ' phút');
   }
+  if (d.loai === 'Bài tập' && d.tt && d.tt.veNha) return 'Bài tập' + (d.tt.tenChuDe ? ' ' + d.tt.tenChuDe : '') + ' · ' + d.tt.muc.length + ' Ex · ' + d.soCau + ' câu';
   return d.loai + ' · ' + d.soCau + ' câu';
 }
 export function theDe(S, d, noi) {

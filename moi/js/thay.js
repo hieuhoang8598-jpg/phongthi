@@ -21,6 +21,9 @@ const TIEU_CHI = {
   Speaking: ['Fluency & Coherence', 'Lexical Resource', 'Grammar', 'Pronunciation'],
 };
 const lamTronXuong = (x) => Math.floor(x * 2 + 1e-9) / 2;
+/** Bài viết ngắn chấm theo câu: Đúng 1 · Một phần 0,5 · Chưa đúng 0 */
+const MUC_CAU = [[1, 'Đúng'], [0.5, 'Một phần'], [0, 'Chưa đúng']];
+const laNgan = (x) => Array.isArray(x.cau) && x.cau.length > 0;
 const soBand = (v) => { const x = parseFloat(String(v || '').replace(',', '.')); return isNaN(x) || x < 0 || x > 9 ? null : x; };
 const khoaNhap = (ma) => 'plb:cham:' + ma;
 /** replaceChildren nhận cả mảng / null như h() */
@@ -106,7 +109,7 @@ async function moCham(maBai) {
   const viet = (dl.bai && dl.bai.viet) || [];
   viet.forEach((v) => { C.nx[v.so] = (nhap && nhap.nx && nhap.nx[v.so]) || v.nx || []; });
   C.htmlBai = Object.fromEntries(viet.map((v) => [v.so, (nhap && nhap.htmlBai && nhap.htmlBai[v.so]) || v.chua || null]));
-  C.diem = (nhap && nhap.diem) || (cu.de ? Object.fromEntries(cu.de.map((x) => [x.so, { band: x.band, tc: (x.tieuChi || []).map((t) => t.diem) }])) : cu.tieuChi ? { S: { band: cu.band, tc: cu.tieuChi.map((t) => t.diem) } } : {});
+  C.diem = (nhap && nhap.diem) || (cu.de ? Object.fromEntries(cu.de.map((x) => [x.so, { band: x.band, cau: Object.fromEntries((x.cau || []).map((c) => [c.n, c.diem])), tc: (x.tieuChi || []).map((t) => t.diem) }])) : cu.tieuChi ? { S: { band: cu.band, tc: cu.tieuChi.map((t) => t.diem) } } : {});
   C.nhanXet = nhap ? nhap.nhanXet : dl.nhan_xet || '';
   C.gopY = (nhap && nhap.gopY) || cu.gopY || {};
   veCham();
@@ -161,7 +164,7 @@ function veBaiWriting() {
   T.nutNx = nutNx; T.bai = bai;
   if (!T.ngheChon) { T.ngheChon = true; document.addEventListener('selectionchange', hienNutNx); }
   dat(trai, 
-    h('details', { class: 'de-goc' }, h('summary', null, 'Đề bài: ' + (x.phan || '') + (x.tieuDe ? ' · ' + x.tieuDe : '')), h('div', { class: 'thi-chu', style: 'font-size:15px' }, veNoiDungDe(dl.de, x.noiDung || []))),
+    h('details', { class: 'de-goc' }, h('summary', null, 'Đề bài: ' + (x.phan || '') + (x.tieuDe ? ' · ' + x.tieuDe : '')), h('div', { class: 'thi-chu', style: 'font-size:15px' }, veNoiDungDe(dl.de, x.noiDung || []), laNgan(x) ? x.cau.map((c) => [h('b', null, 'Câu ' + c.n), veNoiDungDe(dl.de, c.khoi || [])]) : null)),
     bai, nutNx, h('div', { id: 'ds-nx' }));
   veDsNx(v.so);
 }
@@ -265,8 +268,17 @@ function vePhai() {
   const tinhTong = () => {
     let band = null, cong = null;
     if (C.laW) {
-      const ds = dsDe.map((x) => ({ x, b: soBand((C.diem[x.so] || {}).band) })).filter((y) => y.b != null);
-      if (ds.length === dsDe.length && ds.length) {
+      const essay = dsDe.filter((x) => !laNgan(x)), cauDs = dsDe.filter(laNgan).flatMap((x) => x.cau.map((c) => ((C.diem[x.so] || {}).cau || {})[c.n]));
+      const ds = essay.map((x) => ({ x, b: soBand((C.diem[x.so] || {}).band) })).filter((y) => y.b != null);
+      C.diemCau = cauDs.length ? { co: cauDs.filter((v) => v != null).length, tong: cauDs.length, dung: cauDs.reduce((s, v) => s + (v || 0), 0) } : null;
+      if (!essay.length) { // cả bài là bài viết ngắn: điểm = số câu đúng, không tính band
+        const c = C.diemCau, nl = dl.de.khoa === 'Nhóm lửa';
+        C.tong = null; C.diemNgan = c.co === c.tong ? (nl ? Math.round(c.dung / c.tong * 100) / 10 + '/10' : c.dung + '/' + c.tong) : null;
+        tongEl.replaceChildren(h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap' },
+          h('span', { style: 'font-size:14px' }, c.co === c.tong ? 'Điểm cả bài' + (nl ? ' (thang 10)' : '') : 'Đã chấm ' + c.co + '/' + c.tong + ' câu'), h('b', { class: 'so', style: 'font-size:32px;color:var(--w)' }, C.diemNgan || '—')));
+        return;
+      }
+      if (ds.length === essay.length) {
         const tg = (y) => (y.x.phan === 'Task 2' ? 2 : 1);
         const tb = ds.reduce((s, y) => s + y.b * tg(y), 0) / ds.reduce((s, y) => s + tg(y), 0);
         band = lamTronXuong(tb);
@@ -285,11 +297,22 @@ function vePhai() {
       h('div', { class: 'luoi-diem' }, tieuChi.map((t, i) => [h('span', null, t), o(d.tc[i], ten + ' · ' + t, (v) => { d.tc[i] = v; })]),
         h('b', null, 'Band ' + ten), o(d.band, 'Band ' + ten, (v) => { d.band = v; }, true)));
   };
+  /** Bài viết ngắn: mỗi câu ba nút, không nhập band */
+  const oCauNgan = (x) => {
+    const d = C.diem[x.so] || (C.diem[x.so] = { band: '', tc: [] }); d.cau = d.cau || {};
+    return h('fieldset', { class: 'the-diem' }, h('legend', null, 'Đề ' + x.so + (x.tieuDe ? ' · ' + x.tieuDe : '')),
+      x.cau.map((c) => {
+        const nut = MUC_CAU.map(([gt, chu]) => h('button', { type: 'button', 'aria-pressed': String(d.cau[c.n] === gt), onclick: () => {
+          d.cau[c.n] = gt; nut.forEach((b, i) => b.setAttribute('aria-pressed', String(MUC_CAU[i][0] === gt))); tinhTong(); luuNhapCham(); daLuu();
+        } }, chu));
+        return h('div', { class: 'cham-cau' }, h('b', null, 'Câu ' + c.n), h('div', { class: 'loc', role: 'group', 'aria-label': 'Đề ' + x.so + ' câu ' + c.n }, nut));
+      }));
+  };
   const nx = oSoan(C.nhanXet, (html) => { C.nhanXet = html; luuNhapCham(); daLuu(); }, 'Nhận xét chung');
   nx.id = 'nx-chung';
   const nutTra = h('button', { class: 'nut chinh', type: 'button', style: 'flex:1;min-height:48px', onclick: tra }, dl.trang_thai === 'Đã chấm' ? 'Lưu & trả lại bài' : 'Lưu & trả bài');
   dat(phai, goiY,
-    C.laW ? dsDe.map((x) => oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
+    C.laW ? dsDe.map((x) => laNgan(x) ? oCauNgan(x) : oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
     tongEl,
     h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b', null, 'Nhận xét chung'), nx, h('span', { class: 'phu', style: 'font-size:12px' }, 'Dán được từ Google Docs / Word: giữ in đậm, nghiêng, gạch đầu dòng. Ctrl+B / I / U để định dạng.')),
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra),
@@ -303,20 +326,21 @@ async function tra() {
   layDuLieu();
   // kiểm điểm
   const thieu = [];
-  if (C.laW) dsDe.forEach((x) => { if (soBand((C.diem[x.so] || {}).band) == null) thieu.push('band ' + (x.phan || 'Đề ' + x.so)); });
+  if (C.laW) dsDe.forEach((x) => { if (laNgan(x)) { const ch = x.cau.filter((c) => ((C.diem[x.so] || {}).cau || {})[c.n] == null); if (ch.length) thieu.push('Đề ' + x.so + ' câu ' + ch.map((c) => c.n).join(', ')); } else if (soBand((C.diem[x.so] || {}).band) == null) thieu.push('band ' + (x.phan || 'Đề ' + x.so)); });
   else if (soBand((C.diem.S || {}).band) == null) thieu.push('band Speaking');
-  if (thieu.length) return bao('Thầy chưa nhập ' + thieu.join(', ') + ' (số từ 0 đến 9).', 6);
-  const ok = await hoi({ tieuDe: 'Trả bài cho ' + (C.b.ho_ten || 'học viên') + '?', noiDung: 'Band ' + dl.loai + ': ' + C.tong.toFixed(1) + '. Học viên sẽ thấy điểm, phần chữa và nhận xét.', co: 'Trả bài' });
+  if (thieu.length) return bao('Thầy chưa chấm ' + thieu.join(', ') + (thieu.some((x) => /^band/.test(x)) ? ' (band từ 0 đến 9).' : '.'), 6);
+  const diemHS = C.laW && dsDe.every(laNgan) ? C.diemNgan : C.tong.toFixed(1);
+  const ok = await hoi({ tieuDe: 'Trả bài cho ' + (C.b.ho_ten || 'học viên') + '?', noiDung: (diemHS.includes('/') ? 'Điểm: ' : 'Band ' + dl.loai + ': ') + diemHS + '. Học viên sẽ thấy điểm, phần chữa và nhận xét.', co: 'Trả bài' });
   if (!ok) return;
   const tc = (d, ten) => ten.map((t, i) => ({ ten: t, diem: (d.tc || [])[i] || '' })).filter((y) => y.diem);
   let traLoi = dl.bai, ct;
   if (C.laW) {
     traLoi = { ...dl.bai, viet: (dl.bai.viet || []).map((v) => ({ ...v, chua: C.htmlBai[v.so] || undefined, nx: (C.nx[v.so] || []).filter((n) => n.html && n.html.replace(/<[^>]*>/g, '').trim()) })) };
-    ct = { band: C.tong.toFixed(1), de: dsDe.map((x) => ({ so: x.so, phan: x.phan, band: soBand(C.diem[x.so].band).toFixed(1), tieuChi: tc(C.diem[x.so], TIEU_CHI[x.phan] || TIEU_CHI['Task 2']) })) };
+    ct = { band: diemHS, de: dsDe.map((x) => laNgan(x) ? { so: x.so, phan: x.phan, cau: x.cau.map((c) => ({ n: c.n, diem: C.diem[x.so].cau[c.n] })) } : ({ so: x.so, phan: x.phan, band: soBand(C.diem[x.so].band).toFixed(1), tieuChi: tc(C.diem[x.so], TIEU_CHI[x.phan] || TIEU_CHI['Task 2']) })) };
   } else ct = { band: C.tong.toFixed(1), tieuChi: tc(C.diem.S, TIEU_CHI.Speaking), gopY: C.gopY };
   cho(true, 'Đang trả bài…');
   try {
-    const r = await traBai(C.maBai, { tra_loi: traLoi, chi_tiet_diem: ct, diem: C.tong.toFixed(1), nhan_xet: C.nhanXet || '', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(), da_xem: false });
+    const r = await traBai(C.maBai, { tra_loi: traLoi, chi_tiet_diem: ct, diem: diemHS, nhan_xet: C.nhanXet || '', trang_thai: 'Đã chấm', cham_luc: new Date().toISOString(), da_xem: false });
     if (!r || !r.length) throw new Error('Máy chủ không cho lưu. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.');
     C.daTra = true;
     try { localStorage.removeItem(khoaNhap(C.maBai)); } catch (e) { }
