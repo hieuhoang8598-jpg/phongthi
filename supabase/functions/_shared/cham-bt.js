@@ -73,6 +73,10 @@ export function chamCau(it, a) {
   return r;
 }
 
+/** Bài viết ngắn (mức Apply): web không chấm đúng sai, chỉ nhận khi đủ số từ. it.lim = số từ tối thiểu thầy ghi, không ghi thì 20. */
+export const demTuViet = (s) => (String(s || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
+export const tuToiThieu = (it) => it.lim || 20;
+
 /** Câu web tự chấm được (Viết / Ghi âm do thầy chấm) */
 export const tuCham = (it) => it.t !== 'write' && it.t !== 'speak';
 

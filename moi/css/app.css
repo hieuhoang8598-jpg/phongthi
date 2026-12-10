@@ -822,6 +822,9 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .ep-doan.dung { background: var(--ok-nhat); border-bottom: 2px solid var(--ok); }
 .ep-doan.sai { background: var(--sai-nhat); border-bottom: 2px solid var(--sai); text-decoration: line-through; }
 .ep-viet { width: 100%; box-sizing: border-box; border: 2px solid var(--ke); border-radius: var(--bo-2); padding: 12px 14px; font-size: 18px; background: var(--nen); resize: vertical; }
+.ep-viet.dai { min-height: 220px; line-height: 1.6; }
+.ep-de-viet { font-size: 18px; line-height: 1.65; white-space: pre-line; }
+.ep-dem-tu { margin: -4px 0 0; font-variant-numeric: tabular-nums; }
 .ep-kq { border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--ke); background: var(--nen); }
 .ep-kq.dung { background: var(--ok-nhat); border-color: #BFE5D0; }
 .ep-kq-tieu { margin: 0; display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 17px; }
