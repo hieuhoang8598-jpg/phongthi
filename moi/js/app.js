@@ -19,8 +19,11 @@ import { veExtra, moLuyen, moOnTap } from './extra.js';
 const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null };
 const goc = document.getElementById('app');
 
+// Menu 3 mục (thầy chốt 10/12/2026); mục có trang con thì hiện thêm một hàng tab ngay dưới thanh trên.
 const TRANG = [
-  ['#/hom-nay', 'Today'], ['#/kho-de', 'Test bank'], ['#/extra', 'Extra practice'], ['#/tien-trinh', 'Learning progress'], ['#/lop', 'Class'], ['#/hoc-lieu', 'Materials'],
+  { href: '#/hom-nay', chu: 'Today', con: [['#/hom-nay', 'Today']] },
+  { href: '#/kho-de', chu: 'Materials', con: [['#/kho-de', 'Test bank'], ['#/extra', 'Extra practice'], ['#/hoc-lieu', 'In-class materials']] },
+  { href: '#/tien-trinh', chu: 'Learning progress', con: [['#/tien-trinh', 'Individual'], ['#/lop', 'Class']] },
 ];
 
 /* ---------- Đăng nhập ---------- */
@@ -63,6 +66,7 @@ function veDangNhap(loi) {
 /* ---------- Khung sau khi đăng nhập ---------- */
 function thanhTren() {
   const hien = location.hash.split('/').slice(0, 2).join('/') || '#/hom-nay';
+  const muc = TRANG.find((t) => t.con.some(([href]) => href === hien)) || TRANG[0];
   const chonKhoa = S.hs.khoa.length > 1 ? h('label', { style: 'display:flex;align-items:center;gap:6px;font-size:13px' },
     h('span', { style: 'width:10px;height:10px;border-radius:999px;background:' + MAU_KHOA[S.khoa] }),
     h('select', { 'aria-label': 'Khóa học', style: 'min-height:40px;border:1px solid var(--ke);border-radius:999px;padding:0 12px;background:#fff',
@@ -70,12 +74,14 @@ function thanhTren() {
       S.hs.khoa.map((k) => h('option', { value: k, selected: k === S.khoa }, k)))) : null;
   return h('header', { class: 'thanh-tren' }, h('div', { class: 'khung' },
     h('a', { href: '#/hom-nay', 'aria-label': 'Trang chủ' }, h('img', { src: 'img/logo-ngang_nen-sang.png', alt: 'Lớp thầy Hiếu' })),
-    h('nav', { class: 'menu', 'aria-label': 'Mục chính' }, TRANG.map(([href, chu]) => h('a', { href, 'aria-current': href === hien ? 'page' : null }, chu))),
+    h('nav', { class: 'menu', 'aria-label': 'Mục chính' }, TRANG.map((t) => h('a', { href: t.href, 'aria-current': t === muc ? 'page' : null }, t.chu))),
     chonKhoa,
     h('button', { class: 'ai', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': 'Hồ sơ của em: ' + S.hs.hoTen + ', ' + S.lua.ten + ', ' + S.lua.cui + ' củi',
       onclick: () => moHoSo(S, veTrang) },
       avatarLua({ hoTen: S.hs.hoTen, anh: S.hs.anh, cap: S.lua.cap, phanTram: S.lua.phanTram, kichThuoc: 46 }),
-      h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, S.lua.ten + ' · ' + S.lua.cui + ' củi')))));
+      h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, S.lua.ten + ' · ' + S.lua.cui + ' củi')))),
+    muc.con.length > 1 ? h('nav', { class: 'menu-con', 'aria-label': muc.chu }, h('div', { class: 'khung' },
+      muc.con.map(([href, chu]) => h('a', { href, 'aria-current': href === hien ? 'page' : null }, chu)))) : null);
 }
 
 function deTheoMa(ma) {
