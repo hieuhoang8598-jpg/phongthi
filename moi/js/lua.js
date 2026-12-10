@@ -23,7 +23,11 @@ export function cuiBai(b) {
 export function tinhLua(baiNop, luyen = [], bayGio = new Date()) {
   const theoTuan = new Map();
   let cui = cuiLuyen(luyen, LUA.CUI_LUYEN, LUA.CUI_LUYEN_NGAY);
+  // Bài tập ngắn nộp xong là thấy đáp án, nên làm lại cùng một bài không được thêm củi / tính thêm vào chuỗi tuần
+  const lanDau = {};
+  baiNop.forEach((b) => { if (b.loai === 'Bài tập' && b.deId && !(lanDau[b.deId] && lanDau[b.deId].nopLuc <= b.nopLuc)) lanDau[b.deId] = b; });
   baiNop.forEach((b) => {
+    if (b.loai === 'Bài tập' && b.deId && lanDau[b.deId] !== b) return;
     cui += cuiBai(b);
     const t = maTuan(b.nopLuc);
     theoTuan.set(t, (theoTuan.get(t) || 0) + 1);

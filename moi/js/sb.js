@@ -204,6 +204,9 @@ export async function taiDeBT(id) {
 export const nopBaiNL = (deId, pv, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop', de_id: deId, pv, tra_loi: traLoi, giay_lam: giayLam });
 export const xemBaiNL = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
 
+/** Nộp bài tập về nhà ngắn (chấm ngay) → kết quả giống khi xem lại */
+export const nopBaiBT = (deId, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop_bt', de_id: deId, tra_loi: traLoi, giay_lam: giayLam });
+
 /* ---------- Writing / Speaking ---------- */
 /** Đề W/S đầy đủ (phần học viên xem) */
 export async function taiDeWS(id) {

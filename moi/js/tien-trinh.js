@@ -61,7 +61,7 @@ function veBaiVeNha(S, than) {
       o('Bài tự luyện thêm', String(tuLuyen), h('span', null, 'ở Kho đề luyện tập')),
       o('Chờ thầy chấm', String(choCham.length), h('span', null, choCham[0] ? tenBai(choCham[0]) : 'Không có bài nào'))),
     h('div', { class: 'tt-hai' }, bieuDoBand(S, trongKy), dangCau(trongKy)),
-    wsGanDay(trongKy),
+    wsGanDay(trongKy) || '',
     danhSach(trongKy, than, S),
     h('p', { class: 'ht-ghi' }, 'Điểm bài về nhà giúp em theo dõi việc luyện tập hằng ngày. Điểm ở tab ', h('a', { href: '#/tien-trinh/hanh-trinh' }, 'Personal Growth'), ' chỉ đổi khi thầy đánh giá trực tiếp.'));
 }
@@ -153,7 +153,7 @@ function danhSach(ds, than, S) {
         h('td', null, h('span', { class: 'ky-nang-nho ' + chuKyNang(b.loai) }, chuKyNang(b.loai)), ' ', tenBai(b)),
         h('td', { class: 'phu' }, loai(b)),
         h('td', null, ketQua(b)),
-        h('td', { style: 'text-align:right' }, b.loai === 'Bài tập' || b.loai === 'Kỹ năng' ? null : h('a', { href: '#/ket-qua/' + encodeURIComponent(b.maBai) }, b.loai === 'Speaking' ? 'Nghe lại' : 'Xem lại')))))))
+        h('td', { style: 'text-align:right' }, (b.loai === 'Bài tập' && !b.deId) || b.loai === 'Kỹ năng' ? null : h('a', { href: '#/ket-qua/' + encodeURIComponent(b.maBai) }, b.loai === 'Speaking' ? 'Nghe lại' : 'Xem lại')))))))
       : h('p', { class: 'trong' }, 'Chưa có bài nào trong khoảng này.'),
     hien.length > soDong ? h('button', { class: 'nut', type: 'button', style: 'align-self:center', onclick: () => { soDong += 30; veBaiVeNha(S, than); } }, 'Xem thêm ' + Math.min(30, hien.length - soDong) + ' bài cũ hơn') : null);
 }

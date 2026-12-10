@@ -114,3 +114,28 @@ export function chamTu(w, kieu, a) {
   if (dung) { r.trangThai = 'dung'; r.diem = 1; }
   return r;
 }
+
+/**
+ * Chấm cả bài tập về nhà (mọi Ex, nộp một lần). traLoi: { "<Ex>": { "<câu>": câu trả lời } }
+ * → { diem, dung, tong, daLam, muc: [{ so, dung, tong, cau: { "<câu>": kết quả chamCau + boTrong } }] }
+ */
+export function chamBai(bt, traLoi) {
+  const coLam = (x) => (Array.isArray(x) ? x.some((y) => norm(y)) : x && typeof x === 'object' ? (x.seg != null && x.seg !== '') || !!norm(x.fix) : x != null && norm(x) !== '');
+  let diem = 0, dung = 0, tong = 0, daLam = 0;
+  const muc = bt.muc.map((m) => {
+    const tl = (traLoi && typeof traLoi === 'object' && traLoi[m.so]) || {}, cau = {};
+    let d = 0, t = 0;
+    m.cau.filter(tuCham).forEach((it) => {
+      const a = tl[it.n] === undefined ? null : tl[it.n], lam = coLam(a);
+      // câu Điền có đáp án "không dùng từ nào": để trống cũng là câu trả lời, nên vẫn chấm
+      const k = chamCau(it, a);
+      if (!lam && k.trangThai !== 'dung') k.boTrong = true;
+      if (lam) daLam++;
+      cau[it.n] = k; t++; diem += k.diem / (it.pts || 1);
+      if (k.trangThai === 'dung') d++;
+    });
+    dung += d; tong += t;
+    return { so: m.so, dung: d, tong: t, cau };
+  });
+  return { diem: Math.round(diem * 10) / 10, dung, tong, daLam, muc };
+}

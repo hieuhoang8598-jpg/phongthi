@@ -2,6 +2,7 @@
 import { h } from './giao-dien.js';
 import { xemBaiNL } from './sb.js';
 import { moXemLai } from './lam-nl.js';
+import { veKetQuaBT } from './lam-bt.js';
 import { veKetQuaWS, htmlAnToan } from './ket-qua-ws.js';
 
 const vuaNop = new Map(); // ma_bai → kết quả máy chủ vừa trả khi nộp (khỏi tải lại)
@@ -22,6 +23,7 @@ export async function veKetQua(S, maBai, goc) {
   }
   if (dl.cu) return veBaiCu(dl, goc);
   if (dl.loai === 'Writing' || dl.loai === 'Speaking') return veKetQuaWS(S, dl, goc, cuiVuaNop.get(maBai));
+  if (dl.loai === 'Bài tập' && dl.de) return veKetQuaBT(S, dl, goc, cuiVuaNop.get(maBai));
   if (!dl.de) {
     goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'loi' }, 'Chưa mở lại được đề của bài này. Em báo thầy nhé.'), h('a', { href: '#/hom-nay' }, '← Về trang Hôm nay')));
     return;

@@ -1,15 +1,18 @@
-// Đọc file Word bài tập ngắn (Ngữ pháp · Extra practice) theo khuôn Mau_6_Grammar.docx (thầy chốt 09/12/2026).
+// Đọc file Word bài tập ngắn theo khuôn Mau_6_Grammar.docx (thầy chốt 09/12/2026). Hai loại, phân biệt bằng mã bài:
+//  · mã G-<chủ điểm>-<số>: Ngữ pháp của Extra practice (chấm ngay từng câu, 3 mức)
+//  · mã khác (VD TL-W01-HW): bài tập về nhà, chia Ex 1, Ex 2…, làm hết rồi nộp một lần (10/12/2026)
 //
 //  # G-ART-01 Mạo từ cơ bản – Grammar          (Heading 1: mã + tên + "– Grammar")
 //  Chủ điểm: Mạo từ                             (Extra practice bắt buộc; mã G-ART-… cũng đủ)
 //  Khóa gợi ý: Thắp lửa                         (tùy chọn)
 //  ## Mức 1 – Understand / Mức 2 – Use / Mức 3 – Apply   (bài về nhà: "Ex 1 – …" cũng được)
+//  Dòng chữ ngay dưới tiêu đề Ex, trước câu 1 = hướng dẫn của Ex (học viên thấy ở đầu Ex)
 //  1. (Trắc nghiệm) She is ___ honest girl. A. a · B. an · C. the
 //  1. (Nối) Câu hướng dẫn  + ngay dưới: bảng 2 cột xếp đúng cặp (dòng đầu in đậm = tiêu đề)
 //  ## Đáp án (giáo viên)
 //  ### Mức 1   + bảng: # | Đáp án | Chấp nhận thêm | Giải thích
 //
-// Kết quả: { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe, tenChuDe, khoaGoiY, muc: [{ so, ten, cau: [mục] }], soCau, loi: [] }
+// Kết quả: { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe, tenChuDe, khoaGoiY, muc: [{ so, ten, hd, cau: [mục] }], soCau, loi: [], veNha }
 // Mỗi mục câu giống hệt cách Apps Script cũ lưu bài tập Excel (03-kho-de.gs parseItem_), để dùng chung cách chấm.
 import { maChuDe, chuDeTheoMa, MUC } from '../ngu-phap.js';
 
@@ -33,10 +36,11 @@ const DANG = {
 export const TEN_DANG = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', fill: 'Điền từ', order: 'Sắp xếp', match: 'Nối', error: 'Tìm lỗi', rewrite: 'Viết lại câu', write: 'Viết', speak: 'Ghi âm' };
 const RONG = /^(ø|Ø|∅|\(bỏ\)|\(bo\)|bỏ|-|–|—)$/i; // "không dùng từ nào" / "xóa phần này"
 
-/** File này có phải bài tập Grammar không (Heading 1 kết thúc bằng "– Grammar") */
+const RE_DUOI = /\s*[–—-]\s*(Grammar|Ngữ pháp|Homework|Bài tập)\s*$/i;
+/** File này có phải bài tập ngắn không (Heading 1 kết thúc bằng "– Grammar" hoặc "– Homework") */
 export function laFileBT(els) {
   const h1 = els.find((e) => e.k === 'h1');
-  return !!h1 && /[–—-]\s*(Grammar|Ngữ pháp)\s*$/i.test(h1.t);
+  return !!h1 && RE_DUOI.test(h1.t);
 }
 
 /** Tách "A. a · B. an · C. the" ra khỏi câu hỏi → [câu, [lựa chọn]] */
@@ -56,10 +60,11 @@ const cacCau = (s) => String(s).split(/\n|\s+\/\s+/).map(sach).filter(Boolean); 
 export function docBaiTap(els) {
   const loi = [];
   const h1 = els.find((e) => e.k === 'h1');
-  const tieuDe = sach(h1 ? h1.t : '').replace(/\s*[–—-]\s*(Grammar|Ngữ pháp)\s*$/i, '');
+  const tieuDe = sach(h1 ? h1.t : '').replace(RE_DUOI, '');
   const ma = (tieuDe.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)/) || [])[1] || '';
   const ten = sach(tieuDe.slice(ma.length)) || ma;
-  const kq = { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe: '', tenChuDe: '', khoaGoiY: '', muc: [], soCau: 0, loi };
+  const kq = { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe: '', tenChuDe: '', khoaGoiY: '', muc: [], soCau: 0, loi, veNha: !/^G-/i.test(ma) };
+  const M = kq.veNha ? 'Ex ' : 'Mức ';
 
   // 1) chia phần: trước mức đầu tiên (thông tin) · các mức · đáp án
   let vung = 'dau', muc = null, mucDA = null, cauCuoi = null;
@@ -68,16 +73,18 @@ export function docBaiTap(els) {
     const m = t.match(/^(?:Mức|Muc|Level|Ex|Bài|Phần)\s*(\d+)\s*[–—:.-]?\s*(.*)$/i);
     if (!m) return null;
     const so = Number(m[1]);
-    return { so, ten: sach(m[2]) || MUC[so - 1] || ('Mức ' + so) };
+    return { so, ten: sach(m[2]) || (kq.veNha ? '' : MUC[so - 1] || ('Mức ' + so)) };
   };
   for (const e of els) {
     if (e.k === 'h1') continue;
     if (e.k === 'h2') {
       if (/^Đáp án|^Dap an|^Answer/i.test(e.t)) { vung = 'da'; mucDA = null; cauCuoi = null; continue; }
       const mm = moMuc(e.t);
-      if (vung === 'da') { mucDA = mm ? mm.so : null; if (!mm) loi.push('Tiêu đề "' + e.t + '" trong phần Đáp án phải là "Mức 1", "Mức 2"…'); continue; }
-      if (mm) { muc = { so: mm.so, ten: mm.ten, cau: [] }; kq.muc.push(muc); vung = 'muc'; cauCuoi = null; continue; }
-      loi.push('Tiêu đề "' + e.t + '" không phải "Mức <số> – …", web bỏ qua phần này.');
+      if (vung === 'da') { mucDA = mm ? mm.so : null; if (!mm) loi.push('Tiêu đề "' + e.t + '" trong phần Đáp án phải là "' + M + '1", "' + M + '2"…'); continue; }
+      if (mm) { if (kq.muc.some((x) => x.so === mm.so)) loi.push('Có hai phần cùng số ' + M + mm.so + ', thầy đánh số lại nhé.');
+        muc = { so: mm.so, ten: mm.ten, hd: '', cau: [] }; kq.muc.push(muc); vung = 'muc'; cauCuoi = null; continue;
+      }
+      loi.push('Tiêu đề "' + e.t + '" không phải "' + M + '<số> – …", web bỏ qua phần này.');
       vung = 'bo'; continue;
     }
     if (vung === 'dau') {
@@ -100,8 +107,10 @@ export function docBaiTap(els) {
           cauCuoi = { n: muc.cau.length + 1, t: dang || '', q: mD ? sach(mD[2]) : t2, bang: null, dangGoc: mD ? mD[1] : '' };
           muc.cau.push(cauCuoi);
         } else if (cauCuoi && !cauCuoi.bang) cauCuoi.q = sach(cauCuoi.q + '\n' + t); // dòng xuống thêm của câu (VD các lựa chọn ở dòng riêng)
+        else if (!cauCuoi) muc.hd = muc.hd ? muc.hd + '\n' + t : t; // hướng dẫn của Ex, trước câu 1
         continue;
       }
+      if (e.k === 'hint' && kq.veNha && !cauCuoi) { const t = sach(e.t); if (t) muc.hd = muc.hd ? muc.hd + '\n' + t : t; continue; } // khung hướng dẫn 1 ô
       if (e.k === 'tbl' && cauCuoi) { cauCuoi.bang = e.rows; continue; }
       if (e.k === 'img' && cauCuoi) { cauCuoi.img = e.src; continue; }
       continue;
@@ -112,9 +121,9 @@ export function docBaiTap(els) {
       const dau = rows[0].map((x) => khoa(x));
       const cot = (re) => dau.findIndex((x) => re.test(x));
       const cSo = Math.max(0, cot(/^(#|so|cau|stt|no)/)), cDA = cot(/^dap an|^answer/), cThem = cot(/^chap nhan|^accept/), cGT = cot(/^giai thich|^explain/);
-      if (cDA < 0) { loi.push('Bảng đáp án ' + (mucDA ? 'Mức ' + mucDA : '') + ' thiếu cột "Đáp án".'); continue; }
+      if (cDA < 0) { loi.push('Bảng đáp án ' + (mucDA ? M + mucDA : '') + ' thiếu cột "Đáp án".'); continue; }
       const so = mucDA || (kq.muc.length === 1 ? kq.muc[0].so : null);
-      if (!so) { loi.push('Bảng đáp án chưa có tiêu đề "Mức …" ở trên.'); continue; }
+      if (!so) { loi.push('Bảng đáp án chưa có tiêu đề "' + M + '…" ở trên.'); continue; }
       dapAn[so] = dapAn[so] || [];
       rows.slice(1).forEach((r) => {
         const n = parseInt(r[cSo], 10);
@@ -127,12 +136,13 @@ export function docBaiTap(els) {
   // 2) ghép đáp án vào từng câu
   kq.muc.forEach((m) => {
     const ds = dapAn[m.so] || [];
-    if (!ds.length && m.cau.length) loi.push('Mức ' + m.so + ': chưa có bảng đáp án.');
+    if (!ds.length && m.cau.length) loi.push(M + m.so + ': chưa có bảng đáp án.');
     m.cau = m.cau.map((c) => {
-      const tenCau = 'Mức ' + m.so + ' câu ' + c.n + ': ';
+      const tenCau = M + m.so + ' câu ' + c.n + ': ';
       const it = { n: c.n, t: c.t, q: c.q, pts: 1 };
-      if (c.img) loi.push(tenCau + 'có ảnh, web chưa hiện ảnh trong bài Grammar nên bỏ qua ảnh này.');
+      if (c.img) loi.push(tenCau + 'có ảnh, web chưa hiện ảnh trong bài tập ngắn nên bỏ qua ảnh này.');
       if (!c.t) { loi.push(tenCau + 'đầu câu thiếu dạng trong ngoặc, VD (Trắc nghiệm), (Điền), (Tìm lỗi).' + (c.dangGoc ? ' Web không hiểu "(' + c.dangGoc + ')".' : '')); return null; }
+      if (kq.veNha && (c.t === 'write' || c.t === 'speak')) { loi.push(tenCau + 'dạng (' + c.dangGoc + ') cần thầy chấm, bài tập tự chấm chưa nhận. Thầy chuyển câu này sang file bài viết ngắn (– Writing) nhé.'); return null; }
       const da = ds.find((x) => x.n === c.n);
       if (da && da.gt) it.exp = da.gt;
       try {
@@ -140,7 +150,7 @@ export function docBaiTap(els) {
       } catch (e) { loi.push(tenCau + e.message); return null; }
       return it;
     }).filter(Boolean);
-    ds.filter((x) => !m.cau.some((c) => c.n === x.n)).forEach((x) => { if (x.n > m.cau.length) loi.push('Mức ' + m.so + ': bảng đáp án có câu ' + x.n + ' nhưng phần câu hỏi không có.'); });
+    ds.filter((x) => !m.cau.some((c) => c.n === x.n)).forEach((x) => { if (x.n > m.cau.length) loi.push(M + m.so + ': bảng đáp án có câu ' + x.n + ' nhưng phần câu hỏi không có.'); });
   });
   kq.muc = kq.muc.filter((m) => m.cau.length);
   kq.soCau = kq.muc.reduce((s, m) => s + m.cau.length, 0);
@@ -221,8 +231,10 @@ function docMot(it, c, da) {
 export function congKhaiBT(bt) {
   const tron = (a) => { const b = a.slice(); for (let lan = 0; lan < 4; lan++) { for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } if (b.join('\u0001') !== a.join('\u0001')) break; } return b; };
   return {
-    ma: bt.ma, ten: bt.ten, loai: bt.loai, mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe,
-    muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, cau: m.cau.map((it) => {
+    ma: bt.ma, ten: bt.ten, loai: bt.loai, mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, ...(bt.veNha ? { veNha: true } : {}),
+    // cả bài có câu đáp án "không dùng từ nào" → web nhắc chung, không chỉ đích danh câu nào
+    coRong: bt.muc.some((m) => m.cau.some((it) => it.t === 'fill' && it.ans.some((a) => a.includes('')))),
+    muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, ...(m.hd ? { hd: m.hd } : {}), cau: m.cau.map((it) => {
       const p = { n: it.n, t: it.t, q: it.q };
       if (it.t === 'mcq' || it.t === 'tf') p.opts = it.opts;
       if (it.t === 'fill') p.soCho = it.ans.length;
@@ -236,5 +248,5 @@ export function congKhaiBT(bt) {
 }
 
 /** Tóm tắt (danh sách đề đọc phần này, không tải cả đề) */
-export const tomTatBT = (bt) => ({ mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, khoaGoiY: bt.khoaGoiY,
+export const tomTatBT = (bt) => ({ mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, khoaGoiY: bt.khoaGoiY, ...(bt.veNha ? { veNha: true } : {}),
   muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, soCau: m.cau.length, dang: [...new Set(m.cau.map((c) => c.t))] })) });

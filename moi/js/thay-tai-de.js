@@ -10,12 +10,12 @@ const MAU = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writ
 
 /** Mở khung tải đề lên trong `noi`; xong việc gọi `xong()` để tải lại danh sách đề */
 export function moTaiDe(noi, xong) {
-  const T = { de: [], mp3: [], khoa: KHOA_HOC.slice(), nhom: 'Practice', ghiDe: false, dangLuu: false, bang: null };
+  const T = { de: [], mp3: [], khoa: KHOA_HOC.slice(), nhom: 'Practice', tuChon: { khoa: false, nhom: false }, ghiDe: false, dangLuu: false, bang: null };
   const ds = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const nhap = h('input', { type: 'file', multiple: true, accept: '.docx,.mp3,.m4a,.wav,audio/*', hidden: true, onchange: (e) => { them(e.target.files); e.target.value = ''; } });
   const vung = h('label', { class: 'tai-de-vung', tabindex: '0', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nhap.click(); } } },
     nhap, h('b', null, 'Kéo thả file vào đây, hoặc bấm để chọn'),
-    h('span', { class: 'phu' }, 'File Word .docx (đề Reading / Listening Full test, Writing, Speaking, bài Grammar / Từ vựng cho Extra practice). Đề Listening: kéo kèm file mp3.'));
+    h('span', { class: 'phu' }, 'File Word .docx (đề Reading / Listening Full test, Writing, Speaking, bài tập về nhà ngắn, bài Grammar / Từ vựng cho Extra practice). Đề Listening: kéo kèm file mp3.'));
   ['dragenter', 'dragover'].forEach((ev) => vung.addEventListener(ev, (e) => { e.preventDefault(); vung.classList.add('dang-keo'); }));
   ['dragleave', 'drop'].forEach((ev) => vung.addEventListener(ev, (e) => { e.preventDefault(); vung.classList.remove('dang-keo'); }));
   vung.addEventListener('drop', (e) => them(e.dataTransfer.files));
@@ -23,13 +23,35 @@ export function moTaiDe(noi, xong) {
   const nutLuu = h('button', { class: 'nut chinh', type: 'button', disabled: true, onclick: () => luuHet() }, 'Lưu đề');
   const chonKhoa = h('div', { class: 'loc', role: 'group', 'aria-label': 'Dùng cho khóa' }, KHOA_HOC.map((k) =>
     h('button', { type: 'button', 'aria-pressed': 'true', onclick: (e) => {
+      T.tuChon.khoa = true;
       const co = T.khoa.includes(k); T.khoa = co ? T.khoa.filter((x) => x !== k) : KHOA_HOC.filter((x) => x === k || T.khoa.includes(x));
       e.currentTarget.setAttribute('aria-pressed', String(!co)); capNhat();
     } }, k)));
   const chonNhom = h('div', { class: 'loc', role: 'group', 'aria-label': 'Nhóm' }, ['Practice', 'Bài về nhà'].map((n) =>
     h('button', { type: 'button', 'aria-pressed': String(T.nhom === n), onclick: (e) => {
-      T.nhom = n; chonNhom.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget)));
+      T.tuChon.nhom = true; T.nhom = n; veChon();
     } }, n)));
+  const nhacChon = h('p', { class: 'phu', style: 'margin:0;font-size:13px', hidden: true });
+  function veChon() {
+    chonNhom.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === T.nhom)));
+    chonKhoa.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(T.khoa.includes(b.textContent))));
+  }
+  /** Mọi file đều là bài về nhà (mã có -HW) → tự chọn nhóm Bài về nhà + khóa theo mã (NL / TL / BC). Thầy đã tự bấm chọn thì không đổi nữa. */
+  function goiYChon() {
+    const ma = T.de.filter((d) => d.kq && !d.kq.chan && d.trangThai !== 'xong').map((d) => d.kq.ma.toUpperCase());
+    if (!ma.length) return;
+    const laHW = ma.every((m) => /-HW\d*$/.test(m));
+    const KHOA_MA = { NL: KHOA_HOC[0], TL: KHOA_HOC[1], BC: KHOA_HOC[2] };
+    const khoa = [...new Set(ma.map((m) => KHOA_MA[m.split('-')[0]] || ''))];
+    const motKhoa = laHW && khoa.length === 1 && khoa[0];
+    if (!T.tuChon.nhom) T.nhom = laHW ? 'Bài về nhà' : 'Practice';
+    if (!T.tuChon.khoa) T.khoa = motKhoa ? [motKhoa] : KHOA_HOC.slice();
+    const tron = !laHW && ma.some((m) => /-HW\d*$/.test(m)) && !(T.tuChon.nhom && T.tuChon.khoa); // vừa bài về nhà vừa đề luyện
+    nhacChon.hidden = !tron && (!laHW || (T.tuChon.nhom && T.tuChon.khoa));
+    nhacChon.className = tron ? 'canh-bao' : 'phu';
+    nhacChon.textContent = tron ? '⚠ Đang có cả bài về nhà (mã -HW) lẫn đề khác. Khóa và nhóm áp dụng cho mọi file, thầy nên tải riêng bài về nhà.' : 'Mã có -HW nên web chọn sẵn ' + T.nhom + (motKhoa ? ' · ' + T.khoa.join(', ') : '') + '. Thầy đổi lại được trước khi lưu.';
+    veChon();
+  }
   const oGhiDe = h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', onchange: (e) => { T.ghiDe = e.target.checked; } }),
     'Đề cùng mã đã có trên web thì thay bằng bản mới (bài nộp cũ vẫn giữ, đề được Mở lại)');
 
@@ -43,7 +65,7 @@ export function moTaiDe(noi, xong) {
       T.de = T.de.filter((d) => d.kq ? d.kq.file.name !== f.name : true);
       T.de.push(dong); capNhat();
       dong.kq = await docFileDe(f); dong.trangThai = dong.kq.chan ? 'chan' : 'san';
-      capNhat();
+      goiYChon(); capNhat();
     }
     capNhat();
   }
@@ -62,9 +84,9 @@ export function moTaiDe(noi, xong) {
         h('div', { style: 'flex:1;min-width:240px' },
           h('div', { style: 'display:flex;gap:8px;align-items:baseline;flex-wrap:wrap' },
             h('b', { style: 'font-size:18px' }, k.ma || k.file.name),
-            k.loai ? h('span', { style: 'font-weight:600;color:' + (MAU[k.loai] || 'inherit') }, k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? 'Từ vựng' : 'Grammar') + ' · Extra practice' + (k.tenChuDe ? ' · ' + k.tenChuDe : '') : k.loai) : null,
+            k.loai ? h('span', { style: 'font-weight:600;color:' + (MAU[k.loai] || 'inherit') }, k.veNha ? 'Bài tập tự chấm' : k.soCauNgan ? 'Writing · bài viết ngắn' : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? 'Từ vựng' : 'Grammar') + ' · Extra practice' + (k.tenChuDe ? ' · ' + k.tenChuDe : '') : k.loai) : null,
             k.ten ? h('span', null, k.ten) : null),
-          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? k.soCau + ' từ' : k.soPhan + ' mức · ' + k.soCau + ' câu') : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
+          h('div', { class: 'phu', style: 'font-size:14px;margin-top:2px' }, k.file.name + (k.chan ? '' : ' · ' + (k.loai === 'Writing' || k.loai === 'Speaking' ? k.soPhan + ' đề' + (k.soCauNgan ? ' · ' + k.soCauNgan + ' câu viết ngắn' : '') : k.loai === 'Bài tập' ? (k.mon === 'Vocabulary' ? k.soCau + ' từ' : k.soPhan + (k.veNha ? ' Ex · ' : ' mức · ') + k.soCau + ' câu') : k.soPhan + ' phần · ' + k.soCau + ' câu')))),
         tt,
         d.trangThai !== 'dangLuu' && d.trangThai !== 'xong' ? h('button', { type: 'button', class: 'nut nho', 'aria-label': 'Bỏ file ' + k.file.name, onclick: () => { T.de.splice(i, 1); capNhat(); } }, 'Bỏ') : null),
       k.chan ? h('p', { class: 'loi', style: 'margin:8px 0 0' }, k.chan) : null,
@@ -116,6 +138,7 @@ export function moTaiDe(noi, xong) {
     h('div', { style: 'display:flex;gap:24px;flex-wrap:wrap;align-items:center' },
       h('div', null, h('div', { class: 'phu', style: 'font-size:13px;margin-bottom:4px' }, 'Dùng cho khóa'), chonKhoa),
       h('div', null, h('div', { class: 'phu', style: 'font-size:13px;margin-bottom:4px' }, 'Nhóm'), chonNhom)),
+    nhacChon,
     oGhiDe, ds,
     h('div', { style: 'display:flex;gap:12px;align-items:center;flex-wrap:wrap' }, nutLuu,
       h('span', { class: 'phu', style: 'font-size:13px' }, 'Đề lưu xong hiện ngay cho học viên (đề Mở). File Word gốc được lưu kèm để tải lại sau.'))));
