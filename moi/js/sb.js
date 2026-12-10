@@ -168,6 +168,18 @@ async function goiChamBai(body) {
 export const kiemCau = (deId, muc, n, traLoi, luot, onLai = false) => goiChamBai({ hanh_dong: 'kiem_cau', de_id: deId, muc, n, tra_loi: traLoi, luot, on_lai: onLai });
 /** Xong một mức → { dung, tong, luc } */
 export const xongMuc = (deId, muc, luot) => goiChamBai({ hanh_dong: 'xong_muc', de_id: deId, muc, luot });
+/** Từ vựng: kiểm tra một câu (kieu 1 Nghĩa · 2 Ví dụ · 3 Điền từ) → { kq, so } */
+export const kiemTu = (deId, n, kieu, traLoi, luot, onLai = false) => goiChamBai({ hanh_dong: 'kiem_tu', de_id: deId, n, kieu, tra_loi: traLoi, luot, on_lai: onLai });
+/** Từ vựng: xong một bài kiểm tra → { dung, tong, luc } */
+export const xongKT = (deId, luot) => goiChamBai({ hanh_dong: 'xong_kt', de_id: deId, luot });
+/** Từng câu em đã kiểm tra của các bài (Từ vựng: muc = kiểu, cau = số thứ tự từ) */
+export async function layLuyenCau(dsDeId) {
+  if (!dsDeId.length) return [];
+  try {
+    const ds = await chay(sb.from('luyen_cau').select('de_id, muc, cau, dung, luc').in('de_id', dsDeId).order('luc'));
+    return ds.map((x) => ({ deId: x.de_id, muc: x.muc, cau: x.cau, dung: x.dung, luc: new Date(x.luc) }));
+  } catch (e) { return []; }
+}
 /** Các lần xong một mức của em (chưa chạy SQL Extra practice thì trả rỗng) */
 export async function layLuyenMuc() {
   try {

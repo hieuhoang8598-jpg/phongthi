@@ -2,6 +2,7 @@
 // → lưu đề vào Supabase (qua máy chủ quan-ly, chỉ thầy). Cách tách phần học viên xem / phần riêng giống hệt sbTachDe_ (Apps Script).
 import { docDocx } from './docx.js';
 import { laFileBT, docBaiTap, congKhaiBT, tomTatBT } from './bai-tap.js';
+import { laFileTu, docBaiTu, congKhaiTu, tomTatTu } from './bai-tu.js';
 import { phanTichDeNL_, tomTatNL_, ganKyNang_, kyNangMau_, laFileKN_, laFileWS_, phanTichWS_, tomTatWS_, NL } from './phan-tich.js';
 
 export const KHOA_HOC = ['Nhóm lửa', 'Thắp lửa', 'Bùng cháy'];
@@ -18,6 +19,14 @@ export async function docFileDe(file) {
       const de = phanTichWS_(els);
       Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: de.de.length });
       if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Tên bộ đề> – Writing" (hoặc – Speaking).';
+      return kq;
+    }
+    if (laFileTu(els)) { // Từ vựng · Extra practice
+      const de = docBaiTu(els);
+      Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: 1, mon: de.mon, chuDe: de.chuDe, tenChuDe: de.tenChuDe });
+      if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Chủ đề> – Vocabulary".';
+      else if (!de.chuDe) kq.chan = 'Mã ' + de.ma + ' cần dạng V-<chủ đề 3 chữ>-<số>, VD V-EDU-01.';
+      else if (de.tu.length < 4) kq.chan = de.tu.length ? 'Cần ít nhất 4 từ trong bảng.' : 'Chưa đọc được từ nào. Thầy xem lại bảng theo mẫu Mau_7_Vocabulary.docx nhé.';
       return kq;
     }
     if (laFileBT(els)) { // bài tập ngắn (Ngữ pháp · Extra practice)
@@ -89,8 +98,9 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   const fileGoc = await tai(kq.file, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
   let congKhai = {}, rieng;
   if (kq.loai === 'Bài tập') { // Extra practice: đáp án chỉ ở phần riêng; luôn nhóm "Extra practice"
-    const xem = congKhaiBT(de);
-    for (const k of khoa) congKhai[k] = { tomTat: tomTatBT(de), de: xem };
+    const laTu = de.mon === 'Vocabulary';
+    const xem = laTu ? congKhaiTu(de) : congKhaiBT(de);
+    for (const k of khoa) congKhai[k] = { tomTat: laTu ? tomTatTu(de) : tomTatBT(de), de: xem };
     rieng = { de };
     tienDo('Đang lưu đề…');
     return luu({ ma_de: kq.ma, ten: kq.ten, loai: 'Bài tập', nhom: 'Extra practice', khoa, so_cau: kq.soCau, loi: kq.loi.join('\n'),

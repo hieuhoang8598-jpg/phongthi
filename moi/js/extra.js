@@ -6,21 +6,22 @@
 // Đáp án chỉ nằm ở máy chủ (nop-bai: kiem_cau / xong_muc).
 import { h, bao } from './giao-dien.js';
 import { CHU_DE, MUC, NGUONG, chuDeTheoMa, tienDoChuDe } from './ngu-phap.js';
-import { kiemCau, xongMuc, taiDeBT, layLuyenMuc, laySoCauSai } from './sb.js';
+import { kiemCau, kiemTu, xongMuc, taiDeBT, layLuyenMuc, laySoCauSai } from './sb.js';
+import { veTuVung, deTu, cauTuOn, TEN_KIEU } from './tu-vung.js';
 import { tinhLua, maTuan } from './lua.js';
 import { LUA } from './cau-hinh.js';
 
 const TEN_DANG = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', fill: 'Điền từ', order: 'Sắp xếp', match: 'Nối', error: 'Tìm lỗi', rewrite: 'Viết lại câu' };
-const pt = (x) => Math.round(x * 100) + '%';
-const homNayVN = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
+export const pt = (x) => Math.round(x * 100) + '%';
+export const homNayVN = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+export const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
 const ICON = {
   dung: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>',
   sai: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   so: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/></svg>',
   lui: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
 };
-const icon = (k) => { const t = document.createElement('template'); t.innerHTML = ICON[k]; return t.content.firstElementChild; };
+export const icon = (k) => { const t = document.createElement('template'); t.innerHTML = ICON[k]; return t.content.firstElementChild; };
 
 /** 7 hạng mục Extra practice theo thứ tự thầy chốt (10/12/2026). Hạng mục chưa có bài hiện "Sắp có". */
 export const HANG_MUC = [
@@ -32,17 +33,18 @@ export const HANG_MUC = [
   { k: 'reading', ten: 'Reading', tieuDe: 'Đọc mở rộng', moTa: 'Đọc bài theo chủ đề em thích, vừa với trình độ của em, kèm vài câu hỏi hiểu ý.' },
   { k: 'free-writing', ten: 'Free writing', tieuDe: 'Viết tự do', moTa: 'Mỗi ngày viết vài dòng về một chủ đề, web đếm số từ và chuỗi ngày em viết.' },
 ];
-const hangMucCo = (S, k) => k === 'ngu-phap' && S.ep.length > 0; // hạng mục khác: chưa có bài
-function thanhHangMuc(S, dang) {
+const hangMucCo = (S, k) => (k === 'ngu-phap' ? deEP(S).length > 0 : k === 'tu-vung' ? deTu(S).length > 0 : false); // hạng mục khác: chưa có bài
+export function thanhHangMuc(S, dang) {
   return h('nav', { class: 'ep-hang-muc', 'aria-label': 'Hạng mục Extra practice' }, HANG_MUC.map((m) =>
     h('a', { href: m.k === 'ngu-phap' ? '#/extra' : '#/extra/' + m.k, 'aria-current': m.k === dang ? 'page' : null, class: hangMucCo(S, m.k) ? '' : 'sap' },
       m.ten, hangMucCo(S, m.k) || m.k === dang ? null : h('span', { class: 'ep-hm-sap' }, 'Sắp có'))));
 }
 
 /** Đề Extra practice của khóa đang chọn (học viên có nhiều khóa: mỗi mã một bản) */
-export function deEP(S) {
-  const cua = S.ep.filter((d) => d.khoa === S.khoa);
-  const them = S.ep.filter((d) => d.khoa !== S.khoa && !cua.some((x) => x.ma === d.ma));
+export function deEP(S, mon = 'Grammar') {
+  const ds = S.ep.filter((d) => (mon === 'Vocabulary' ? d.tt.mon === 'Vocabulary' : d.tt.mon !== 'Vocabulary'));
+  const cua = ds.filter((d) => d.khoa === S.khoa);
+  const them = ds.filter((d) => d.khoa !== S.khoa && !cua.some((x) => x.ma === d.ma));
   return cua.concat(them.filter((d, i) => them.findIndex((x) => x.ma === d.ma) === i));
 }
 const cauDenHan = (S) => S.soSai.filter((x) => x.han <= homNayVN());
@@ -62,8 +64,9 @@ export function viecNen(S) {
 const linkLuyen = (cd, de, muc) => '#/extra/' + cd + '/' + encodeURIComponent(de.ma) + '/' + muc;
 
 /* ======================= Bản đồ chủ điểm (màn 20) ======================= */
-export function veExtra(S, noi, ma) {
+export function veExtra(S, noi, ma, con) {
   if (ma && chuDeTheoMa(ma)) return veChuDe(S, noi, ma);
+  if (ma === 'tu-vung') return veTuVung(S, noi, con);
   const hm = HANG_MUC.find((m) => m.k === ma);
   if (hm && hm.k !== 'ngu-phap') return veSapCo(S, noi, hm);
   const { yeu, on, td, ds } = viecNen(S);
@@ -177,14 +180,14 @@ const khoaNhap = (S, deId, muc) => 'plb:luyen:' + S.hs.maHS + ':' + deId + ':' +
 function docNhap(S, deId, muc) { try { return JSON.parse(localStorage.getItem(khoaNhap(S, deId, muc)) || 'null'); } catch (e) { return null; } }
 function ghiNhap(S, deId, muc, v) { try { if (v) localStorage.setItem(khoaNhap(S, deId, muc), JSON.stringify(v)); else localStorage.removeItem(khoaNhap(S, deId, muc)); } catch (e) { } }
 
-async function lamMoi(S) {
+export async function lamMoi(S) {
   const [luyen, soSai] = await Promise.all([layLuyenMuc(), laySoCauSai()]);
   S.luyen = luyen; S.soSai = soSai; S.lua = tinhLua(S.baiNop, S.luyen);
 }
 
 /* ======================= Một câu: vẽ ô trả lời + hiện kết quả ======================= */
 /** c: câu (phần học viên xem); tl: câu trả lời đã có; kq: kết quả đã chấm (có thì chỉ xem) → { el, layTraLoi(), daTraLoi() } */
-function oCau(c, tl, kq, khiDoi, khiEnter) {
+export function oCau(c, tl, kq, khiDoi, khiEnter) {
   const xem = !!kq;
   const onKey = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); khiEnter && khiEnter(); } };
   let el, layTraLoi, daTraLoi;
@@ -209,8 +212,9 @@ function oCau(c, tl, kq, khiDoi, khiEnter) {
         o.push(inp); p.append(inp);
       }
     });
-    el = h('div', null, p, !xem ? h('p', { class: 'mo', style: 'margin:6px 0 0' }, 'Chỗ nào không cần từ nào thì để trống.') : null);
-    layTraLoi = () => o.map((x) => x.value.trim()); daTraLoi = () => true; // để trống cũng là một câu trả lời (đáp án Ø)
+    el = h('div', null, p, !xem && !c.batBuoc ? h('p', { class: 'mo', style: 'margin:6px 0 0' }, 'Chỗ nào không cần từ nào thì để trống.') : null);
+    layTraLoi = () => o.map((x) => x.value.trim());
+    daTraLoi = () => (c.batBuoc ? o.every((x) => x.value.trim()) : true); // Ngữ pháp: để trống cũng là câu trả lời (đáp án Ø)
   } else if (c.t === 'order') {
     let chon = Array.isArray(tl) ? tl.slice() : []; // vị trí trong c.chips
     const dong = h('div', { class: 'ep-sx-dong' + (xem ? loaiO(kq.trangThai === 'dung') : ''), 'aria-label': 'Câu em xếp' });
@@ -268,9 +272,9 @@ function khungTrong(q) {
 }
 
 /** Hộp kết quả ngay dưới câu */
-function hopKetQua(kq, so, t) {
+export function hopKetQua(kq, so, t) {
   const dung = kq.trangThai === 'dung';
-  const tieu = dung ? 'Đúng rồi!'
+  const tieu = dung ? 'Đúng rồi!' : kq.ganDung ? 'Sai chính tả một chữ'
     : kq.trangThai === 'mot-phan' && kq.dungTung ? 'Đúng ' + kq.dungTung.filter(Boolean).length + '/' + kq.dungTung.length + (t === 'match' ? ' cặp' : ' chỗ trống')
     : kq.trangThai === 'mot-phan' && kq.dungCho ? 'Đúng chỗ sai, nhưng cách sửa chưa đúng' : 'Chưa đúng';
   return h('div', { class: 'ep-kq ' + (dung ? 'dung' : 'sai'), role: 'status' },
@@ -454,6 +458,7 @@ export async function moOnTap(S, goc) {
   for (const id of [...new Set(ds.map((x) => x.deId))]) { try { deCua[id] = await taiDeBT(id); } catch (e) { } }
   const hang = ds.map((x) => {
     const p = deCua[x.deId], m = p && (p.muc || []).find((y) => y.so === x.muc), c0 = m && m.cau.find((y) => y.n === x.cau);
+    if (p && Array.isArray(p.tu)) { const t = cauTuOn(p, x.cau, x.muc); return t ? { ...x, ...t, de: p, laTu: true } : null; } // Từ vựng: muc = kiểu
     return c0 && TEN_DANG[c0.t] ? { ...x, c: c0, de: p } : null;
   }).filter(Boolean);
   if (!hang.length) { than.replaceChildren(h('p', { class: 'trong' }, 'Các câu đến hạn thuộc bài đã đóng. ', h('a', { href: '#/extra' }, 'Về Extra practice'))); return; }
@@ -471,13 +476,13 @@ export async function moOnTap(S, goc) {
       return;
     }
     const x = hang[i], r = kqCua[i];
-    const cd = chuDeTheoMa(x.de.chuDe);
+    const cd = x.laTu ? null : chuDeTheoMa(x.de.chuDe);
     const nutKiem = h('button', { type: 'button', class: 'nut chinh to', disabled: true, onclick: () => kiem() }, 'Kiểm tra');
     let o;
     o = oCau(x.c, r ? r.tl : null, r ? r.kq : null, () => { nutKiem.disabled = !o.daTraLoi(); }, () => { if (!nutKiem.disabled) kiem(); });
     than.replaceChildren(h('article', { class: 'ep-cau dang' },
-      h('p', { class: 'nhan-nho' }, 'Câu ' + (i + 1) + ' / ' + hang.length + ' · ' + (cd ? cd.ten + ' · ' : '') + MUC[x.muc - 1] + ' · ' + TEN_DANG[x.c.t]),
-      o.el, r ? hopKetQua(r.kq, r.so, x.c.t) : null,
+      h('p', { class: 'nhan-nho' }, 'Câu ' + (i + 1) + ' / ' + hang.length + ' · ' + (x.laTu ? 'Từ vựng · ' + (x.de.tenChuDe || '') + ' · ' + TEN_KIEU[x.muc] : (cd ? cd.ten + ' · ' : '') + MUC[x.muc - 1] + ' · ' + TEN_DANG[x.c.t])),
+      x.dau ? x.dau() : null, o.el, r ? hopKetQua(r.kq, r.so, x.c.t) : null,
       h('div', { style: 'display:flex;gap:12px;justify-content:flex-end' }, r ? h('button', { type: 'button', class: 'nut chinh to', onclick: () => { i++; ve(); } }, i + 1 < hang.length ? 'Câu tiếp' : 'Xem kết quả') : nutKiem)));
     if (!r) nutKiem.disabled = !o.daTraLoi();
     async function kiem() {
@@ -485,7 +490,8 @@ export async function moOnTap(S, goc) {
       dangGui = true; nutKiem.disabled = true; nutKiem.textContent = 'Đang kiểm tra…';
       const tl = o.layTraLoi();
       try {
-        const k = await kiemCau(x.deId, x.muc, x.cau, tl, luot, true);
+        const k = x.laTu ? await kiemTu(x.deId, x.cau, x.muc, x.guiTL(tl), luot, true) : await kiemCau(x.deId, x.muc, x.cau, tl, luot, true);
+        if (x.laTu) x.sauKQ(k.kq);
         kqCua[i] = { kq: k.kq, so: k.so, tl: x.c.t === 'order' ? o.layTraLoi.viTri() : tl };
         if (k.kq.trangThai === 'dung') soDung++;
         if (kqCua.length === hang.length) lamMoi(S).catch(() => { });
