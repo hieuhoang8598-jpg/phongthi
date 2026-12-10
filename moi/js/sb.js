@@ -525,6 +525,35 @@ export async function layHocSinhGon() {
     .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc').order('ho_ten')));
 }
 
+/* ---------- Thầy: nội dung từng buổi học ---------- */
+const loiLoTrinh = (e) => (/noi_dung_hop_le|lo_trinh|noi_dung|schema cache|does not exist/i.test(String((e && e.message) || e || ''))
+  ? new Error('Cần chạy file SQL mới trước: supabase/migrations/20261210000002_lo_trinh.sql (Supabase → SQL Editor).') : e instanceof Error ? e : new Error(String(e)));
+const KHONG_LUU = 'Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.';
+/** Nội dung các buổi của lớp. Chưa chạy SQL → null (trang lớp vẫn chạy như cũ). */
+export async function layNoiDungLop(ma) {
+  try { const r = await chay(sb.from('lop').select('noi_dung').eq('ma', ma)); return (r[0] && r[0].noi_dung) || []; }
+  catch (e) { if (/SQL/.test(loiLoTrinh(e).message)) return null; throw e; }
+}
+/** soBuoi: tăng luôn số buổi của lớp (khi chèn thêm buổi) */
+export async function luuNoiDungLop(ma, ds, soBuoi) {
+  let r;
+  try { r = await chay(sb.from('lop').update({ noi_dung: ds, ...(soBuoi ? { so_buoi: soBuoi } : {}) }).eq('ma', ma).select('ma')); } catch (e) { throw loiLoTrinh(e); }
+  if (!r.length) throw new Error(KHONG_LUU);
+}
+export async function layLoTrinh(khoa) {
+  try { const r = await chay(sb.from('lo_trinh').select('ds').eq('khoa', khoa)); return (r[0] && r[0].ds) || []; } catch (e) { throw loiLoTrinh(e); }
+}
+export async function luuLoTrinh(khoa, ds) {
+  let r;
+  try { r = await chay(sb.from('lo_trinh').upsert({ khoa, ds, cap_nhat: new Date().toISOString() }, { onConflict: 'khoa' }).select('khoa')); } catch (e) { throw loiLoTrinh(e); }
+  if (!r.length) throw new Error(KHONG_LUU);
+}
+/** Mã các bài về nhà của khóa (lop: bỏ bài chỉ giao cho lớp khác) */
+export async function layMaBaiVeNha(khoa, lop) {
+  const ds = await chay(sb.from('de').select('ma_de, lop').eq('nhom', 'Bài về nhà').eq('khoa', khoa).limit(2000));
+  return ds.filter((d) => !lop || !(d.lop || []).length || d.lop.includes(lop)).map((d) => d.ma_de.toUpperCase());
+}
+
 /* ---------- Thầy: lịch dạy tổng (các lớp + lịch riêng) ---------- */
 const CHUA_CHAY_SQL_RIENG = 'Cần chạy file SQL mới trước: supabase/migrations/20261209000005_lich_rieng.sql (Supabase → SQL Editor).';
 const loiRieng = (e) => {

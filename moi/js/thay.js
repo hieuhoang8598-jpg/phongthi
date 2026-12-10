@@ -11,6 +11,7 @@ import { veDanhGiaLop } from './thay-danh-gia.js';
 import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
 import { veLichDay } from './thay-lich.js';
+import { veLoTrinhMau } from './thay-lo-trinh.js';
 
 let T = null; // { goc, thay, ds }
 let C = null; // bài đang chấm
@@ -42,13 +43,14 @@ export async function veThay() {
   const [, , trang, ma, phu] = location.hash.split('/').map(decodeURIComponent);
   if (trang === 'cham' && ma) return moCham(ma);
   const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
-  T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang || 'cho-cham'), noi);
+  T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang === 'lo-trinh' ? 'lop' : trang || 'cho-cham'), noi);
   if (trang === 'hoc-vien' && ma) { noi.classList.add('rong'); return veHoSo(noi, ma); }
   if (trang === 'hoc-vien') { noi.classList.add('rong'); return veHocVien(noi); }
   if (trang === 'danh-gia') { noi.classList.add('rong'); return veDanhGiaLop(noi); }
   if (trang === 'hoc-lieu') { noi.classList.add('rong'); return veHocLieuThay(noi); }
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
   if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
+  if (trang === 'lo-trinh') { noi.classList.add('rong'); return veLoTrinhMau(noi, ma); }
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
   try { T.ds = await layBaiCham(); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }

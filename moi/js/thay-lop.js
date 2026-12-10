@@ -5,7 +5,9 @@
 // Ngày từng buổi do máy chủ xếp (hàm buoi_lop); ở đây chỉ tính lại để xem trước khi thầy đổi lịch.
 // Quyền sửa do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay").
 import { h, bao, hoi, THU } from './giao-dien.js';
-import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh, layHocSinhGon } from './sb.js';
+import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh, layHocSinhGon, layNoiDungLop, luuNoiDungLop, layMaBaiVeNha } from './sb.js';
+import { oNoiDung, moSuaNoiDung, baiChuaGan, layLaiMau } from './thay-lo-trinh.js';
+import { ganBai, gon } from './lo-trinh.js';
 import { oAnh } from './avatar.js';
 
 export const TRANG_THAI = [
@@ -65,7 +67,7 @@ function tomTat(ds) {
 }
 const coMat = (t) => t === 'Có mặt' || t === 'Muộn';
 
-let L = null; // { ds lớp, chon, lop, buoi, doi, dd, hs }
+let L = null; // { ds lớp, chon, lop, buoi, doi, dd, hs, nd: nội dung từng buổi (null = chưa chạy SQL), bai: mã bài về nhà }
 
 export async function veLopThay(noi, maLop, ngayGoc) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải…'));
@@ -74,8 +76,9 @@ export async function veLopThay(noi, maLop, ngayGoc) {
     const dangHoc = ds.filter((l) => l.dang_hoc);
     const chon = maLop && ds.some((l) => l.ma === maLop) ? maLop : (dangHoc[0] || ds[0] || {}).ma;
     if (!chon) { dat(noi, h('h1', { class: 'tieu-de-trang' }, 'My classes'), h('p', { class: 'trong' }, 'Chưa có lớp nào. Thầy thêm lớp ở trang My students trước nhé.')); return; }
-    const { buoi, doi, dd } = await layBuoiLop(chon);
-    L = { ds, dangHoc, chon, lop: ds.find((l) => l.ma === chon), buoi, doi, dd, hs: hs.filter((x) => x.dang_hoc) };
+    const lop = ds.find((l) => l.ma === chon);
+    const [{ buoi, doi, dd }, nd, bai] = await Promise.all([layBuoiLop(chon), layNoiDungLop(chon), lop.khoa ? layMaBaiVeNha(lop.khoa, chon).catch(() => []) : []]);
+    L = { ds, dangHoc, chon, lop, buoi, doi, dd, nd: nd && gon(nd), bai, hs: hs.filter((x) => x.dang_hoc) };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   if (ngayGoc) return veDiemDanh(noi, ngayGoc);
   veLich(noi);
@@ -161,11 +164,19 @@ function veLich(noi) {
   const nghi = L.doi.filter((d) => !d.ngay_moi).map((d) => ({ nghi: true, ...d, ngay: d.ngay_goc }));
   const dong = [...L.buoi.map((b) => ({ ...b })), ...nghi].sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : a.nghi ? -1 : 1));
   const nutNho = (chu, onclick, chinh) => h('button', { type: 'button', class: 'nut nho' + (chinh ? ' den' : ''), onclick }, chu);
+  // ---------- Nội dung từng buổi ----------
+  const coND = L.nd !== null;
+  const gan = coND ? ganBai(L.nd, L.bai, lop.khoa) : null;
+  const luuND = async (ds, themBuoi) => { await luuNoiDungLop(lop.ma, ds, themBuoi); bao('Đã lưu nội dung lớp ' + lop.ma + '.', 3); const y = window.scrollY; await veLopThay(noi, lop.ma); window.scrollTo(0, y); };
+  const ngayBuoi = (i) => { const b = L.buoi[i]; return 'Buổi ' + (i + 1) + (b ? ', ' + tenNgay(b.ngay) : ''); };
+  const suaND = (i) => moSuaNoiDung({ ds: L.nd, i, soBuoi: lop.so_buoi, tenBuoi: ngayBuoi, khoa: lop.khoa, dsBai: lop.khoa ? L.bai : null, luu: luuND });
+  const thua = coND ? L.nd.slice(L.buoi.length) : [];
+
   const tbody = h('tbody', null, dong.map((b) => {
     if (b.nghi) {
       return h('tr', { class: 'nghi-buoi' },
         h('td', null, '—'), h('td', null, h('s', null, tenNgay(b.ngay))),
-        h('td', null, h('span', { class: 'chip nghi' }, 'Nghỉ'), ' ', b.ly_do || 'các buổi sau lùi theo lịch'),
+        h('td', { colspan: coND ? 2 : null }, h('span', { class: 'chip nghi' }, 'Nghỉ'), ' ', b.ly_do || 'các buổi sau lùi theo lịch'),
         h('td', null, nutNho('Bỏ nghỉ', () => boDoi(noi, b, 'nghỉ'))));
     }
     const ds = ddTheoNgay[b.ngay_goc] || [];
@@ -175,6 +186,7 @@ function veLich(noi) {
       h('td', null, h('b', null, String(b.so))),
       h('td', null, h('span', { style: daQua ? 'color:var(--chu-phu)' : null }, tenNgay(b.ngay)),
         h('span', { class: 'mo', style: 'display:block' }, [khungGio_(b), b.day_bu ? 'dạy bù, thay ' + tenNgay(b.ngay_goc) : '', b.doi_gio ? 'đổi giờ' : '', laToi ? (homnay ? 'hôm nay' : 'buổi tới') : ''].filter(Boolean).join(' · '))),
+      coND ? h('td', null, oNoiDung(L.nd[b.so - 1], gan.theoBuoi[b.so - 1], () => suaND(b.so - 1), b.so)) : null,
       h('td', null, ds.length ? h('a', { href: link }, tomTat(ds))
         : daQua || homnay ? h('a', { class: 'nut nho' + (homnay ? ' den' : ''), href: link }, daQua ? 'Chưa điểm danh' : 'Điểm danh')
           : h('span', { class: 'mo' }, 'chưa học')),
@@ -192,9 +204,16 @@ function veLich(noi) {
       h('div', { class: 'lop-chinh' }, formLich,
         h('p', { class: 'dai-den', style: 'margin:0' }, h('b', null, 'Điểm danh:'), ' mặc định cả lớp Có mặt, thầy chỉ bấm em nào muộn hoặc vắng. Muộn vẫn tính là có mặt.'),
         L.buoi.length ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang bang-buoi' },
-          h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Buổi'), h('th', { scope: 'col' }, 'Ngày học'), h('th', { scope: 'col' }, 'Điểm danh'), h('th', { scope: 'col' }, h('span', { class: 'an' }, 'Thao tác')))),
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Buổi'), h('th', { scope: 'col' }, 'Ngày học'), coND ? h('th', { scope: 'col' }, 'Nội dung') : null, h('th', { scope: 'col' }, 'Điểm danh'), h('th', { scope: 'col' }, h('span', { class: 'an' }, 'Thao tác')))),
           tbody))
-          : h('p', { class: 'trong' }, 'Lớp chưa có lịch. Thầy nhập lịch học ở trên rồi bấm Lưu lịch.')),
+          : h('p', { class: 'trong' }, 'Lớp chưa có lịch. Thầy nhập lịch học ở trên rồi bấm Lưu lịch.'),
+        !coND ? h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, 'Muốn ghi nội dung từng buổi, thầy chạy file SQL supabase/migrations/20261210000002_lo_trinh.sql trước nhé.') : [
+          L.buoi.length && thua.length ? h('p', { class: 'nhac-email', style: 'margin:0' }, h('b', null, thua.length + ' nội dung chưa có ngày học'), ' vì lớp chỉ có ' + L.buoi.length + ' buổi: '
+            + thua.slice(0, 3).map((x) => [(x.ma || []).join(' + '), x.ten].filter(Boolean).join(' · ')).join('; ') + (thua.length > 3 ? '…' : '') + '. Thầy tăng Số buổi ở trên, hoặc bỏ bớt nội dung.') : null,
+          baiChuaGan(gan.chuaGan),
+          h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+            lop.khoa ? h('button', { class: 'nut nho', type: 'button', onclick: () => layLaiMau(lop, (ds) => luuND(ds)) }, 'Chép lại từ lộ trình mẫu') : null,
+            h('a', { class: 'nut nho', href: '#/thay/lo-trinh/' + encodeURIComponent(lop.khoa || 'Thắp lửa') }, 'Sửa lộ trình mẫu'))]),
       h('aside', { class: 'lop-phu' }, theChuyenCan(hsLop))));
 }
 
@@ -364,12 +383,13 @@ function veDiemDanh(noi, ngayGoc) {
     } catch (e) { bao(e.message, 6); nutLuu.disabled = false; nutLuu.textContent = 'Lưu điểm danh'; }
   } }, 'Lưu điểm danh');
 
-  const nay = homNay();
+  const nay = homNay(), nd = (L.nd || [])[b.so - 1];
   dat(noi, quay,
     h('div', { style: 'display:flex;align-items:flex-end;gap:12px 20px;flex-wrap:wrap;margin:8px 0 14px' },
       h('div', { style: 'flex:1 1 auto' },
         h('h1', { class: 'tieu-de-trang', style: 'margin:0;line-height:1.1' }, 'Điểm danh buổi ' + b.so),
-        h('p', { class: 'phu', style: 'margin:2px 0 0' }, [tenNgay(b.ngay), khungGio_(b), b.day_bu ? 'dạy bù' : '', b.ngay > nay ? 'chưa tới ngày học' : ''].filter(Boolean).join(' · '))),
+        h('p', { class: 'phu', style: 'margin:2px 0 0' }, [tenNgay(b.ngay), khungGio_(b), b.day_bu ? 'dạy bù' : '', b.ngay > nay ? 'chưa tới ngày học' : ''].filter(Boolean).join(' · ')),
+        nd ? h('p', { style: 'margin:2px 0 0;font-weight:600' }, [(nd.ma || []).join(' + '), nd.ten || (nd.kt ? 'Kiểm tra' : '')].filter(Boolean).join(' · ')) : null),
       demEl),
     h('p', { class: 'dai-den' }, h('b', null, 'Mặc định cả lớp Có mặt.'), ' Thầy chỉ bấm em nào đi muộn hoặc vắng, rồi Lưu. Sửa lại được bất cứ lúc nào.'),
     !hang.length ? h('p', { class: 'trong' }, 'Lớp này chưa có học viên đang học.')

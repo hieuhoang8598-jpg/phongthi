@@ -366,7 +366,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .o-chon input { width: 18px; height: 18px; accent-color: var(--cam); margin: 0; }
 .nhac-email { padding: 12px 16px; border-radius: 14px; background: var(--cam-nhat); font-size: 14px; }
 .nhac-email b { color: var(--cam-dam); }
-.bang-khung { background: var(--trang); border: 1px solid var(--ke); border-radius: 20px; overflow: auto; }
+.bang-khung { position: relative; background: var(--trang); border: 1px solid var(--ke); border-radius: 20px; overflow: auto; }
 .bang { width: 100%; border-collapse: collapse; font-size: 14px; }
 .bang th { text-align: left; color: var(--chu-phu); font-size: 13px; font-weight: 600; padding: 12px 10px; white-space: nowrap; }
 .bang td { padding: 10px; border-top: 1px solid var(--ke-2); vertical-align: middle; }
@@ -608,6 +608,20 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .dai-den b { color: var(--trang); }
 .bang-buoi tr.buoi-toi td { background: var(--do-dang-nhat); }
 .bang-buoi tr.nghi-buoi td { background: #F6F1EC; color: var(--chu-phu); }
+.nd-o { display: flex; gap: 10px; align-items: center; min-width: 240px; }
+.nd-chu { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.nd-ma { font-family: var(--f-tieu-de); font-weight: 800; font-size: 17px; line-height: 1; padding: 3px 8px; border-radius: 8px; background: var(--cam-nhat); color: #8A3A00; }
+.nd-bai { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
+.hop.hop-nd { max-width: 560px; max-height: 92vh; overflow: auto; }
+.hop-nd [hidden] { display: none; }
+.hop-nd .hop-nut { position: sticky; bottom: -24px; margin: 0 -24px -24px; padding: 12px 24px 16px; background: var(--trang); border-top: 1px solid var(--ke-2); }
+.hop-nd .o-chon input { flex: none; }
+.bang-buoi .nut.nho { white-space: nowrap; }
+.nd-nhap { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 12px; }
+.nd-nhap .rong { grid-column: 1 / -1; }
+.hop-nd .o input, .hop-nd .o select { width: 100%; min-width: 0; box-sizing: border-box; }
+.hop-nd .o select { min-height: 44px; border: 1px solid var(--ke); border-radius: 10px; padding: 0 10px; font: inherit; background: var(--trang); }
+@media (max-width: 520px) { .nd-nhap { grid-template-columns: 1fr; } }
 .chip.nghi { background: var(--ke); color: var(--chu-phu); }
 .de-y { border: 2px solid var(--sai); }
 /* 4 trạng thái: màu khác nhau cả về độ sáng, kèm chữ M / P / K để không chỉ dựa vào màu */
