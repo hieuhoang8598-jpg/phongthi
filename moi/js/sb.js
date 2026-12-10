@@ -529,12 +529,21 @@ export async function layHocSinhGon() {
 const loiLoTrinh = (e) => (/noi_dung_hop_le|lo_trinh|noi_dung|schema cache|does not exist/i.test(String((e && e.message) || e || ''))
   ? new Error('Cần chạy file SQL mới trước: supabase/migrations/20261210000002_lo_trinh.sql (Supabase → SQL Editor).') : e instanceof Error ? e : new Error(String(e)));
 const KHONG_LUU = 'Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.';
-/** Nội dung các buổi của lớp. Chưa chạy SQL → null (trang lớp vẫn chạy như cũ). */
+/** Lộ trình riêng của lớp: { rieng: [...] }, hoặc { rieng: null } = dùng lộ trình chung của khóa. Chưa chạy SQL → null (trang lớp vẫn chạy như cũ). */
 export async function layNoiDungLop(ma) {
-  try { const r = await chay(sb.from('lop').select('noi_dung').eq('ma', ma)); return (r[0] && r[0].noi_dung) || []; }
+  try { const r = await chay(sb.from('lop').select('noi_dung').eq('ma', ma)); return { rieng: (r[0] && r[0].noi_dung) || null }; }
   catch (e) { if (/SQL/.test(loiLoTrinh(e).message)) return null; throw e; }
 }
-/** soBuoi: tăng luôn số buổi của lớp (khi chèn thêm buổi) */
+/** Các lớp đang học của khóa: lịch, nghỉ / dời, có lộ trình riêng không (trang Roadmap) */
+export async function layLopCuaKhoa(khoa) {
+  const [lop, rieng, doi] = await Promise.all([layLopLich(),
+    chay(sb.from('lop').select('ma').not('noi_dung', 'is', null)).catch((e) => { throw loiLoTrinh(e); }),
+    chay(sb.from('lich_doi').select('lop, ngay_goc, ngay_moi, gio_vao, gio_tan').limit(5000)).catch((e) => { throw loiLich(e); })]);
+  const co = new Set(rieng.map((x) => x.ma));
+  return lop.filter((l) => l.khoa === khoa && l.dang_hoc).map((l) => ({ ...l, rieng: co.has(l.ma), doi: doi.filter((d) => d.lop === l.ma) }));
+}
+export async function tangSoBuoi(ma, soBuoi) { await luuLichLop(ma, { so_buoi: soBuoi }); }
+/** ds trống (null) = lớp quay về dùng lộ trình chung. soBuoi: tăng luôn số buổi của lớp (khi chèn thêm buổi) */
 export async function luuNoiDungLop(ma, ds, soBuoi) {
   let r;
   try { r = await chay(sb.from('lop').update({ noi_dung: ds, ...(soBuoi ? { so_buoi: soBuoi } : {}) }).eq('ma', ma).select('ma')); } catch (e) { throw loiLoTrinh(e); }

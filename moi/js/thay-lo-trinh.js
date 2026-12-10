@@ -1,7 +1,8 @@
 // Trang thầy · Nội dung buổi học: ô nội dung trong bảng buổi của lớp, hộp sửa (sửa · chèn · đổi chỗ · bỏ),
-// và trang lộ trình mẫu của từng khóa (#/thay/lo-trinh/<khóa>). Quyền sửa do máy chủ kiểm (chỉ thầy).
+// và tab Roadmap: lộ trình chung của từng khóa (#/thay/lo-trinh/<khóa>). Lớp dùng chung lộ trình của khóa, trừ lớp được tách riêng. Quyền sửa do máy chủ kiểm (chỉ thầy).
 import { h, bao, hoi } from './giao-dien.js';
-import { layLoTrinh, luuLoTrinh, layMaBaiVeNha } from './sb.js';
+import { layLoTrinh, luuLoTrinh, layMaBaiVeNha, layLopCuaKhoa } from './sb.js';
+import { xepBuoi, homNay } from './thay-lop.js';
 import { KHOA } from './cau-hinh.js';
 import { docMa, sua, chen, bo, doiCho, dichChuyen, ganBai, laRong, KHOA_MA } from './lo-trinh.js';
 
@@ -20,9 +21,10 @@ export function oNoiDung(x, bai, khiSua, soBuoi) {
 
 /**
  * Hộp sửa nội dung một buổi.
- * { ds, i, soBuoi (số buổi của lớp; trống = lộ trình mẫu), tenBuoi(i) → "Buổi 18, Thứ Ba 12/01", khoa, dsBai, luu(dsMoi, themBuoi) }
+ * { ds, i, soBuoi (số buổi của lớp; trống = lộ trình chung), tenBuoi(i) → "Buổi 18, Thứ Ba 12/01", khoa, dsBai, luu(dsMoi, themBuoi, caKhoa),
+ *   chonCho: { ma, lop } khi sửa từ một lớp dùng chung: hỏi áp dụng cho cả khóa hay chỉ lớp này; lopChung: các lớp đổi theo khi sửa ở Roadmap }
  */
-export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu }) {
+export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu, chonCho, lopChung }) {
   const x = ds[i] || { ma: [], ten: '' }, rong = laRong(x);
   let kieu = 'sua';
   const ma = h('input', { id: 'nd-ma', autocomplete: 'off', spellcheck: 'false', placeholder: 'VD W01' });
@@ -34,6 +36,9 @@ export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu }) {
   const voi = h('select', { id: 'nd-voi' }, Array.from({ length: n }, (_, k) => (k === i ? null : h('option', { value: k }, 'Buổi ' + (k + 1) + ' · ' + ten(ds[k] || {})))));
   const them = h('input', { type: 'checkbox', id: 'nd-them', checked: true });
   const khungThem = h('label', { class: 'o-chon', hidden: true }, them, h('span'));
+  const cho = chonCho && h('select', { id: 'nd-cho' },
+    h('option', { value: 'khoa' }, 'Cả khóa ' + khoa + ' (' + chonCho.lop.map((l) => l.ma).join(', ') + ')'), h('option', { value: 'lop' }, 'Chỉ lớp ' + chonCho.ma + ' (tách thành lộ trình riêng)'));
+  const caKhoa = () => !!cho && cho.value === 'khoa';
   const ketQua = h('div', { class: 'xem-doi', 'aria-live': 'polite' });
   const loiE = h('p', { class: 'loi', role: 'alert', hidden: true });
 
@@ -85,6 +90,9 @@ export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu }) {
       khungThem.hidden = false;
       khungThem.lastChild.textContent = 'Tăng số buổi của lớp lên ' + m.ds.length + ' (nếu không, "' + ten(m.ds.at(-1)) + '" sẽ không có ngày học)';
     }
+    const dau = m.ds.findIndex((y, k) => y !== ds[k]), doi = !(kieu === 'sua' && JSON.stringify(m.x) === JSON.stringify(x));
+    const nhac = doi && nhacLop(caKhoa() ? chonCho.lop : lopChung, dau < 0 ? m.ds.length : dau);
+    if (nhac) li.push(nhac);
     dat(ketQua, h('b', null, 'Sau khi lưu:'), h('ul', null, li.map((t) => h('li', null, t))));
   };
   const nhan = (gt, t, phu) => h('label', { class: 'chon-doi', 'data-kieu': gt },
@@ -97,7 +105,7 @@ export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu }) {
   const radio = [nhan('sua', 'Sửa nội dung buổi này'), nhan('chen', 'Chèn một buổi vào đây', 'VD ôn tập, kiểm tra, dạy lại. Nội dung từ buổi này lùi xuống một buổi.'),
     rong ? null : nhan('doi', 'Đổi chỗ với buổi khác'), i < ds.length ? nhan('bo', rong ? 'Bỏ chỗ trống này' : 'Bỏ nội dung này', 'Các nội dung sau dồn lên một buổi.') : null].filter(Boolean);
   ma.value = (x.ma || []).join(', '); chu.value = x.ten || ''; kt.checked = !!x.kt; hw.value = (x.hw || []).join(', ');
-  [ma, chu, hw].forEach((o) => o.addEventListener('input', capNhat)); [kt, voi].forEach((o) => o.addEventListener('change', capNhat));
+  [ma, chu, hw].forEach((o) => o.addEventListener('input', capNhat)); [kt, voi, cho].filter(Boolean).forEach((o) => o.addEventListener('change', capNhat));
 
   const dong = () => { nen.remove(); document.removeEventListener('keydown', phim); };
   const phim = (e) => { if (e.key === 'Escape') dong(); };
@@ -108,13 +116,13 @@ export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu }) {
       const m = moi();
       if (m.loi) { loiE.textContent = m.loi; loiE.hidden = false; return; }
       nutLuu.disabled = true; nutLuu.textContent = 'Đang lưu…';
-      try { await luu(m.ds, !khungThem.hidden && them.checked ? m.ds.length : null); dong(); }
+      try { await luu(m.ds, !khungThem.hidden && them.checked ? m.ds.length : null, caKhoa()); dong(); }
       catch (er) { loiE.textContent = er.message; loiE.hidden = false; nutLuu.disabled = false; nutLuu.textContent = 'Lưu'; }
     } },
       h('h2', { id: 'nd-tieu' }, 'Nội dung buổi ' + (i + 1)),
-      h('p', { class: 'phu' }, tenBuoi(i).replace(/^Buổi \d+(, )?/, '') || 'Lộ trình mẫu ' + khoa),
+      h('p', { class: 'phu' }, tenBuoi(i).replace(/^Buổi \d+(, )?/, '') || 'Lộ trình chung ' + khoa),
       h('fieldset', { class: 'nhom-doi' }, h('legend', { class: 'an' }, 'Cách sửa'), radio),
-      khungNhap, khungVoi, khungThem, ketQua, loiE,
+      khungNhap, khungVoi, cho ? h('div', { class: 'o' }, h('label', { for: 'nd-cho' }, 'Áp dụng cho'), cho) : null, khungThem, ketQua, loiE,
       h('div', { class: 'hop-nut' }, h('button', { class: 'nut', type: 'button', onclick: dong }, 'Thôi'), nutLuu)));
   document.body.append(nen); document.addEventListener('keydown', phim);
   capNhat(); ma.focus();
@@ -127,24 +135,30 @@ export function baiChuaGan(ds) {
     'Muốn gắn thì bấm Sửa ở buổi đó rồi ghi mã đề vào ô Gắn thêm.');
 }
 
-/* ===================== Lộ trình mẫu của một khóa ===================== */
-export async function veLoTrinhMau(noi, khoaChon) {
+/* ===================== Lộ trình chung của một khóa (tab Roadmap) ===================== */
+/** Lớp đã học tới buổi mấy (theo lịch, tính cả hôm nay) */
+const daHoc = (l) => xepBuoi(l, l.doi).filter((b) => b.ngay <= homNay()).length;
+const linkLop = (ma) => h('a', { href: '#/thay/lop/' + encodeURIComponent(ma) }, ma);
+
+export async function veLoTrinh(noi, khoaChon) {
   const khoa = KHOA.includes(khoaChon) ? khoaChon : 'Thắp lửa';
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải…'));
-  let ds, bai;
-  try { [ds, bai] = await Promise.all([layLoTrinh(khoa), layMaBaiVeNha(khoa)]); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
-  const luu = async (moi) => { await luuLoTrinh(khoa, moi); bao('Đã lưu lộ trình mẫu ' + khoa + '.', 3); ds = moi; ve(); };
-  const mo = (i) => moSuaNoiDung({ ds, i, khoa, dsBai: bai, tenBuoi: (k) => 'Buổi ' + (k + 1), luu });
+  let ds, bai, lop;
+  try { [ds, bai, lop] = await Promise.all([layLoTrinh(khoa), layMaBaiVeNha(khoa), layLopCuaKhoa(khoa)]); } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
+  const chung = lop.filter((l) => !l.rieng), rieng = lop.filter((l) => l.rieng);
+  const luu = async (moi) => { await luuLoTrinh(khoa, moi); bao('Đã lưu lộ trình ' + khoa + '.', 3); ds = moi; ve(); };
+  const mo = (i) => moSuaNoiDung({ ds, i, khoa, dsBai: bai, tenBuoi: (k) => 'Buổi ' + (k + 1), luu, lopChung: chung });
   const ve = () => {
     const g = ganBai(ds, bai, khoa);
     dat(noi,
-      h('a', { href: '#/thay/lop', style: 'font-size:14px' }, '← My classes'),
-      h('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 14px' },
-        h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1 1 auto' }, 'Lộ trình mẫu ', h('span', { class: 'phu', style: 'font-size:20px' }, '· ' + ds.length + ' buổi')),
+      h('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px' },
+        h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1 1 auto' }, 'Roadmap ' + khoa + ' ', h('span', { class: 'phu', style: 'font-size:20px' }, '· ' + ds.length + ' buổi')),
         h('div', { class: 'loc', role: 'group', 'aria-label': 'Chọn khóa' }, KHOA.map((k) => h('button', { type: 'button', 'aria-pressed': String(k === khoa), onclick: () => { location.hash = '#/thay/lo-trinh/' + encodeURIComponent(k); } }, k)))),
-      h('p', { class: 'dai-den' }, h('b', null, 'Chỉ áp dụng cho lớp tạo sau.'), ' Lớp đang học giữ nội dung riêng, thầy sửa ở trang của lớp đó.'),
+      h('section', { class: 'the-phu lt-lop', 'aria-label': 'Các lớp của khóa' },
+        h('p', null, h('b', null, 'Dùng chung lộ trình này: '), chung.length ? chung.map((l, i) => [i ? ', ' : '', linkLop(l.ma), h('span', { class: 'mo' }, ' (' + (!l.so_buoi || !l.bat_dau ? 'chưa có lịch' : daHoc(l) + '/' + l.so_buoi + ' buổi' + (l.so_buoi < ds.length ? ', thiếu ' + (ds.length - l.so_buoi) + ' buổi so với lộ trình' : '')) + ')')]) : 'chưa có lớp nào', '.'),
+        rieng.length ? h('p', null, h('b', null, 'Có lộ trình riêng: '), rieng.map((l, i) => [i ? ', ' : '', linkLop(l.ma)]), '. ', h('span', { class: 'mo' }, 'Sửa ở đây không đổi các lớp này.')) : null),
       h('div', { class: 'bang-khung' }, h('table', { class: 'bang bang-buoi' },
-        h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Buổi'), h('th', { scope: 'col' }, 'Nội dung'))),
+        h('thead', null, h('tr', null, h('th', { scope: 'col', style: 'width:70px' }, 'Buổi'), h('th', { scope: 'col' }, 'Nội dung'))),
         h('tbody', null, ds.map((x, i) => h('tr', null, h('td', null, h('b', null, String(i + 1))), h('td', null, oNoiDung(x, g.theoBuoi[i], () => mo(i), i + 1))))))),
       h('div', { style: 'margin:12px 0' }, h('button', { class: 'nut', type: 'button', onclick: () => mo(ds.length) }, '+ Thêm buổi ' + (ds.length + 1))),
       baiChuaGan(g.chuaGan));
@@ -152,8 +166,26 @@ export async function veLoTrinhMau(noi, khoaChon) {
   ve();
 }
 
-/** Chép lại lộ trình mẫu vào lớp (mất các chỗ đã sửa riêng) */
-export async function layLaiMau(lop, luu) {
-  if (!(await hoi({ tieuDe: 'Chép lại lộ trình mẫu?', noiDung: 'Nội dung các buổi của lớp ' + lop.ma + ' sẽ thay bằng lộ trình mẫu ' + lop.khoa + '. Những chỗ thầy đã sửa riêng cho lớp này sẽ mất. Ngày học và điểm danh giữ nguyên.', co: 'Chép lại' }))) return;
-  try { await luu(await layLoTrinh(lop.khoa)); } catch (e) { bao(e.message, 6); }
+/** Câu nhắc khi sửa lộ trình chung mà có lớp đã học qua buổi bị đổi. i: buổi đầu tiên bị đổi (từ 0) */
+export function nhacLop(lopChung, i) {
+  const qua = (lopChung || []).map((l) => [l.ma, daHoc(l)]).filter(([, n]) => n > i);
+  return qua.length ? qua.map(([ma, n]) => ma + ' đã học tới buổi ' + n).join(', ') + ': nội dung ghi ở buổi đã học của lớp cũng đổi theo.' : '';
+}
+
+/** Dải trên bảng buổi của lớp: đang dùng lộ trình chung hay riêng, và nút chuyển */
+export function daiLoTrinh(lop, rieng, cungKhoa, ds, luu) {
+  const chung = cungKhoa.filter((l) => !l.rieng && l.ma !== lop.ma).map((l) => l.ma);
+  const nut = (chu, tieuDe, noiDung, co, lam) => h('button', { class: 'nut nho', type: 'button', onclick: async () => {
+    if (!(await hoi({ tieuDe, noiDung, co }))) return;
+    try { await lam(); } catch (e) { bao(e.message, 6); }
+  } }, chu);
+  const mo = h('a', { class: 'nut nho', href: '#/thay/lo-trinh/' + encodeURIComponent(lop.khoa) }, 'Mở Roadmap');
+  return h('div', { class: 'the-phu lt-dai' },
+    h('p', { style: 'flex:1 1 280px;margin:0' }, rieng ? [h('b', null, 'Lớp này có lộ trình riêng.'), ' Sửa Roadmap ' + lop.khoa + ' không đổi lớp này.'] : [h('b', null, 'Đang dùng lộ trình chung ' + lop.khoa + '.'), ' Sửa ở Roadmap là lớp này đổi theo.']),
+    mo,
+    rieng ? [
+      nut('Dùng lộ trình chung', 'Lớp ' + lop.ma + ' dùng lộ trình chung?', 'Những chỗ thầy đã sửa riêng cho lớp này sẽ mất. Ngày học và điểm danh giữ nguyên.', 'Dùng lộ trình chung', () => luu(null)),
+      nut('Lấy bản này làm lộ trình chung', 'Lấy lộ trình lớp ' + lop.ma + ' làm lộ trình chung ' + lop.khoa + '?', 'Lộ trình chung hiện tại sẽ bị thay bằng bản của lớp này.' + (chung.length ? ' Các lớp đổi theo: ' + chung.join(', ') + '.' : ''), 'Lấy làm lộ trình chung',
+        async () => { await luuLoTrinh(lop.khoa, ds); await luu(null); }),
+    ] : nut('Tách lộ trình riêng', 'Tách lộ trình riêng cho lớp ' + lop.ma + '?', 'Dùng khi lớp học ít buổi hơn hoặc khác nội dung. Từ lúc tách, sửa Roadmap không đổi lớp này nữa. Thầy quay về lộ trình chung lúc nào cũng được.', 'Tách riêng', () => luu(ds)));
 }
