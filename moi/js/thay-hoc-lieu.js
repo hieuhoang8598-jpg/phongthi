@@ -5,6 +5,7 @@ import { layHocLieuThay, layHocVienThay, taiHocLieu, luuHocLieu, suaHocLieu, xoa
 import { xuLyPdf, docTenFile } from './dong-dau-pdf.js';
 const laWord = (f) => /\.docx$/i.test(f.name);
 import { KHOA } from './cau-hinh.js';
+import { soDoMa } from './ma-file.js';
 
 const MAU = { 'Nhóm lửa': ['#FF9A3D', '#FFF0D6', '#8A5A00'], 'Thắp lửa': ['#FF7A1A', '#FFE3CF', '#8A3A00'], 'Bùng cháy': ['#E2531B', '#FBE3E1', '#8E2A22'] };
 const TEN_LOAI = { HO: 'Handout', SL: 'Slide' };
@@ -30,6 +31,12 @@ export async function veHocLieuThay(noi) {
 /** Số em của khóa được thấy học liệu này (đúng khóa, hoặc được mở thêm) */
 const soEmKhoa = (k) => L.hs.filter((x) => !(x.khoa || []).length || (x.khoa || []).includes(k) || (x.khoa_hoc_lieu || []).includes(k)).length;
 
+/** Thầy thu gọn sơ đồ tên file thì lần sau web giữ nguyên thu gọn */
+function dongSoDo(dat) {
+  try { if (dat === undefined) return localStorage.getItem('plb:thay:dong-so-do-ten') === '1'; localStorage.setItem('plb:thay:dong-so-do-ten', dat ? '1' : '0'); } catch (e) { }
+  return false;
+}
+
 function ve(noi) {
   const theoKhoa = Object.fromEntries(KHOA.map((k) => [k, L.ds.filter((x) => x.khoa === k)]));
   const q = L.tim.trim().toLowerCase();
@@ -44,13 +51,12 @@ function ve(noi) {
     ondrop: (e) => { e.preventDefault(); vung.classList.remove('keo'); them(e.dataTransfer.files, noi); } },
   h('span', { class: 'hl-tha-icon', 'aria-hidden': 'true' }, '↑'),
   h('div', { style: 'flex:1 1 320px' }, h('b', { style: 'font-size:17px' }, 'Kéo thả file PDF hoặc Word vào đây'), ' hoặc bấm để chọn file',
-    h('p', { class: 'phu', style: 'margin:4px 0 0;font-size:14px' }, 'Web đọc tên file để xếp khóa · kỹ năng · buổi. Xem quy tắc tên file ở trên.')), chonFile);
+    h('p', { class: 'phu', style: 'margin:4px 0 0;font-size:14px' }, 'Web đọc tên file để xếp khóa · kỹ năng · buổi. Cách đặt tên ở ngay phía trên.')), chonFile);
 
   dat(noi, h('div', { class: 'hl-thay' },
     h('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
       h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1' }, 'Materials ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + L.ds.length + ' file)'))),
-    h('p', { class: 'hl-quy-tac den' }, h('b', null, 'Quy tắc tên file:'), ' ', h('code', null, '<Khóa>-<Kỹ năng><số buổi>-<HO | SL> <Tên bài>.pdf (hoặc .docx)'),
-      h('span', null, ' vd ', h('code', { class: 'trang' }, 'BC-W06-HO Opinion essay.pdf'), ' · HO = handout, SL = slide · Khóa NL / TL / BC · Kỹ năng L R W S G P V')),
+    h('details', { class: 'mf-hop', open: !dongSoDo(), ontoggle: (e) => dongSoDo(!e.currentTarget.open) }, h('summary', null, 'Đặt tên file thế nào?'), soDoMa(true)),
     vung,
     L.cho.length ? veCho(noi) : null,
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px' },

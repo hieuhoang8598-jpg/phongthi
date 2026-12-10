@@ -96,7 +96,7 @@ export function veKhoDe(S, noi) {
       nutLoc(coLoai, 'loai', 'Loại đề'), nutLoc(NHOM, 'nhom', 'Nhóm'), W ? [W.nhomTask, W.chon] : chonDang,
       h('p', { class: 'mo', style: 'margin:0' }, ds.length + ' đề' + (loc.dang ? ' có dạng ' + loc.dang + ' · ' + dem[loc.dang].cau + ' câu'
         : W && (loc.task || loc.dangW) ? ' · ' + [loc.task === 'Full' ? 'Full test' : loc.task, loc.dangW].filter(Boolean).join(' · ') : '')),
-      ds.length ? h('div', { class: 'nhom-the' }, ds.map(the))
+      ds.length ? h('div', { class: 'luoi-de' }, ds.map(the))
         : h('p', { class: 'trong' }, 'Chưa có đề nào ở mục này.')));
   };
   ve();
