@@ -22,6 +22,23 @@ const ICON = {
 };
 const icon = (k) => { const t = document.createElement('template'); t.innerHTML = ICON[k]; return t.content.firstElementChild; };
 
+/** 7 hạng mục Extra practice theo thứ tự thầy chốt (10/12/2026). Hạng mục chưa có bài hiện "Sắp có". */
+export const HANG_MUC = [
+  { k: 'ngu-phap', ten: 'Ngữ pháp', tieuDe: 'Luyện ngữ pháp theo chủ điểm' },
+  { k: 'tu-vung', ten: 'Từ vựng', tieuDe: 'Luyện từ vựng theo chủ đề', moTa: 'Luyện từ theo chủ đề IELTS (Education, Environment…), làm và biết đúng sai ngay như Ngữ pháp.' },
+  { k: 'shadowing', ten: 'Shadowing', tieuDe: 'Shadowing', moTa: 'Nghe từng câu, ghi âm nói đuổi theo rồi nghe lại để tự so với bản gốc.' },
+  { k: 'dictation', ten: 'Dictation', tieuDe: 'Dictation · chép chính tả', moTa: 'Nghe từng câu rồi gõ lại, web tô ngay những chữ em nghe sót hoặc viết sai.' },
+  { k: 'dictogloss', ten: 'Dictogloss', tieuDe: 'Dictogloss', moTa: 'Nghe một đoạn ngắn hai lần, ghi ý chính rồi viết lại cả đoạn, sau đó so với đoạn gốc.' },
+  { k: 'reading', ten: 'Reading', tieuDe: 'Đọc mở rộng', moTa: 'Đọc bài theo chủ đề em thích, vừa với trình độ của em, kèm vài câu hỏi hiểu ý.' },
+  { k: 'free-writing', ten: 'Free writing', tieuDe: 'Viết tự do', moTa: 'Mỗi ngày viết vài dòng về một chủ đề, web đếm số từ và chuỗi ngày em viết.' },
+];
+const hangMucCo = (S, k) => k === 'ngu-phap' && S.ep.length > 0; // hạng mục khác: chưa có bài
+function thanhHangMuc(S, dang) {
+  return h('nav', { class: 'ep-hang-muc', 'aria-label': 'Hạng mục Extra practice' }, HANG_MUC.map((m) =>
+    h('a', { href: m.k === 'ngu-phap' ? '#/extra' : '#/extra/' + m.k, 'aria-current': m.k === dang ? 'page' : null, class: hangMucCo(S, m.k) ? '' : 'sap' },
+      m.ten, hangMucCo(S, m.k) || m.k === dang ? null : h('span', { class: 'ep-hm-sap' }, 'Sắp có'))));
+}
+
 /** Đề Extra practice của khóa đang chọn (học viên có nhiều khóa: mỗi mã một bản) */
 export function deEP(S) {
   const cua = S.ep.filter((d) => d.khoa === S.khoa);
@@ -47,6 +64,8 @@ const linkLuyen = (cd, de, muc) => '#/extra/' + cd + '/' + encodeURIComponent(de
 /* ======================= Bản đồ chủ điểm (màn 20) ======================= */
 export function veExtra(S, noi, ma) {
   if (ma && chuDeTheoMa(ma)) return veChuDe(S, noi, ma);
+  const hm = HANG_MUC.find((m) => m.k === ma);
+  if (hm && hm.k !== 'ngu-phap') return veSapCo(S, noi, hm);
   const { yeu, on, td, ds } = viecNen(S);
   const tiep = CHU_DE.find((c) => td[c.ma].coBai && td[c.ma].trangThai !== 'vung');
   let goiY = null;
@@ -71,7 +90,8 @@ export function veExtra(S, noi, ma) {
   noi.replaceChildren(h('div', { class: 'khung hai-cot' },
     h('section', { class: 'cot-chinh', 'aria-labelledby': 'h-ep' },
       h('div', null,
-        h('p', { class: 'nhan-nho' }, 'Extra practice · Grammar'),
+        h('p', { class: 'nhan-nho' }, 'Extra practice'),
+        thanhHangMuc(S, 'ngu-phap'),
         h('h1', { id: 'h-ep' }, 'Luyện ngữ pháp theo chủ điểm')),
       goiY ? h('div', { class: 'ep-goi-y' }, h('div', { style: 'flex:1 1 320px' }, h('p', { class: 'ep-goi-y-nhan' }, 'Nên luyện gì nhỉ?'), goiY.slice(0, 2)), goiY[2]) : null,
       !ds.length ? h('p', { class: 'trong' }, 'Thầy đang soạn bài cho Extra practice. Em quay lại sau nhé.') : null,
@@ -91,6 +111,16 @@ export function veExtra(S, noi, ma) {
         h('h2', { id: 'h-vung', style: 'font-size:17px' }, 'Cách tính "Vững"'),
         h('p', { class: 'phu', style: 'margin:8px 0 0' }, 'Một mức xong khi em đúng từ ' + pt(NGUONG) + ' trở lên. Chủ điểm ', h('b', null, 'Vững'), ' khi xong cả 3 mức và lần làm lại sau vài ngày vẫn đúng từ ' + pt(NGUONG) + '.'),
         h('p', { class: 'mo', style: 'margin:6px 0 0' }, 'Điểm Extra practice không tính vào thẻ hành trình.')))));
+}
+
+/** Hạng mục chưa có bài: giới thiệu ngắn, "Sắp có" */
+function veSapCo(S, noi, hm) {
+  noi.replaceChildren(h('div', { class: 'khung', style: 'padding-top:32px;padding-bottom:48px;display:flex;flex-direction:column;gap:22px' },
+    h('div', null, h('p', { class: 'nhan-nho' }, 'Extra practice'), thanhHangMuc(S, hm.k), h('h1', { class: 'ep-h1', id: 'h-ep' }, hm.tieuDe)),
+    h('div', { class: 'ep-sap-co' },
+      h('span', { class: 'chip ep-sap' }, 'Sắp có'),
+      h('p', { style: 'margin:10px 0 0;font-size:17px' }, hm.moTa),
+      h('p', { class: 'mo', style: 'margin:8px 0 0' }, 'Thầy đang chuẩn bị bài cho phần này. Trong lúc chờ, em luyện ', h('a', { href: '#/extra' }, 'Ngữ pháp'), ' nhé.'))));
 }
 
 function theChuDe(c, i, t) {

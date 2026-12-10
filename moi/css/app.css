@@ -880,3 +880,14 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .menu-con a:hover { color: var(--den); }
 .menu-con a[aria-current="page"] { color: var(--den); font-weight: 700; border-bottom-color: var(--cam); }
 @media (max-width: 760px) { .menu-con .khung { flex-wrap: nowrap; overflow-x: auto; } .menu-con a { white-space: nowrap; } }
+
+/* Extra practice: hàng chọn hạng mục (Ngữ pháp · Từ vựng · Shadowing · Dictation · Dictogloss · Reading · Free writing) */
+.ep-hang-muc { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 18px; }
+.ep-hang-muc a { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--ke); background: var(--trang); color: var(--chu-phu); font-weight: 500; text-decoration: none; }
+.ep-hang-muc a:hover { border-color: var(--chu-mo); color: var(--den); }
+.ep-hang-muc a.sap { background: transparent; border-style: dashed; }
+.ep-hang-muc a[aria-current="page"] { background: var(--den); border: 1px solid var(--den); color: var(--trang); font-weight: 600; }
+.ep-hm-sap { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--ke); color: var(--chu-phu); }
+@media (max-width: 760px) { .ep-hang-muc { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .ep-hang-muc a { white-space: nowrap; flex: none; } }
+.ep-h1 { margin: 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 48px; line-height: 1; }
+.ep-sap-co { background: #F6F1EC; border: 1px dashed #CBBFB3; border-radius: var(--bo-3); padding: 24px 26px; max-width: 720px; color: var(--chu-phu); }
