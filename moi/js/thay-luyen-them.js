@@ -30,6 +30,47 @@ async function chep(chu) {
   catch (e) { bao('Trình duyệt chưa cho chép. Thầy bôi đen danh sách trên màn hình rồi chép nhé.', 6); }
 }
 
+
+/* ===================== Điểm yếu ===================== */
+const NGUONG_YEU = 0.7, IT_NHAT = 5; // dưới 70% đúng, tính trên ít nhất 5 câu
+const mauPT = (x) => (x < 0.6 ? 'var(--sai)' : x < 0.8 ? 'var(--do-dang)' : 'var(--ok)');
+/** Cộng dồn [đúng, tổng] theo khóa */
+function gop(ds, khoa, dung, tong) {
+  const o = {};
+  ds.forEach((x) => { const k = khoa(x); if (k == null) return; const v = o[k] || (o[k] = [0, 0]); v[0] += dung(x); v[1] += tong(x); });
+  return o;
+}
+/** Dạng câu Nghe / Đọc: { 'Listening|Multiple choice': [đúng, tổng] } */
+function gopDang(bai) {
+  const o = {};
+  bai.filter((b) => (b.loai === 'Listening' || b.loai === 'Reading') && b.dangCau).forEach((b) => Object.entries(b.dangCau).forEach(([dang, v]) => {
+    if (!Array.isArray(v)) return; const k = b.loai + '|' + dang, x = o[k] || (o[k] = [0, 0]); x[0] += Number(v[0]) || 0; x[1] += Number(v[1]) || 0; }));
+  return o;
+}
+/** Danh sách yếu nhất trước: [{ ten, pt, d, t }] */
+const xepYeu = (o, it = IT_NHAT) => Object.entries(o).filter(([, [, t]]) => t >= it).map(([ten, [d, t]]) => ({ ten, pt: d / t, d, t })).sort((a, b) => a.pt - b.pt);
+const tenDang = (k) => { const [loai, dang] = k.split('|'); return (loai === 'Listening' ? 'L · ' : 'R · ') + dang; };
+const TEN_KIEU_TU = { 1: 'Nghĩa của từ', 2: 'Dùng từ trong câu', 3: 'Điền từ (chính tả)' };
+
+/** Một dòng thanh % đúng */
+function thanhPT(ten, x, phu) {
+  return h('div', { class: 'tt-dang' },
+    h('div', { class: 'tt-dang-chu' }, h('b', null, ten), h('span', null, Math.round(x.pt * 100) + '% đúng · ' + x.d + '/' + x.t + ' câu' + (phu ? ' · ' + phu : ''))),
+    h('div', { class: 'tt-dang-thanh', role: 'img', 'aria-label': ten + ' ' + Math.round(x.pt * 100) + '% đúng' },
+      h('div', { style: 'width:' + Math.max(2, Math.round(x.pt * 100)) + '%;background:' + mauPT(x.pt) })));
+}
+function theYeu(tieu, ds, trong, ghi) {
+  return h('section', { class: 'the-phu', style: 'flex:1 1 320px;display:flex;flex-direction:column;gap:10px;margin:0' },
+    h('h2', { class: 'tieu-the', style: 'margin:0' }, tieu), ds.length ? ds : h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, trong), ghi ? h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, ghi) : null);
+}
+/** Số em yếu ở mỗi khóa: { khóa: n } — em yếu = dưới 70% trên ít nhất 5 câu của riêng em */
+function demEmYeu(hs, cua, gopEm) {
+  const n = {};
+  hs.forEach((x) => xepYeu(gopEm(cua(x.maHS))).filter((y) => y.pt < NGUONG_YEU).forEach((y) => { n[y.ten] = (n[y.ten] || 0) + 1; }));
+  return n;
+}
+const chipYeu = (ten, pt) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: Math.round(pt * 100) + '% đúng' }, ten + ' ' + Math.round(pt * 100) + '%');
+
 /* ===================== Practice test ===================== */
 /** Tóm tắt một kỹ năng của một em: số bài, bài gần nhất, band cao nhất */
 function tomKyNang(ds) {
@@ -52,6 +93,10 @@ export async function vePractice(noi, lop, dau) {
       return { hs, cua, ky: KY.map(([k]) => tomKyNang(cua.filter((b) => b.loai === k))), khac: cua.filter((b) => !KY.some(([k]) => k === b.loai)), cho: cua.filter((b) => laWS(b) && b.trangThai !== 'Đã chấm').length };
     }).sort((a, b) => a.cua.length - b.cua.length || a.hs.hoTen.localeCompare(b.hs.hoTen, 'vi'));
     const chuaLam = hang.filter((r) => !r.cua.length);
+    const dangLop = xepYeu(gopDang(bai));
+    const emYeuDang = demEmYeu(D.hs, (ma) => bai.filter((b) => b.maHS === ma), gopDang);
+    const yeuEm = (cua) => xepYeu(gopDang(cua)).filter((y) => y.pt < NGUONG_YEU).slice(0, 3);
+    const nhom = (loai) => dangLop.filter((x) => x.ten.startsWith(loai + '|')).slice(0, 6).map((x) => thanhPT(x.ten.split('|')[1], x, emYeuDang[x.ten] ? emYeuDang[x.ten] + ' em yếu' : ''));
     const o = (t) => (!t ? h('span', { class: 'mo' }, '—')
       : h('span', { class: 'hw-nop' }, h('a', { href: linkBai(t.moi, lop.ma, 'practice'), title: (deTheoId[t.moi.deId] || {}).ma + ' · nộp ' + gioHan(t.moi.nopLuc) }, h('b', null, ketQua(t.moi))),
         h('span', { class: 'mo', style: 'font-size:12px' }, t.so + ' bài' + (t.cao != null ? ' · cao nhất ' + t.cao : ''))));
@@ -66,15 +111,20 @@ export async function vePractice(noi, lop, dau) {
           h('p', { class: 'dai-den', style: 'margin:0' },
             h('b', null, (hang.length - chuaLam.length) + '/' + hang.length + ' em đã làm Practice test ' + tenKhoang() + ', tổng ' + bai.length + ' bài.'),
             chuaLam.length ? ' Em chưa làm bài nào xếp trên cùng.' : ' Em nào cũng đã luyện.', ' Bấm vào kết quả để mở bài.'),
+          h('div', { style: 'display:flex;gap:16px;flex-wrap:wrap' },
+            theYeu('Dạng câu Listening lớp hay sai', nhom('Listening'), 'Chưa đủ bài Listening để thống kê.'),
+            theYeu('Dạng câu Reading lớp hay sai', nhom('Reading'), 'Chưa đủ bài Reading để thống kê.')),
+          dangLop.length ? h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, 'Tính trên mọi câu các em làm ' + tenKhoang() + ', dạng có ít nhất ' + IT_NHAT + ' câu, yếu nhất xếp trên. "Em yếu" = em đó đúng dưới 70% ở dạng này.') : null,
           h('div', { class: 'bang-khung' }, h('table', { class: 'bang hw-bang' },
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Học viên'), h('th', { scope: 'col' }, 'Số bài'),
-              KY.map(([k]) => h('th', { scope: 'col' }, k)), coKhac ? h('th', { scope: 'col' }, 'Bài tập khác') : null, h('th', { scope: 'col' }, 'Lần gần nhất'))),
+              KY.map(([k]) => h('th', { scope: 'col' }, k)), coKhac ? h('th', { scope: 'col' }, 'Bài tập khác') : null, h('th', { scope: 'col' }, 'Dạng câu hay sai'), h('th', { scope: 'col' }, 'Lần gần nhất'))),
             h('tbody', null, hang.map((r) => h('tr', { class: r.cua.length ? null : 'thieu' },
               h('th', { scope: 'row' }, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(r.hs.maHS) }, r.hs.hoTen)),
               h('td', null, r.cua.length ? h('button', { type: 'button', class: 'hw-han', style: 'font-weight:700;font-size:14px', onclick: () => xemCuaEm(r.hs.maHS) }, 'Xem ' + r.cua.length + ' bài') : h('span', { class: 'chip sai' }, 'Chưa làm'),
                 r.cho ? h('span', { class: 'chip chua', style: 'margin-left:6px' }, r.cho + ' chờ chấm') : null),
               r.ky.map((t) => h('td', null, o(t))),
               coKhac ? h('td', null, r.khac.length ? h('span', null, r.khac.length + ' bài') : h('span', { class: 'mo' }, '—')) : null,
+              h('td', { style: 'white-space:normal;min-width:200px' }, (() => { const y = yeuEm(r.cua); return y.length ? y.map((x) => chipYeu(tenDang(x.ten), x.pt)) : h('span', { class: 'mo' }, '—'); })()),
               h('td', null, r.cua.length ? ngayHan(r.cua[0].nopLuc) : h('span', { class: 'mo' }, '—'))))))),
           chuaLam.length ? h('div', null, h('button', { class: 'nut', type: 'button', onclick: () => chep('Lớp ' + lop.ma + ', các em chưa làm Practice test ' + tenKhoang() + ':\n'
             + chuaLam.map((r) => '- ' + tenGoi(r.hs.hoTen)).join('\n')) }, 'Chép danh sách em chưa làm')) : null,
@@ -136,6 +186,19 @@ export async function veExtraLop(noi, lop, dau) {
     hang.forEach((r) => r.t.yeu.forEach((y) => { yeuChung[y.ten] = (yeuChung[y.ten] || 0) + 1; }));
     const yeuTop = Object.entries(yeuChung).sort((a, b) => b[1] - a[1]).slice(0, 4);
     const tenHS = Object.fromEntries(D.hs.map((x) => [x.maHS, x.hoTen]));
+    // Điểm yếu của lớp (trong khoảng đang xem)
+    const luotTrong = D.luot.filter((l) => !moc || l.luc >= moc), cauTrong = D.cauTu.filter((x) => !moc || x.luc >= moc);
+    const tong3 = ['G', 'V', 'R'].map((k) => { const ds = luotTrong.filter((l) => loaiLuot(l) === k); const d = ds.reduce((a, l) => a + l.dung, 0), t = ds.reduce((a, l) => a + l.tong, 0); return t ? thanhPT(TEN_LOAI[k], { pt: d / t, d, t }, new Set(ds.map((l) => l.maHS)).size + ' em') : null; }).filter(Boolean);
+    const gopNP = (ds) => gop(ds.filter((l) => loaiLuot(l) === 'G'), (l) => l.chuDe, (l) => l.dung, (l) => l.tong);
+    const emYeuNP = Object.fromEntries(CHU_DE.map((c) => [c.ma, hang.filter((r) => r.t.yeu.some((y) => y.ten === c.ten)).length]));
+    const npLop = xepYeu(gopNP(luotTrong)).slice(0, 6).map((x) => thanhPT(tenChuDe(x.ten), x, emYeuNP[x.ten] ? emYeuNP[x.ten] + ' em đang yếu' : ''));
+    const gopTuCD = (ds) => gop(ds.filter((l) => loaiLuot(l) === 'V'), (l) => l.chuDe.slice(2) || 'Khác', (l) => l.dung, (l) => l.tong);
+    const gopKieu = (ds) => gop(ds, (x) => TEN_KIEU_TU[x.kieu] || null, (x) => (x.dung ? 1 : 0), () => 1);
+    const emYeuKieu = demEmYeu(D.hs, (ma) => cauTrong.filter((x) => x.maHS === ma), gopKieu);
+    const tuLop = [...xepYeu(gopKieu(cauTrong)).map((x) => thanhPT(x.ten, x, emYeuKieu[x.ten] ? emYeuKieu[x.ten] + ' em yếu' : '')),
+      ...xepYeu(gopTuCD(luotTrong)).slice(0, 4).map((x) => thanhPT('Chủ đề ' + x.ten, x))];
+    const yeuTuEm = (ma) => [...xepYeu(gopKieu(D.cauTu.filter((x) => x.maHS === ma && (!moc || x.luc >= moc)))), ...xepYeu(gopTuCD(D.luot.filter((l) => l.maHS === ma && (!moc || l.luc >= moc)))).map((x) => ({ ...x, ten: 'Từ vựng ' + x.ten }))]
+      .filter((y) => y.pt < NGUONG_YEU).slice(0, 3);
     const ganDay = (O.em ? hang.filter((r) => r.hs.maHS === O.em) : hang).flatMap((r) => r.t.trong).sort((a, b) => b.luc - a.luc).slice(0, O.em ? 500 : 40);
     const xemCuaEm = (ma) => { O.em = ma; ve(); const el = noi.querySelector('#ep-gan'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     dat(noi, dau,
@@ -147,15 +210,22 @@ export async function veExtraLop(noi, lop, dau) {
             h('b', null, (hang.length - chuaLam.length) + '/' + hang.length + ' em đã luyện Extra practice ' + tenKhoang() + '.'),
             chuaLam.length ? ' Em chưa luyện xếp trên cùng.' : '',
             yeuTop.length ? [' Chủ điểm ngữ pháp nhiều em đang yếu: ', h('b', null, yeuTop.map(([t, n]) => t + ' (' + n + ' em)').join(', ')), '.'] : ''),
+          h('div', { style: 'display:flex;gap:16px;flex-wrap:wrap' },
+            theYeu('Ngữ pháp hay Từ vựng yếu hơn?', tong3, 'Chưa có lượt nào ' + tenKhoang() + '.'),
+            theYeu('Chủ điểm ngữ pháp lớp hay sai', npLop, 'Chưa đủ lượt Ngữ pháp để thống kê.'),
+            theYeu('Từ vựng: lớp hay sai ở đâu', tuLop, 'Chưa đủ bài kiểm tra Từ vựng để thống kê.')),
+          h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, 'Tính ' + tenKhoang() + ', mục có ít nhất ' + IT_NHAT + ' câu, yếu nhất xếp trên. Chủ điểm ngữ pháp "đang yếu" = lượt gần nhất của một mức dưới 80%.'),
           h('div', { class: 'bang-khung' }, h('table', { class: 'bang hw-bang' },
-            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'Chủ điểm đang yếu', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'Điểm yếu', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, hang.map((r) => h('tr', { class: r.t.trong.length ? null : 'thieu' },
               h('th', { scope: 'row' }, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(r.hs.maHS) }, r.hs.hoTen)),
               h('td', null, nhom(r.t.G), r.t.trong.length ? h('button', { type: 'button', class: 'hw-han', style: 'display:block', onclick: () => xemCuaEm(r.hs.maHS) }, 'Xem các lượt') : null),
               h('td', null, r.t.mucCo ? h('b', { class: r.t.mucXong === r.t.mucCo ? 'tang' : '' }, r.t.mucXong + '/' + r.t.mucCo) : h('span', { class: 'mo' }, '—')),
               h('td', null, nhom(r.t.V)),
               h('td', null, nhom(r.t.R)),
-              h('td', { style: 'white-space:normal;min-width:180px' }, r.t.yeu.length ? r.t.yeu.map((y) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Lượt gần nhất mức ' + y.muc + ': ' + Math.round(y.pt * 100) + '%' }, y.ten)) : h('span', { class: 'mo' }, '—')),
+              h('td', { style: 'white-space:normal;min-width:220px' }, (() => { const tu = yeuTuEm(r.hs.maHS);
+                return r.t.yeu.length || tu.length ? [r.t.yeu.map((y) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Lượt gần nhất mức ' + y.muc + ': ' + Math.round(y.pt * 100) + '%' }, 'NP · ' + y.ten)),
+                  tu.map((y) => chipYeu(y.ten.startsWith('Từ vựng') ? y.ten : 'TV · ' + y.ten, y.pt))] : h('span', { class: 'mo' }, '—'); })()),
               h('td', null, r.t.cuoi ? ngayHan(r.t.cuoi) : h('span', { class: 'chip sai' }, 'Chưa luyện'))))))),
           chuaLam.length ? h('div', null, h('button', { class: 'nut', type: 'button', onclick: () => chep('Lớp ' + lop.ma + ', các em chưa luyện Extra practice ' + tenKhoang() + ':\n'
             + chuaLam.map((r) => '- ' + tenGoi(r.hs.hoTen)).join('\n')) }, 'Chép danh sách em chưa luyện')) : null,
@@ -194,6 +264,7 @@ export async function theLuyenThem(lop, maHS) {
     the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-pr' },
       h('div', { class: 'tieu' }, h('h2', { id: 'h-pr', class: 'tieu-the' }, 'Practice test'),
         h('span', { class: 'phu' }, D.bai.length + ' bài' + (ky.length ? ' · ' + ky.map(([k, t]) => k + ' ' + t.so + (t.cao != null ? ' (cao nhất ' + t.cao + ')' : '')).join(' · ') : ''))),
+      (() => { const y = xepYeu(gopDang(D.bai)).filter((x) => x.pt < NGUONG_YEU).slice(0, 5); return y.length ? h('p', { style: 'margin:8px 0 0' }, 'Dạng câu hay sai: ', y.map((x) => chipYeu(tenDang(x.ten), x.pt))) : null; })(),
       h('div', { style: 'overflow-x:auto;margin-top:8px' }, bangBai(D.bai.slice(0, 15), deTheoId, lop, null)),
       D.bai.length > 15 ? h('p', { class: 'mo', style: 'margin:6px 0 0;font-size:13px' }, 'Đang hiện 15 bài gần nhất. Xem đủ ở My classes → lớp ' + (lop || '') + ' → Practice test.') : null));
   }
@@ -204,7 +275,8 @@ export async function theLuyenThem(lop, maHS) {
     the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-ep' },
       h('div', { class: 'tieu' }, h('h2', { id: 'h-ep', class: 'tieu-the' }, 'Extra practice'),
         h('span', { class: 'phu' }, phan.join(' · ') + (t.mucCo ? ' · mức ngữ pháp đã xong ' + t.mucXong + '/' + t.mucCo : ''))),
-      t.yeu.length ? h('p', { style: 'margin:8px 0 0' }, 'Đang yếu: ', t.yeu.map((y) => h('span', { class: 'chip sai', style: 'margin-right:4px' }, y.ten + ' · mức ' + y.muc + ' ' + Math.round(y.pt * 100) + '%'))) : null,
+      t.yeu.length ? h('p', { style: 'margin:8px 0 0' }, 'Ngữ pháp đang yếu: ', t.yeu.map((y) => h('span', { class: 'chip sai', style: 'margin-right:4px' }, y.ten + ' · mức ' + y.muc + ' ' + Math.round(y.pt * 100) + '%'))) : null,
+      (() => { const y = xepYeu(gop(D.cauTu, (x) => TEN_KIEU_TU[x.kieu] || null, (x) => (x.dung ? 1 : 0), () => 1)).filter((x) => x.pt < NGUONG_YEU); return y.length ? h('p', { style: 'margin:6px 0 0' }, 'Từ vựng hay sai: ', y.map((x) => chipYeu(x.ten, x.pt))) : null; })(),
       h('div', { style: 'overflow-x:auto;margin-top:8px' }, bangLuot(D.luot.slice().reverse().slice(0, 15), deTheoId, null))));
   }
   return the.length ? the : null;
