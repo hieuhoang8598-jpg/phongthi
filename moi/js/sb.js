@@ -601,22 +601,31 @@ async function docHet(taoQ, toiDa = 20000) {
 export async function layLuyenThem(lop, maHS) {
   const hs = maHS ? [{ ma_hs: maHS, ho_ten: '' }] : await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten').eq('lop', lop).eq('dang_hoc', true).order('ho_ten'));
   const ma = hs.map((x) => x.ma_hs);
-  if (!ma.length) return { hs: [], de: [], ep: [], bai: [], luot: [] };
+  if (!ma.length) return { hs: [], de: [], ep: [], bai: [], luot: [], cauTu: [] };
   const [de, ep, bai, luot] = await Promise.all([
     docHet(() => sb.from('de').select('id, ma_de, ten, loai, khoa').eq('nhom', 'Practice').order('ma_de')),
     docHet(() => sb.from('de').select('id, ma_de, ten, khoa, so_cau, tt:noi_dung->tomTat').eq('nhom', 'Extra practice').order('ma_de')),
-    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc').in('ma_hs', ma).not('de_id', 'is', null).order('nop_luc', { ascending: false })),
-    docHet(() => sb.from('luyen_muc').select('ma_hs, de_id, chu_de, muc, dung, tong, luc').in('ma_hs', ma).order('luc'), 50000).catch(() => []), // chưa chạy SQL Extra practice
+    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau').in('ma_hs', ma).not('de_id', 'is', null).order('nop_luc', { ascending: false })),
+    docHet(() => sb.from('luyen_muc').select('ma_hs, de_id, chu_de, muc, dung, tong, luc, luot').in('ma_hs', ma).order('luc'), 50000).catch(() => []), // chưa chạy SQL Extra practice
   ]);
+  // Từ vựng: từng câu (muc = kiểu Nghĩa · Ví dụ · Điền từ) để biết em yếu kiểu nào
+  const idTu = ep.filter((d) => d.tt && d.tt.mon === 'Vocabulary').map((d) => d.id);
+  const cauTu = idTu.length ? await docHet(() => sb.from('luyen_cau').select('ma_hs, de_id, muc, dung, luc').in('ma_hs', ma).in('de_id', idTu).order('luc'), 50000).catch(() => []) : [];
   const laPr = new Set(de.map((d) => d.id));
   return {
     hs: hs.map((x) => ({ maHS: x.ma_hs, hoTen: x.ho_ten })),
     de: de.map((d) => ({ id: d.id, ma: d.ma_de, ten: d.ten || '', loai: d.loai, khoa: d.khoa })),
     ep: ep.map((d) => ({ id: d.id, ma: d.ma_de, ten: d.ten || d.ma_de, khoa: d.khoa, soCau: d.so_cau, tt: d.tt || null })),
     bai: bai.filter((b) => laPr.has(b.de_id)).map((b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, maDe: b.ma_de, loai: b.loai, phan: b.phan,
-      ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc) })),
-    luot: luot.map((l) => ({ maHS: l.ma_hs, deId: l.de_id, chuDe: l.chu_de, muc: l.muc, dung: l.dung, tong: l.tong, luc: new Date(l.luc) })),
+      ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc), dangCau: b.dang_cau || null })),
+    luot: luot.map((l) => ({ maHS: l.ma_hs, deId: l.de_id, chuDe: l.chu_de, muc: l.muc, dung: l.dung, tong: l.tong, luc: new Date(l.luc), luot: l.luot })),
+    cauTu: cauTu.map((x) => ({ maHS: x.ma_hs, deId: x.de_id, kieu: x.muc, dung: x.dung, luc: new Date(x.luc) })),
   };
+}
+/** Thầy: từng câu em trả lời trong một lượt Extra practice */
+export async function layCauLuot(maHS, luot) {
+  const ds = await chay(sb.from('luyen_cau').select('de_id, muc, cau, dung, tra_loi, luc').eq('ma_hs', maHS).eq('luot', luot).order('cau'));
+  return ds.map((x) => ({ deId: x.de_id, muc: x.muc, cau: x.cau, dung: x.dung, traLoi: x.tra_loi, luc: new Date(x.luc) }));
 }
 /** Hạn riêng của một bài cho một lớp; han trống = không có hạn */
 export async function luuHanRieng(lop, maDe, han) {
