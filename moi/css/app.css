@@ -614,8 +614,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nd-bai { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
 .chip.muon { background: #FFF0D6; color: #7A4300; }
 .thay-xem a[href^="#/lam/"] { display: none; }
-.lop-tab { display: flex; gap: 4px; margin-bottom: 18px; border-bottom: 1px solid var(--ke); }
-.lop-tab a { min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; color: var(--chu-phu); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.lop-tab { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 18px; border-bottom: 1px solid var(--ke); }
+.lop-tab a { white-space: nowrap; min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px; color: var(--chu-phu); text-decoration: none; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .lop-tab a[aria-current="page"] { color: var(--den); border-bottom-color: var(--cam); }
 .hw-khung { display: flex; flex-direction: column; gap: 14px; margin-bottom: 8px; }
 .hw-bang th, .hw-bang td { white-space: nowrap; }

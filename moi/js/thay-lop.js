@@ -10,6 +10,7 @@ import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh
 import { oNoiDung, moSuaNoiDung, baiChuaGan, daiLoTrinh } from './thay-lo-trinh.js';
 import { ganBai, gon } from './lo-trinh.js';
 import { veHomework } from './thay-homework.js';
+import { vePractice, veExtraLop } from './thay-luyen-them.js';
 import { oAnh } from './avatar.js';
 
 export const TRANG_THAI = [
@@ -84,20 +85,23 @@ export async function veLopThay(noi, maLop, ngayGoc) {
     const nd = r && (r.rieng || chung);
     L = { ds, dangHoc, chon, lop, buoi, doi, dd, nd: nd && gon(nd), rieng: !!(r && r.rieng), cungKhoa, bai, hs: hs.filter((x) => x.dang_hoc) };
   } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
-  if (ngayGoc === 'homework') return veHomework(noi, L.lop, dauLop(true));
+  if (ngayGoc === 'homework') return veHomework(noi, L.lop, dauLop('homework'));
+  if (ngayGoc === 'practice') return vePractice(noi, L.lop, dauLop('practice'));
+  if (ngayGoc === 'extra') return veExtraLop(noi, L.lop, dauLop('extra'));
   if (ngayGoc) return veDiemDanh(noi, ngayGoc);
   veLich(noi);
 }
 
-/** Đầu trang của lớp: tên lớp, chọn lớp, hai tab Lịch học · Homework */
-function dauLop(hw) {
-  const { lop } = L, n = L.hs.filter((x) => x.lop === lop.ma).length, duoi = hw ? '/homework' : '', goc = '#/thay/lop/' + encodeURIComponent(lop.ma);
+/** Đầu trang của lớp: tên lớp, chọn lớp, các tab Lịch học · Homework · Practice test · Extra practice. tab: '' | 'homework' | 'practice' | 'extra' */
+const TAB_LOP = [['', 'Lịch học'], ['homework', 'Homework'], ['practice', 'Practice test'], ['extra', 'Extra practice']];
+function dauLop(tab = '') {
+  const { lop } = L, n = L.hs.filter((x) => x.lop === lop.ma).length, duoi = tab ? '/' + tab : '', goc = '#/thay/lop/' + encodeURIComponent(lop.ma);
   return [h('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px' },
     h('h1', { class: 'tieu-de-trang', style: 'margin:0;flex:1 1 auto' }, 'Lớp ' + lop.ma, ' ',
       h('span', { class: 'phu', style: 'font-size:20px' }, '· ' + [lop.khoa, n + ' học viên'].filter(Boolean).join(' · '))),
     h('div', { class: 'loc', role: 'group', 'aria-label': 'Chọn lớp' }, (L.dangHoc.some((l) => l.ma === lop.ma) ? L.dangHoc : L.dangHoc.concat(lop)).map((l) =>
       h('button', { type: 'button', 'aria-pressed': String(l.ma === lop.ma), onclick: () => { location.hash = '#/thay/lop/' + encodeURIComponent(l.ma) + duoi; } }, l.ma)))),
-  h('nav', { class: 'lop-tab', 'aria-label': 'Trang của lớp' }, h('a', { href: goc, 'aria-current': hw ? null : 'page' }, 'Lịch học'), h('a', { href: goc + '/homework', 'aria-current': hw ? 'page' : null }, 'Homework'))];
+  h('nav', { class: 'lop-tab', 'aria-label': 'Trang của lớp' }, TAB_LOP.map(([k, chu]) => h('a', { href: goc + (k ? '/' + k : ''), 'aria-current': k === tab ? 'page' : null }, chu)))];
 }
 
 /* ===================== Lịch học + danh sách buổi ===================== */
@@ -216,7 +220,7 @@ function veLich(noi) {
         : !ds.length && !daQua ? nutNho('Nghỉ / dời', () => moNghiDoi(noi, b)) : null));
   }));
 
-  dat(noi, dauLop(false),
+  dat(noi, dauLop(),
     h('div', { class: 'lop-bo-cuc' },
       h('div', { class: 'lop-chinh' }, formLich,
         h('p', { class: 'dai-den', style: 'margin:0' }, h('b', null, 'Điểm danh:'), ' mặc định cả lớp Có mặt, thầy chỉ bấm em nào muộn hoặc vắng. Muộn vẫn tính là có mặt.'),

@@ -42,9 +42,9 @@ export function dungThay() { luuNhapCham(); C = null; }
 export async function veThay() {
   if (!T) return;
   dungThay();
-  const [, , trang, ma, phu] = location.hash.split('/').map(decodeURIComponent);
+  const [, , trang, ma, phu, tab] = location.hash.split('/').map(decodeURIComponent);
   T.goc.classList.toggle('thay-xem', trang === 'xem');
-  if (trang === 'xem' && ma) return xemBaiTuCham(ma, phu);
+  if (trang === 'xem' && ma) return xemBaiTuCham(ma, phu, tab);
   if (trang === 'cham' && ma) return moCham(ma);
   const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
   T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang || 'cho-cham'), noi);
@@ -66,9 +66,9 @@ export async function veThay() {
   veDanhSach(noi);
 }
 
-/** Thầy mở bài Nghe / Đọc / bài tập tự chấm của học viên: dùng lại màn xem kết quả của học viên, nút quay về trỏ tới Homework của lớp */
-async function xemBaiTuCham(ma, lop) {
-  const ve = lop ? '#/thay/lop/' + encodeURIComponent(lop) + '/homework' : '#/thay/hoc-vien';
+/** Thầy mở bài Nghe / Đọc / bài tập tự chấm của học viên: dùng lại màn xem kết quả của học viên, nút quay về trỏ tới tab Homework / Practice test của lớp */
+async function xemBaiTuCham(ma, lop, tab) {
+  const ve = lop && lop !== '-' ? '#/thay/lop/' + encodeURIComponent(lop) + '/' + (['practice', 'extra'].includes(tab) ? tab : 'homework') : '#/thay/hoc-vien';
   if (!T.nghe) { T.nghe = true; T.goc.addEventListener('click', (e) => {
     const a = T.goc.classList.contains('thay-xem') && e.target.closest('a[href="#/hom-nay"]');
     if (a) { e.preventDefault(); location.hash = T.veLai; }
