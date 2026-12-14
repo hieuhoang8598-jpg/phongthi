@@ -3,10 +3,9 @@
 import { h, bao } from './giao-dien.js';
 import { layHocLieu, linkHocLieu, daXemHocLieu } from './sb.js';
 import { KHOA, MAU_KHOA } from './cau-hinh.js';
-import { soDoMa } from './ma-file.js';
+import { soDoMa, tenLoai } from './ma-file.js';
 
 const KY = [['L', 'Listening'], ['R', 'Reading'], ['W', 'Writing'], ['S', 'Speaking'], ['G', 'Ngữ pháp'], ['P', 'Ngữ âm'], ['V', 'Từ vựng']];
-const TEN_LOAI = { HO: 'Handout', SL: 'Slide' };
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const ngayVN = (s) => String(s).split('-').reverse().join('/').slice(0, 5);
 const mb = (n) => (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
@@ -41,8 +40,8 @@ function ve(S, khung) {
     .sort((a, b) => b[1][0].mo_tu.localeCompare(a[1][0].mo_tu))[0];
   const q = HL.tim.trim().toLowerCase();
   const coKy = KY.filter(([k]) => cuaKhoa.some((x) => x.ky_nang === k));
-  const nutXem = (x, chinh) => h('button', { class: 'nut nho' + (chinh ? ' chinh' : ''), type: 'button', 'aria-label': 'Xem ' + TEN_LOAI[x.loai] + ' ' + x.ma_buoi, onclick: () => mo(x, false, S, khung) }, 'Xem');
-  const nutTai = (x) => h('button', { class: 'nut nho', type: 'button', 'aria-label': 'Tải về ' + TEN_LOAI[x.loai] + ' ' + x.ma_buoi, onclick: () => mo(x, true, S, khung) }, '↓ Tải');
+  const nutXem = (x, chinh) => h('button', { class: 'nut nho' + (chinh ? ' chinh' : ''), type: 'button', 'aria-label': 'Xem ' + tenLoai(x.loai) + ' ' + x.ma_buoi, onclick: () => mo(x, false, S, khung) }, 'Xem');
+  const nutTai = (x) => h('button', { class: 'nut nho', type: 'button', 'aria-label': 'Tải về ' + tenLoai(x.loai) + ' ' + x.ma_buoi, onclick: () => mo(x, true, S, khung) }, '↓ Tải');
 
   const tenKy = (k) => (KY.find(([x]) => x === k) || [k, k])[1];
   const theBuoi = ([ma, fs]) => {
@@ -54,7 +53,7 @@ function ve(S, khung) {
         khoa ? h('span', { class: 'chip ep-sap' }, 'Mở ngày ' + ngayVN(dau.mo_tu)) : toi ? h('span', { class: 'chip chua' }, 'Buổi tới') : xemHet ? h('span', { class: 'chip xong' }, 'Đã xem') : null),
       h('h2', null, dau.ten || tenKy(dau.ky_nang) + ' buổi ' + dau.so_buoi),
       h('div', { class: 'hl-the-files' }, fs.map((x) => h('div', { class: 'hl-the-dong' },
-        h('span', { class: 'hl-the-loai' }, h('b', null, TEN_LOAI[x.loai]), x.so_trang ? h('span', { class: 'mo' }, x.so_trang + ' trang') : null),
+        h('span', { class: 'hl-the-loai' }, h('b', null, tenLoai(x.loai)), x.ten && x.ten !== dau.ten ? h('span', { class: 'mo' }, x.ten) : null, x.so_trang ? h('span', { class: 'mo' }, x.so_trang + ' trang') : null),
         khoa ? null : [nutXem(x), nutTai(x)]))),
       h('span', { class: 'mo hl-the-ma' }, 'Mã: ' + ma));
   };
@@ -81,8 +80,8 @@ function ve(S, khung) {
         h('h2', { id: 'h-toi' }, vuaMo[1][0].ten || vuaMo[0]),
         h('p', { style: 'margin:8px 0 0;color:#D8CCC2' }, tenKy(vuaMo[1][0].ky_nang) + ' · Buổi ' + vuaMo[1][0].so_buoi + ' · mở từ ' + ngayVN(vuaMo[1][0].mo_tu))),
       h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, vuaMo[1].map((x) => h('div', { class: 'hl-the-file' },
-        h('span', { class: 'hl-pdf ' + x.loai }, x.loai === 'SL' ? 'SLIDE' : 'PDF'),
-        h('span', { style: 'flex:1' }, h('b', null, TEN_LOAI[x.loai]), h('br'), h('span', { class: 'mo' }, (x.so_trang ? x.so_trang + ' trang · ' : '') + mb(x.kich_thuoc))),
+        h('span', { class: 'hl-pdf ' + x.loai.slice(0, 2) }, x.loai.startsWith('SL') ? 'SLIDE' : 'PDF'),
+        h('span', { style: 'flex:1' }, h('b', null, tenLoai(x.loai)), h('br'), h('span', { class: 'mo' }, (x.ten && x.ten !== vuaMo[1][0].ten ? x.ten + ' · ' : '') + (x.so_trang ? x.so_trang + ' trang · ' : '') + mb(x.kich_thuoc))),
         nutXem(x, true))))) : null,
     cuaKhoa.length ? h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center' },
       h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm theo tên bài, kỹ năng, buổi…', 'aria-label': 'Tìm học liệu', value: HL.tim, style: 'flex:1 1 260px',

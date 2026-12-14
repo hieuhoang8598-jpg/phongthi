@@ -59,12 +59,14 @@ export async function xuLyPdf(file, coDongDau) {
   return { blob: new Blob([ra], { type: 'application/pdf' }), soTrang };
 }
 
-/** "BC-W06-HO Opinion essay.pdf" → { maBuoi, khoa, kyNang, soBuoi, loai, ten } hoặc null */
+/** "BC-W06-HO Opinion essay.pdf" → { maBuoi, khoa, kyNang, soBuoi, loai, ten } hoặc null.
+ *  Một buổi có nhiều handout / slide: HO2…HO9, SL2…SL9 (HO1 = HO). Dấu ngăn sau mã: cách, _, -, –, | đều được. */
 const KHOA_MA = { NL: 'Nhóm lửa', TL: 'Thắp lửa', BC: 'Bùng cháy' };
 export function docTenFile(ten) {
-  const m = String(ten || '').normalize('NFC').match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)\b[\s_-]*(.*?)\.(pdf|docx)$/i);
+  const m = String(ten || '').normalize('NFC').match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)([1-9]?)\b[\s_|\u2013\u2014-]*(.*?)\.(pdf|docx)$/i);
   if (!m) return null;
   const soBuoi = Number(m[3]);
   const ma = m[1].toUpperCase() + '-' + m[2].toUpperCase() + String(soBuoi).padStart(2, '0');
-  return { maBuoi: ma, khoa: KHOA_MA[m[1].toUpperCase()], kyNang: m[2].toUpperCase(), soBuoi, loai: m[4].toUpperCase(), ten: m[5].replace(/[_]+/g, ' ').trim() };
+  const loai = m[4].toUpperCase() + (m[5] && m[5] !== '1' ? m[5] : '');
+  return { maBuoi: ma, khoa: KHOA_MA[m[1].toUpperCase()], kyNang: m[2].toUpperCase(), soBuoi, loai, ten: m[6].replace(/[_]+/g, ' ').trim() };
 }
