@@ -5,10 +5,9 @@ import { layHocLieuThay, layHocVienThay, taiHocLieu, luuHocLieu, suaHocLieu, xoa
 import { xuLyPdf, docTenFile } from './dong-dau-pdf.js';
 const laWord = (f) => /\.docx$/i.test(f.name);
 import { KHOA } from './cau-hinh.js';
-import { soDoMa } from './ma-file.js';
+import { soDoMa, tenLoai } from './ma-file.js';
 
 const MAU = { 'Nhóm lửa': ['#FF9A3D', '#FFF0D6', '#8A5A00'], 'Thắp lửa': ['#FF7A1A', '#FFE3CF', '#8A3A00'], 'Bùng cháy': ['#E2531B', '#FBE3E1', '#8E2A22'] };
-const TEN_LOAI = { HO: 'Handout', SL: 'Slide' };
 const KY = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking', G: 'Ngữ pháp', P: 'Ngữ âm', V: 'Từ vựng' };
 const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const ngayVN = (s) => String(s).split('-').reverse().join('/');
@@ -84,7 +83,7 @@ function dongBuoi(ma, fs, noi) {
   const goc = L.goc.filter((g) => g.ma_buoi === ma);
   return h('tr', null,
     h('td', null, h('b', null, ma), ' ', dau.ten, h('br'), h('span', { class: 'mo' }, KY[dau.ky_nang] + ' · buổi ' + dau.so_buoi)),
-    h('td', null, fs.map((x, i) => [i ? ' · ' : '', h('a', { href: '#', onclick: (e) => { e.preventDefault(); moFile(x.id); } }, TEN_LOAI[x.loai]),
+    h('td', null, fs.map((x, i) => [i ? ' · ' : '', h('a', { href: '#', title: x.ten || '', onclick: (e) => { e.preventDefault(); moFile(x.id); } }, tenLoai(x.loai)),
       h('span', { class: 'mo' }, ' (' + x.so_trang + ' tr' + (x.dong_dau ? ', đã đóng dấu' : '') + ')')])),
     h('td', null, h('div', { style: 'display:flex;flex-direction:column;gap:6px;align-items:flex-start' }, chip,
       h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
@@ -101,9 +100,9 @@ function dongBuoi(ma, fs, noi) {
         } }, '×'))),
       h('button', { class: 'nut nho', type: 'button', onclick: (e) => moGanLink(e.currentTarget, ma, noi) }, '+ Gắn link Drive'))),
     h('td', { style: 'text-align:right' }, fs.map((x) => h('button', { class: 'nut nho', type: 'button', style: 'color:var(--sai);margin:2px', onclick: async () => {
-      if (!(await hoi({ tieuDe: 'Xóa ' + TEN_LOAI[x.loai] + ' ' + ma + '?', noiDung: 'Học viên sẽ không thấy file này nữa. File gốc trên Drive vẫn còn.', co: 'Xóa' }))) return;
+      if (!(await hoi({ tieuDe: 'Xóa ' + tenLoai(x.loai) + ' ' + ma + '?', noiDung: 'Học viên sẽ không thấy file này nữa. File gốc trên Drive vẫn còn.', co: 'Xóa' }))) return;
       try { await xoaHocLieu(x.id); L.ds = L.ds.filter((y) => y.id !== x.id); bao('Đã xóa.', 3); ve(noi); } catch (e) { bao(e.message, 6); }
-    } }, 'Xóa ' + x.loai))));
+    } }, 'Xóa ' + tenLoai(x.loai)))));
 }
 
 function moGanLink(nut, ma, noi) {
@@ -130,7 +129,7 @@ function them(files, noi) {
     const t = docTenFile(f.name);
     const loi = /\.doc$/i.test(f.name) ? 'File .doc đời cũ: thầy mở rồi lưu thành .docx' : !/\.(pdf|docx)$/i.test(f.name) ? 'Chỉ nhận PDF hoặc Word (.docx)' : !t ? 'Tên file chưa đúng quy tắc' : laWord(f) && f.size > 25 * 1048576 ? 'File Word lớn quá 25 MB' : f.size > 60 * 1048576 ? 'File lớn quá 60 MB' : '';
     const cu = t && L.ds.find((x) => x.ma_buoi === t.maBuoi && x.loai === t.loai);
-    L.cho.push({ f, t, loi, cu, moTu: homNay(), dongDau: t ? t.loai === 'SL' : false, trangThai: '' });
+    L.cho.push({ f, t, loi, cu, moTu: homNay(), dongDau: t ? t.loai.startsWith('SL') : false, trangThai: '' });
   });
   ve(noi);
 }
@@ -151,7 +150,7 @@ function veCho(noi) {
           ten: x.t.ten, khoa_r2: khoaR2, so_trang: soTrang, kich_thuoc: blob.size, mo: true, mo_tu: x.moTu && x.moTu > homNay() ? x.moTu : null, dong_dau: x.dongDau });
         L.ds = L.ds.filter((y) => !(y.ma_buoi === moi.ma_buoi && y.loai === moi.loai)).concat(moi);
         x.xong = true; x.trangThai = 'Đã đăng';
-      } catch (e) { x.trangThai = ''; x.loi = e.message; }
+      } catch (e) { x.trangThai = ''; x.loi = /hoc_lieu_loai_check|violates check constraint/i.test(e.message) && x.t.loai.length > 2 ? 'Web chưa nhận ' + x.t.loai + ': thầy chạy file SQL 20261215000001_hoc_lieu_nhieu_file.sql trong Supabase trước' : e.message; }
     }
     const loi = L.cho.filter((x) => x.loi).length;
     bao(loi ? 'Đăng xong, ' + loi + ' file chưa được (xem lý do trong bảng).' : 'Đã đăng ' + dung.length + ' file. Học viên thấy ngay (hoặc từ ngày mở).', 6);
@@ -168,8 +167,8 @@ function veCho(noi) {
         const [m, nhat, dam] = x.t ? MAU[x.t.khoa] : [];
         return h('tr', null,
           h('td', null, h('b', null, x.f.name), h('br'), h('span', { class: 'mo' }, mb(x.f.size) + (laWord(x.f) ? ' · Word → web đổi sang PDF' : ''))),
-          h('td', null, x.loi ? h('span', { class: 'canh-bao' }, '⚠ ' + x.loi) : [h('span', { class: 'chip', style: 'background:' + nhat + ';color:' + dam }, x.t.khoa), ' ' + KY[x.t.kyNang] + ' · buổi ' + String(x.t.soBuoi).padStart(2, '0') + ' · ' + TEN_LOAI[x.t.loai],
-            x.cu ? h('span', { class: 'mo', style: 'display:block' }, 'Sẽ thay file cũ của buổi này') : null]),
+          h('td', null, x.loi ? h('span', { class: 'canh-bao' }, '⚠ ' + x.loi) : [h('span', { class: 'chip', style: 'background:' + nhat + ';color:' + dam }, x.t.khoa), ' ' + KY[x.t.kyNang] + ' · buổi ' + String(x.t.soBuoi).padStart(2, '0') + ' · ' + tenLoai(x.t.loai),
+            x.cu ? h('span', { class: 'mo', style: 'display:block' }, 'Sẽ thay ' + tenLoai(x.t.loai) + ' cũ của buổi này') : null]),
           h('td', null, x.loi ? null : h('input', { type: 'date', value: x.moTu, 'aria-label': 'Ngày mở ' + x.f.name, style: 'min-height:40px;border:1px solid var(--ke);border-radius:10px;padding:0 8px;font:inherit', onchange: (e) => { x.moTu = e.target.value; } })),
           h('td', null, x.loi ? null : h('label', { style: 'display:inline-flex;align-items:center;gap:8px' },
             h('input', { type: 'checkbox', checked: x.dongDau, style: 'width:18px;height:18px;accent-color:var(--cam)', onchange: (e) => { x.dongDau = e.target.checked; ve(noi); } }), x.dongDau ? 'Web tự thêm' : 'File đã có sẵn')),
