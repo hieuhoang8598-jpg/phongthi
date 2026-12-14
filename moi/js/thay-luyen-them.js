@@ -5,6 +5,7 @@ import { layLuyenThem, layCauLuot, taiDeBT } from './sb.js';
 import { gioHan, ngayHan } from './han.js';
 import { laFull } from './lua.js';
 import { CHU_DE, MUC, tienDoChuDe } from './ngu-phap.js';
+import { congLoi, xepLoi } from './loi-viet.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const KY = [['Listening', 'L'], ['Reading', 'R'], ['Writing', 'W'], ['Speaking', 'S']];
@@ -190,6 +191,15 @@ export async function veExtraLop(noi, lop, dau) {
     const gopNP = (ds) => gop(ds.filter((l) => loaiLuot(l) === 'G'), (l) => l.chuDe, (l) => l.dung, (l) => l.tong);
     const emYeuNP = Object.fromEntries(CHU_DE.map((c) => [c.ma, hang.filter((r) => r.t.yeu.some((y) => y.ten === c.ten)).length]));
     const npLop = xepYeu(gopNP(luotTrong)).map((x) => thanhPT(tenChuDe(x.ten), x, emYeuNP[x.ten] ? emYeuNP[x.ten] + ' em đang yếu' : ''));
+    // Lỗi thầy gắn nhãn khi chữa Writing
+    const wTrong = D.loiW.filter((x) => !moc || x.luc >= moc);
+    const loiLop = xepLoi(congLoi(wTrong.map((x) => x.loi)));
+    const emCoLoi = (ma) => new Set(wTrong.filter((x) => (x.loi[ma] || 0) > 0).map((x) => x.maHS)).size;
+    const maxLoi = loiLop.length ? loiLop[0].so : 1;
+    const theW = loiLop.slice(0, 8).map((x) => h('div', { class: 'tt-dang' },
+      h('div', { class: 'tt-dang-chu' }, h('b', null, x.ten), h('span', null, x.so + ' lỗi · ' + emCoLoi(x.ma) + ' em')),
+      h('div', { class: 'tt-dang-thanh', role: 'img', 'aria-label': x.ten + ' ' + x.so + ' lỗi' }, h('div', { style: 'width:' + Math.max(3, Math.round(x.so / maxLoi * 100)) + '%;background:var(--sai)' }))));
+    const loiEm = (ma) => xepLoi(congLoi(wTrong.filter((x) => x.maHS === ma).map((x) => x.loi))).filter((x) => x.ma !== 'KHAC').slice(0, 3);
     const ganDay = (O.em ? hang.filter((r) => r.hs.maHS === O.em) : hang).flatMap((r) => r.t.trong).sort((a, b) => b.luc - a.luc).slice(0, O.em ? 500 : 40);
     const xemCuaEm = (ma) => { O.em = ma; ve(); const el = noi.querySelector('#ep-gan'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     dat(noi, dau,
@@ -203,17 +213,19 @@ export async function veExtraLop(noi, lop, dau) {
             yeuTop.length ? [' Chủ điểm ngữ pháp nhiều em đang yếu: ', h('b', null, yeuTop.map(([t, n]) => t + ' (' + n + ' em)').join(', ')), '.'] : ''),
           h('div', { style: 'display:flex;gap:16px;flex-wrap:wrap' },
             theYeu('Chủ điểm ngữ pháp lớp hay sai', npLop, 'Chưa đủ lượt Ngữ pháp để thống kê.'),
-),
-          h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, 'Tính ' + tenKhoang() + ', chủ điểm có ít nhất ' + IT_NHAT + ' câu, yếu nhất xếp trên. "Đang yếu" = lượt gần nhất của một mức dưới 80%.'),
+            theYeu('Lỗi hay gặp khi thầy chữa Writing', theW, 'Chưa có bài Writing nào chấm có gắn nhãn lỗi ' + tenKhoang() + '.', wTrong.length ? 'Từ ' + wTrong.length + ' bài Writing thầy đã chấm.' : null)),
+          h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, 'Tính ' + tenKhoang() + '. Ngữ pháp: chủ điểm có ít nhất ' + IT_NHAT + ' câu, yếu nhất xếp trên, "đang yếu" = lượt gần nhất của một mức dưới 80%. Cột bên dưới: chip đỏ = Extra practice, chip cam "W ·" = lỗi khi thầy chữa Writing.'),
           h('div', { class: 'bang-khung' }, h('table', { class: 'bang hw-bang' },
-            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'Ngữ pháp đang yếu', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'Điểm yếu ngữ pháp', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, hang.map((r) => h('tr', { class: r.t.trong.length ? null : 'thieu' },
               h('th', { scope: 'row' }, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(r.hs.maHS) }, r.hs.hoTen)),
               h('td', null, nhom(r.t.G), r.t.trong.length ? h('button', { type: 'button', class: 'hw-han', style: 'display:block', onclick: () => xemCuaEm(r.hs.maHS) }, 'Xem các lượt') : null),
               h('td', null, r.t.mucCo ? h('b', { class: r.t.mucXong === r.t.mucCo ? 'tang' : '' }, r.t.mucXong + '/' + r.t.mucCo) : h('span', { class: 'mo' }, '—')),
               h('td', null, nhom(r.t.V)),
               h('td', null, nhom(r.t.R)),
-              h('td', { style: 'white-space:normal;min-width:200px' }, r.t.yeu.length ? r.t.yeu.map((y) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Lượt gần nhất mức ' + y.muc + ': ' + Math.round(y.pt * 100) + '%' }, y.ten)) : h('span', { class: 'mo' }, '—')),
+              h('td', { style: 'white-space:normal;min-width:220px' }, (() => { const w = loiEm(r.hs.maHS);
+                return r.t.yeu.length || w.length ? [r.t.yeu.map((y) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Extra practice · lượt gần nhất mức ' + y.muc + ': ' + Math.round(y.pt * 100) + '%' }, y.ten)),
+                  w.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Lỗi khi thầy chữa Writing' }, 'W · ' + x.ten + ' ×' + x.so))] : h('span', { class: 'mo' }, '—'); })()),
               h('td', null, r.t.cuoi ? ngayHan(r.t.cuoi) : h('span', { class: 'chip sai' }, 'Chưa luyện'))))))),
           chuaLam.length ? h('div', null, h('button', { class: 'nut', type: 'button', onclick: () => chep('Lớp ' + lop.ma + ', các em chưa luyện Extra practice ' + tenKhoang() + ':\n'
             + chuaLam.map((r) => '- ' + tenGoi(r.hs.hoTen)).join('\n')) }, 'Chép danh sách em chưa luyện')) : null,
@@ -256,6 +268,10 @@ export async function theLuyenThem(lop, maHS) {
       h('div', { style: 'overflow-x:auto;margin-top:8px' }, bangBai(D.bai.slice(0, 15), deTheoId, lop, null)),
       D.bai.length > 15 ? h('p', { class: 'mo', style: 'margin:6px 0 0;font-size:13px' }, 'Đang hiện 15 bài gần nhất. Xem đủ ở My classes → lớp ' + (lop || '') + ' → Practice test.') : null));
   }
+  const loiW = xepLoi(congLoi(D.loiW.map((x) => x.loi)));
+  if (loiW.length) the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-lw' },
+    h('div', { class: 'tieu' }, h('h2', { id: 'h-lw', class: 'tieu-the' }, 'Lỗi khi thầy chữa Writing'), h('span', { class: 'phu' }, 'từ ' + D.loiW.length + ' bài đã chấm')),
+    h('p', { style: 'margin:8px 0 0' }, loiW.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0' }, x.ten + ' ×' + x.so)))));
   if (D.luot.length) {
     const deTheoId = Object.fromEntries(D.ep.map((d) => [d.id, d]));
     const t = tomExtra(D.luot, D.ep, null);

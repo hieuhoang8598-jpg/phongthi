@@ -2,6 +2,7 @@
 // Phần chữa / nhận xét là HTML thầy soạn: chỉ giữ thẻ an toàn trước khi hiện.
 import { h, luc } from './giao-dien.js';
 import { linkGhiAm } from './sb.js';
+import { ganNhan, laMaLoi, congLoi, xepLoi } from './loi-viet.js';
 
 const THE_DUOC = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'INS', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'H3', 'H4', 'BLOCKQUOTE']);
 /** HTML thầy soạn → các nút DOM an toàn (bỏ script, style, link, thuộc tính lạ) */
@@ -14,6 +15,7 @@ export function htmlAnToan(html) {
     if (!THE_DUOC.has(n.tagName)) { const f = document.createDocumentFragment(); f.append(...con); return f; }
     const e = document.createElement(n.tagName === 'STRONG' ? 'b' : n.tagName === 'EM' ? 'i' : n.tagName.toLowerCase());
     if (n.tagName === 'SPAN' && /^\d{1,4}$/.test(n.getAttribute('data-nx') || '')) { e.setAttribute('data-nx', n.getAttribute('data-nx')); e.className = 'nx-vung'; }
+    if ((n.tagName === 'INS' || n.tagName === 'DEL') && (laMaLoi(n.getAttribute('data-loi')) || n.getAttribute('data-loi') === '-')) { e.setAttribute('data-loi', n.getAttribute('data-loi')); if (n.getAttribute('data-doan') === '1') e.setAttribute('data-doan', '1'); }
     e.append(...con);
     return e;
   };
@@ -66,14 +68,20 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
         h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:8px' }, h('b', null, 'Đề ' + x.so), h('b', { class: 'so', style: 'font-size:30px' }, x.cau.reduce((s, c) => s + (c.diem || 0), 0) + '/' + x.cau.length)),
         x.cau.map((c) => h('div', { class: 'cham-cau' }, h('span', null, 'Câu ' + c.n), h('span', { class: 'chip ' + (CHU_CAU[c.diem] || ['', ''])[1] }, (CHU_CAU[c.diem] || ['—'])[0])))) : theDiem(x.phan || ('Đề ' + x.so), x.band, x.tieuChi)));
     }
+    { // lỗi thầy chữa, theo nhãn (bài chấm từ 14/12/2026)
+      const l = daCham ? xepLoi(congLoi([ct.loi])) : [];
+      if (l.length) phai.append(h('div', { class: 'the-diem' }, h('b', null, 'Lỗi thầy chữa trong bài'),
+        h('div', { style: 'display:flex;flex-wrap:wrap;gap:6px' }, l.map((x) => h('span', { class: 'chip sai' }, x.ten + ' × ' + x.so))),
+        h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Chủ điểm nào sai nhiều, em luyện thêm ở ', h('a', { href: '#/extra' }, 'Extra practice → Ngữ pháp'), ' nhé.')));
+    }
     viet.forEach((v) => {
       const x = dsDe.find((y) => y.so === v.so) || {};
       const bai = h('div', { class: 'thi-chu ws-bai-chua' });
-      if (daCham && v.chua) bai.append(htmlAnToan(v.chua)); else bai.append(...doanVan(v.chu));
+      if (daCham && v.chua) { bai.append(htmlAnToan(v.chua)); ganNhan(bai, false); } else bai.append(...doanVan(v.chu));
       const nx = daCham && Array.isArray(v.nx) && v.nx.length ? h('ol', { class: 'ds-nx' }, v.nx.map((n) => h('li', { id: 'nx-' + v.so + '-' + n.id }, htmlAnToan(n.html)))) : null;
       trai.append(h('section', { class: 'the-diem' },
         h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap' }, h('b', null, 'Đề ' + v.so + ' · ' + (v.phan || x.phan || '') + (x.tieuDe ? ': ' + x.tieuDe : '')), h('span', { class: 'phu' }, v.tu + ' từ')),
-        daCham && v.chua ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, h('del', null, 'gạch đỏ'), ' = phần của em thầy bỏ · ', h('ins', null, 'chữ xanh'), ' = thầy sửa') : null,
+        daCham && v.chua ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, h('del', null, 'gạch đỏ'), ' = phần của em thầy bỏ · ', h('ins', null, 'chữ xanh'), ' = thầy sửa', bai.querySelector('[data-nhan]') ? ' · nhãn nhỏ cạnh chỗ sửa = loại lỗi' : '') : null,
         bai, nx));
     });
   } else {

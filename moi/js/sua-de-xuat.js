@@ -152,6 +152,7 @@ export function taoBoSua(el, { khiDoi } = {}) {
       while (w.nextNode()) ds.push(w.currentNode);
       ds.forEach((t) => { if (t.data.includes(ZW)) t.data = t.data.replaceAll(ZW, ''); });
       c.querySelectorAll('ins, del').forEach((x) => { if (!x.textContent) x.remove(); });
+      c.querySelectorAll('[data-nhan]').forEach((x) => { x.removeAttribute('data-nhan'); x.classList.remove('loi-doan'); if (!x.className) x.removeAttribute('class'); }); // chữ nhãn chỉ để hiện, không lưu
       return c.innerHTML;
     },
     soCho() { return { sua: el.querySelectorAll('ins').length, gach: el.querySelectorAll('del').length }; },

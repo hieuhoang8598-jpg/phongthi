@@ -3,6 +3,7 @@
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
 import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
+import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
 import { veHocVien } from './thay-hoc-vien.js';
 import { veKhoDeThay } from './thay-kho-de.js';
@@ -41,7 +42,7 @@ export function dungThay() { luuNhapCham(); C = null; }
 
 export async function veThay() {
   if (!T) return;
-  dungThay();
+  dungThay(); anHopNhan();
   const [, , trang, ma, phu, tab] = location.hash.split('/').map(decodeURIComponent);
   T.goc.classList.toggle('thay-xem', trang === 'xem');
   if (trang === 'xem' && ma) return xemBaiTuCham(ma, phu, tab);
@@ -185,15 +186,42 @@ function veBaiWriting() {
   const bai = h('div', { class: 'thi-chu ws-bai-chua', id: 'bai-chua', 'aria-label': 'Bài viết của học viên (sửa trực tiếp ở chế độ đề xuất)' });
   if (C.htmlBai[v.so]) bai.append(htmlAnToan(C.htmlBai[v.so])); else bai.append(...doanVanHtml(v.chu).childNodes);
   let hen = 0;
-  const bo = taoBoSua(bai, { khiDoi: () => { clearTimeout(hen); hen = setTimeout(() => { luuNhapCham(); daLuu(); }, 800); } });
+  const bo = taoBoSua(bai, { khiDoi: () => { clearTimeout(hen); hen = setTimeout(() => { ganNhan(bai); luuNhapCham(); daLuu(); }, 800); } });
+  ganNhan(bai);
+  bai.addEventListener('click', (e) => { const el = e.target.closest && e.target.closest('ins, del'); if (el && bai.contains(el)) moHopNhan(bai, el); else anHopNhan(); });
   C.bo = { [v.so]: bo };
   const nutNx = h('button', { class: 'nut nut-nx', type: 'button', hidden: true, onmousedown: (e) => e.preventDefault(), onclick: () => themNhanXet(v.so) }, '💬 Nhận xét');
   T.nutNx = nutNx; T.bai = bai;
   if (!T.ngheChon) { T.ngheChon = true; document.addEventListener('selectionchange', hienNutNx); }
   dat(trai, 
     h('details', { class: 'de-goc' }, h('summary', null, 'Đề bài: ' + (x.phan || '') + (x.tieuDe ? ' · ' + x.tieuDe : '')), h('div', { class: 'thi-chu', style: 'font-size:15px' }, veNoiDungDe(dl.de, x.noiDung || []), laNgan(x) ? x.cau.map((c) => [h('b', null, 'Câu ' + c.n), veNoiDungDe(dl.de, c.khoi || [])]) : null)),
+    h('p', { class: 'phu', style: 'margin:0 0 6px;font-size:13px' }, 'Bấm vào chỗ đã sửa để gắn / đổi nhãn lỗi (hoặc Alt + số 1–9). Nhãn mờ có dấu ? là máy đoán: đúng thì để nguyên, sai thì bấm đổi.'),
     bai, nutNx, h('div', { id: 'ds-nx' }));
   veDsNx(v.so);
+}
+/* ---------- Nhãn lỗi cho chỗ sửa ---------- */
+function anHopNhan() { const o = document.getElementById('hop-nhan'); if (o) o.remove(); }
+function moHopNhan(bai, el) {
+  anHopNhan();
+  const cum = cumSua(bai).find((c) => c.includes(el)); if (!cum) return;
+  const n = nhanCua(cum);
+  const chon = (ma) => { datNhan(cum, ma, false); ganNhan(bai); anHopNhan(); luuNhapCham(); daLuu(); };
+  const nut = (ma, chu, i) => h('button', { type: 'button', class: 'nut-nhan' + (n && n.ma === ma ? ' chon' : '') + (n && n.ma === ma && n.doan ? ' doan' : ''), onmousedown: (e) => e.preventDefault(), onclick: () => chon(ma) },
+    i != null ? h('span', { class: 'mo' }, String(i)) : null, chu);
+  const hop = h('div', { id: 'hop-nhan', class: 'hop-nhan', role: 'group', 'aria-label': 'Nhãn lỗi' },
+    NHAN_LOI.map((x, i) => nut(x.ma, x.ten, i < 9 ? i + 1 : null)), nut('-', 'Bỏ nhãn'));
+  document.body.append(hop);
+  const r = cum.at(-1).getBoundingClientRect();
+  hop.style.top = Math.min(window.innerHeight - hop.offsetHeight - 8, r.bottom + 6) + 'px';
+  hop.style.left = Math.max(8, Math.min(window.innerWidth - hop.offsetWidth - 8, r.left)) + 'px';
+  const phim = (e) => {
+    if (!document.getElementById('hop-nhan')) { document.removeEventListener('keydown', phim, true); return; }
+    if (e.key === 'Escape') { anHopNhan(); return; }
+    if (e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); chon(NHAN_LOI[Number(e.key) - 1].ma); }
+  };
+  document.addEventListener('keydown', phim, true);
+  const cuon = () => { anHopNhan(); window.removeEventListener('scroll', cuon, true); };
+  window.addEventListener('scroll', cuon, true);
 }
 function hienNutNx() {
   const nutNx = T && T.nutNx, bai = T && T.bai;
@@ -362,8 +390,10 @@ async function tra() {
   const tc = (d, ten) => ten.map((t, i) => ({ ten: t, diem: (d.tc || [])[i] || '' })).filter((y) => y.diem);
   let traLoi = dl.bai, ct;
   if (C.laW) {
+    layDuLieu();
     traLoi = { ...dl.bai, viet: (dl.bai.viet || []).map((v) => ({ ...v, chua: C.htmlBai[v.so] || undefined, nx: (C.nx[v.so] || []).filter((n) => n.html && n.html.replace(/<[^>]*>/g, '').trim()) })) };
-    ct = { band: diemHS, de: dsDe.map((x) => laNgan(x) ? { so: x.so, phan: x.phan, cau: x.cau.map((c) => ({ n: c.n, diem: C.diem[x.so].cau[c.n] })) } : ({ so: x.so, phan: x.phan, band: soBand(C.diem[x.so].band).toFixed(1), tieuChi: tc(C.diem[x.so], TIEU_CHI[x.phan] || TIEU_CHI['Task 2']) })) };
+    ct = { band: diemHS, de: dsDe.map((x) => laNgan(x) ? { so: x.so, phan: x.phan, cau: x.cau.map((c) => ({ n: c.n, diem: C.diem[x.so].cau[c.n] })) } : ({ so: x.so, phan: x.phan, band: soBand(C.diem[x.so].band).toFixed(1), tieuChi: tc(C.diem[x.so], TIEU_CHI[x.phan] || TIEU_CHI['Task 2']) })),
+      loi: congLoi(Object.values(C.htmlBai).filter(Boolean).map(demLoi)) };
   } else ct = { band: C.tong.toFixed(1), tieuChi: tc(C.diem.S, TIEU_CHI.Speaking), gopY: C.gopY };
   cho(true, 'Đang trả bài…');
   try {
