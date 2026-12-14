@@ -11,6 +11,11 @@ export const CHU_DE = [
   { ma: 'CPD', ten: 'Câu ghép', en: 'Compound sentences' },
   { ma: 'CPX', ten: 'Câu phức', en: 'Complex sentences' },
   { ma: 'REL', ten: 'Mệnh đề quan hệ', en: 'Relative clauses' },
+  // 4 chủ điểm thêm 14/12/2026 (lỗi hay gặp khi chữa Writing); chưa có bài thì hiện "Sắp có"
+  { ma: 'PRE', ten: 'Giới từ', en: 'Prepositions' },
+  { ma: 'VOC', ten: 'Từ vựng / dùng từ', en: 'Word choice' },
+  { ma: 'SPE', ten: 'Chính tả', en: 'Spelling' },
+  { ma: 'PUN', ten: 'Dấu câu', en: 'Punctuation' },
 ];
 export const MUC = ['Understand', 'Use', 'Apply'];
 export const NGUONG = 0.8;          // đúng từ 80% là xong một mức

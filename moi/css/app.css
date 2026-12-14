@@ -1045,3 +1045,13 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .rd-ds-kho dt { display: flex; align-items: center; gap: 8px; }
 .rd-ds-kho dd { margin: 4px 0 0; font-size: 14px; }
 @media (max-width: 640px) { .rd-bai { padding: 24px 18px; font-size: 18px; } .rd-bai > h1 { font-size: 27px; } .rd-the { min-height: 0; } }
+/* Nhãn lỗi khi chữa Writing */
+.ws-bai-chua [data-nhan]::after { content: attr(data-nhan); font-family: var(--f-than); display: inline-block; margin-left: 3px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 16px; vertical-align: 2px; background: #FFF0D6; color: #7A4300; text-decoration: none; font-style: normal; white-space: nowrap; }
+.ws-bai-chua del[data-nhan]::after { text-decoration: none; }
+.ws-bai-chua .loi-doan::after { opacity: .6; border: 1px dashed #C9A36A; background: transparent; }
+.ws-bai-chua ins, .ws-bai-chua del { cursor: pointer; }
+.hop-nhan { position: fixed; z-index: 60; display: flex; flex-wrap: wrap; gap: 6px; max-width: 420px; padding: 10px; background: var(--trang); border: 1px solid var(--ke); border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.15); }
+.nut-nhan { min-height: 32px; padding: 0 10px; border: 1px solid var(--ke); border-radius: 999px; background: var(--trang); font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+.nut-nhan:hover { background: var(--nen-phu); }
+.nut-nhan.chon { background: #FFF0D6; border-color: #C9A36A; font-weight: 700; }
+.nut-nhan.chon.doan { border-style: dashed; }

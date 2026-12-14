@@ -45,7 +45,7 @@ async function docFileDe0(file) {
       const de = docBaiTap(els);
       Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: de.muc.length, mon: de.mon, chuDe: de.chuDe, tenChuDe: de.tenChuDe, veNha: de.veNha });
       if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Tên bài> – Grammar" (bài về nhà: "– Homework" cũng được).';
-      else if (/^G-/i.test(de.ma) && !de.chuDe) kq.chan = 'Mã ' + de.ma + ' chưa đúng chủ điểm. Dùng G-POS, G-STR, G-TEN, G-SVA, G-ART, G-CON, G-CPD, G-CPX hoặc G-REL, VD G-ART-01.';
+      else if (/^G-/i.test(de.ma) && !de.chuDe) kq.chan = 'Mã ' + de.ma + ' chưa đúng chủ điểm. Dùng G-POS, G-STR, G-TEN, G-SVA, G-ART, G-CON, G-CPD, G-CPX, G-REL, G-PRE, G-VOC, G-SPE hoặc G-PUN, VD G-ART-01.';
       else if (!de.soCau) kq.chan = 'Chưa đọc được câu nào. Thầy xem lại file theo mẫu Mau_6_Grammar.docx nhé.' + (de.veNha ? ' Mỗi phần là một Heading 2 "Ex 1 – …".' : '');
       return kq;
     }

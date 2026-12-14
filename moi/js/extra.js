@@ -12,6 +12,7 @@ import { veTuVung, deTu, cauTuOn, TEN_KIEU } from './tu-vung.js';
 import { tinhLua, maTuan } from './lua.js';
 import { LUA } from './cau-hinh.js';
 import { demTu } from './lam-ws.js';
+import { congLoi, xepLoi } from './loi-viet.js';
 
 const TEN_DANG = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', fill: 'Điền từ', order: 'Sắp xếp', match: 'Nối', error: 'Tìm lỗi', rewrite: 'Viết lại câu', write: 'Bài viết' };
 const TU_TOI_THIEU = 20; // bài viết không ghi số từ tối thiểu (máy chủ cũng dùng số này)
@@ -111,6 +112,7 @@ export function veExtra(S, noi, ma, con) {
         h('p', { class: 'mo', style: 'margin:8px 0' }, 'Câu em làm sai sẽ quay lại sau 1 ngày, 3 ngày, rồi 7 ngày. Làm đúng cả 3 lần thì câu đó rời sổ.'),
         denHan ? h('a', { class: 'nut chinh', href: '#/extra/on', style: 'width:100%' }, 'Ôn ' + denHan + ' câu') : null,
         conLai > 0 ? h('p', { class: 'mo', style: 'margin:8px 0 0' }, 'Còn ' + conLai + ' câu chờ ôn những ngày tới.') : null),
+      theLoiViet(S, td),
       h('section', { class: 'the-phu', 'aria-labelledby': 'h-tuan' },
         h('h2', { id: 'h-tuan', style: 'font-size:17px' }, 'Tuần này'),
         h('div', { style: 'display:flex;align-items:baseline;gap:8px;margin-top:8px' }, h('span', { class: 'so', style: 'font-size:40px' }, cauTuan), h('span', { class: 'phu', style: 'font-size:14px' }, 'câu đã luyện' + (cauTuan ? ' · đúng ' + pt(dungTuan / cauTuan) : ''))),
@@ -119,6 +121,22 @@ export function veExtra(S, noi, ma, con) {
         h('h2', { id: 'h-vung', style: 'font-size:17px' }, 'Cách tính "Vững"'),
         h('p', { class: 'phu', style: 'margin:8px 0 0' }, 'Một mức xong khi em đúng từ ' + pt(NGUONG) + ' trở lên; mức chỉ có bài viết thì nộp đủ bài là xong. Chủ điểm ', h('b', null, 'Vững'), ' khi xong cả 3 mức và lần làm lại sau vài ngày vẫn đúng từ ' + pt(NGUONG) + '.'),
         h('p', { class: 'mo', style: 'margin:6px 0 0' }, 'Điểm Extra practice không tính vào thẻ hành trình.')))));
+}
+
+/** Lỗi thầy chữa trong các bài Writing của em (nhãn lỗi, bài chấm từ 14/12/2026) */
+function theLoiViet(S, td) {
+  const bai = S.baiNop.filter((b) => b.loiViet);
+  const ds = xepLoi(congLoi(bai.map((b) => b.loiViet))).slice(0, 6);
+  if (!ds.length) return null;
+  return h('section', { class: 'the-phu', 'aria-labelledby': 'h-loi-w' },
+    h('h2', { id: 'h-loi-w', style: 'font-size:17px' }, 'Lỗi hay gặp trong bài Writing'),
+    h('p', { class: 'mo', style: 'margin:6px 0 8px' }, 'Thầy chữa ' + bai.length + ' bài viết của em. Chủ điểm nào sai nhiều thì luyện trước nhé.'),
+    h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, ds.map((x) => {
+      const co = td[x.ma] && td[x.ma].coBai;
+      return h('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
+        co ? h('a', { href: '#/extra/' + x.ma, style: 'font-weight:600' }, x.ten) : h('b', null, x.ten),
+        h('span', { class: 'chip sai' }, x.so + ' lỗi'));
+    })));
 }
 
 /** Hạng mục chưa có bài: giới thiệu ngắn, "Sắp có" */
@@ -558,6 +576,6 @@ export function theDiemYeu(S) {
   return h('section', { class: 'ep-yeu', 'aria-labelledby': 'h-yeu' },
     h('div', { style: 'display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap' },
       h('h2', { id: 'h-yeu', style: 'margin:0;font-size:22px' }, 'Điểm yếu cần luyện'),
-      h('a', { href: '#/extra', style: 'font-size:14px;font-weight:600' }, 'Xem cả 9 chủ điểm')),
+      h('a', { href: '#/extra', style: 'font-size:14px;font-weight:600' }, 'Xem cả ' + CHU_DE.length + ' chủ điểm')),
     dong);
 }
