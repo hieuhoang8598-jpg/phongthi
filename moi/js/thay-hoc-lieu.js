@@ -5,7 +5,7 @@ import { layHocLieuThay, layHocVienThay, taiHocLieu, luuHocLieu, suaHocLieu, xoa
 import { xuLyPdf, docTenFile } from './dong-dau-pdf.js';
 const laWord = (f) => /\.docx$/i.test(f.name);
 import { KHOA } from './cau-hinh.js';
-import { soDoMa, tenLoai } from './ma-file.js';
+import { soDoMa, tenLoai, tenFile, thuTuFile } from './ma-file.js';
 
 const MAU = { 'Nhóm lửa': ['#FF9A3D', '#FFF0D6', '#8A5A00'], 'Thắp lửa': ['#FF7A1A', '#FFE3CF', '#8A3A00'], 'Bùng cháy': ['#E2531B', '#FBE3E1', '#8E2A22'] };
 const KY = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking', G: 'Ngữ pháp', P: 'Ngữ âm', V: 'Từ vựng' };
@@ -39,7 +39,7 @@ function dongSoDo(dat) {
 function ve(noi) {
   const theoKhoa = Object.fromEntries(KHOA.map((k) => [k, L.ds.filter((x) => x.khoa === k)]));
   const q = L.tim.trim().toLowerCase();
-  const ds = theoKhoa[L.khoa].filter((x) => !q || (x.ma_buoi + ' ' + x.ten).toLowerCase().includes(q));
+  const ds = theoKhoa[L.khoa].filter((x) => !q || (x.ma_buoi + ' ' + x.ten + ' ' + (x.lop || '')).toLowerCase().includes(q));
   // gộp theo buổi
   const buoi = new Map();
   ds.forEach((x) => { if (!buoi.has(x.ma_buoi)) buoi.set(x.ma_buoi, []); buoi.get(x.ma_buoi).push(x); });
@@ -61,7 +61,7 @@ function ve(noi) {
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px' },
       h('div', { class: 'loc', role: 'group', 'aria-label': 'Khóa' }, KHOA.map((k) =>
         h('button', { type: 'button', 'aria-pressed': String(L.khoa === k), onclick: () => { L.khoa = k; ve(noi); } }, k + ' · ' + theoKhoa[k].length))),
-      h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm theo mã buổi, tên bài…', 'aria-label': 'Tìm học liệu', value: L.tim, style: 'flex:1 1 220px',
+      h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm theo mã buổi, tên bài, lớp…', 'aria-label': 'Tìm học liệu', value: L.tim, style: 'flex:1 1 220px',
         oninput: (e) => { L.tim = e.target.value; clearTimeout(L.hen); L.hen = setTimeout(() => { ve(noi); const o = noi.querySelector('.o-tim'); if (o) { o.focus(); o.setSelectionRange(o.value.length, o.value.length); } }, 250); } })),
     buoi.size ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang' },
       h('thead', null, h('tr', null, ['Buổi', 'Học viên xem', 'Mở', 'Đã xem', 'Chỉ thầy (Drive)', ''].map((t) => h('th', { scope: 'col' }, t)))),
@@ -70,7 +70,7 @@ function ve(noi) {
 }
 
 function dongBuoi(ma, fs, noi) {
-  fs.sort((a, b) => a.loai.localeCompare(b.loai));
+  fs.sort(thuTuFile);
   const dau = fs[0], ids = fs.map((x) => x.id);
   const xem = new Set(L.xem.filter((x) => ids.includes(x.hoc_lieu_id)).map((x) => x.ma_hs)).size;
   const tong = soEmKhoa(dau.khoa);
@@ -83,7 +83,7 @@ function dongBuoi(ma, fs, noi) {
   const goc = L.goc.filter((g) => g.ma_buoi === ma);
   return h('tr', null,
     h('td', null, h('b', null, ma), ' ', dau.ten, h('br'), h('span', { class: 'mo' }, KY[dau.ky_nang] + ' · buổi ' + dau.so_buoi)),
-    h('td', null, fs.map((x, i) => [i ? ' · ' : '', h('a', { href: '#', title: x.ten || '', onclick: (e) => { e.preventDefault(); moFile(x.id); } }, tenLoai(x.loai)),
+    h('td', null, fs.map((x, i) => [i ? ' · ' : '', h('a', { href: '#', title: x.ten || '', onclick: (e) => { e.preventDefault(); moFile(x.id); } }, tenFile(x)),
       h('span', { class: 'mo' }, ' (' + x.so_trang + ' tr' + (x.dong_dau ? ', đã đóng dấu' : '') + ')')])),
     h('td', null, h('div', { style: 'display:flex;flex-direction:column;gap:6px;align-items:flex-start' }, chip,
       h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;align-items:center' },
@@ -100,9 +100,9 @@ function dongBuoi(ma, fs, noi) {
         } }, '×'))),
       h('button', { class: 'nut nho', type: 'button', onclick: (e) => moGanLink(e.currentTarget, ma, noi) }, '+ Gắn link Drive'))),
     h('td', { style: 'text-align:right' }, fs.map((x) => h('button', { class: 'nut nho', type: 'button', style: 'color:var(--sai);margin:2px', onclick: async () => {
-      if (!(await hoi({ tieuDe: 'Xóa ' + tenLoai(x.loai) + ' ' + ma + '?', noiDung: 'Học viên sẽ không thấy file này nữa. File gốc trên Drive vẫn còn.', co: 'Xóa' }))) return;
+      if (!(await hoi({ tieuDe: 'Xóa ' + tenFile(x) + ' ' + ma + '?', noiDung: 'Học viên sẽ không thấy file này nữa. File gốc trên Drive vẫn còn.', co: 'Xóa' }))) return;
       try { await xoaHocLieu(x.id); L.ds = L.ds.filter((y) => y.id !== x.id); bao('Đã xóa.', 3); ve(noi); } catch (e) { bao(e.message, 6); }
-    } }, 'Xóa ' + tenLoai(x.loai)))));
+    } }, 'Xóa ' + tenFile(x)))));
 }
 
 function moGanLink(nut, ma, noi) {
@@ -128,8 +128,9 @@ function them(files, noi) {
   [...files].forEach((f) => {
     const t = docTenFile(f.name);
     const loi = /\.doc$/i.test(f.name) ? 'File .doc đời cũ: thầy mở rồi lưu thành .docx' : !/\.(pdf|docx)$/i.test(f.name) ? 'Chỉ nhận PDF hoặc Word (.docx)' : !t ? 'Tên file chưa đúng quy tắc' : laWord(f) && f.size > 25 * 1048576 ? 'File Word lớn quá 25 MB' : f.size > 60 * 1048576 ? 'File lớn quá 60 MB' : '';
-    const cu = t && L.ds.find((x) => x.ma_buoi === t.maBuoi && x.loai === t.loai);
-    L.cho.push({ f, t, loi, cu, moTu: homNay(), dongDau: t ? t.loai.startsWith('SL') : false, trangThai: '' });
+    const cu = t && L.ds.find((x) => x.ma_buoi === t.maBuoi && x.loai === t.loai && (x.lop || '') === t.lop);
+    const soEmLop = t && t.lop ? L.hs.filter((x) => String(x.lop || '').toUpperCase() === t.lop).length : 0;
+    L.cho.push({ f, t, loi, cu, soEmLop, moTu: homNay(), dongDau: t ? t.loai.startsWith('SL') || t.loai === 'CN' : false, trangThai: '' });
   });
   ve(noi);
 }
@@ -147,10 +148,10 @@ function veCho(noi) {
         x.trangThai = 'Đang tải lên…'; ve(noi);
         const khoaR2 = await taiHocLieu(blob);
         const moi = await luuHocLieu({ ma_buoi: x.t.maBuoi, loai: x.t.loai, khoa: x.t.khoa, ky_nang: x.t.kyNang, so_buoi: x.t.soBuoi,
-          ten: x.t.ten, khoa_r2: khoaR2, so_trang: soTrang, kich_thuoc: blob.size, mo: true, mo_tu: x.moTu && x.moTu > homNay() ? x.moTu : null, dong_dau: x.dongDau });
-        L.ds = L.ds.filter((y) => !(y.ma_buoi === moi.ma_buoi && y.loai === moi.loai)).concat(moi);
+          ten: x.t.ten, lop: x.t.lop, ngay_hoc: x.t.ngayHoc, khoa_r2: khoaR2, so_trang: soTrang, kich_thuoc: blob.size, mo: true, mo_tu: x.moTu && x.moTu > homNay() ? x.moTu : null, dong_dau: x.dongDau });
+        L.ds = L.ds.filter((y) => !(y.ma_buoi === moi.ma_buoi && y.loai === moi.loai && (y.lop || '') === (moi.lop || ''))).concat(moi);
         x.xong = true; x.trangThai = 'Đã đăng';
-      } catch (e) { x.trangThai = ''; x.loi = /hoc_lieu_loai_check|violates check constraint/i.test(e.message) && x.t.loai.length > 2 ? 'Web chưa nhận ' + x.t.loai + ': thầy chạy file SQL 20261215000001_hoc_lieu_nhieu_file.sql trong Supabase trước' : e.message; }
+      } catch (e) { x.trangThai = ''; x.loi = x.t.loai === 'CN' && /hoc_lieu_loai_check|check constraint|lop|ngay_hoc|column|schema cache/i.test(e.message) ? 'Web chưa nhận note buổi học: thầy chạy file SQL 20261215000002_note_buoi_hoc.sql trong Supabase trước' : /hoc_lieu_loai_check|violates check constraint/i.test(e.message) && x.t.loai.length > 2 ? 'Web chưa nhận ' + x.t.loai + ': thầy chạy file SQL 20261215000001_hoc_lieu_nhieu_file.sql trong Supabase trước' : e.message; }
     }
     const loi = L.cho.filter((x) => x.loi).length;
     bao(loi ? 'Đăng xong, ' + loi + ' file chưa được (xem lý do trong bảng).' : 'Đã đăng ' + dung.length + ' file. Học viên thấy ngay (hoặc từ ngày mở).', 6);
@@ -168,12 +169,14 @@ function veCho(noi) {
         return h('tr', null,
           h('td', null, h('b', null, x.f.name), h('br'), h('span', { class: 'mo' }, mb(x.f.size) + (laWord(x.f) ? ' · Word → web đổi sang PDF' : ''))),
           h('td', null, x.loi ? h('span', { class: 'canh-bao' }, '⚠ ' + x.loi) : [h('span', { class: 'chip', style: 'background:' + nhat + ';color:' + dam }, x.t.khoa), ' ' + KY[x.t.kyNang] + ' · buổi ' + String(x.t.soBuoi).padStart(2, '0') + ' · ' + tenLoai(x.t.loai),
-            x.cu ? h('span', { class: 'mo', style: 'display:block' }, 'Sẽ thay ' + tenLoai(x.t.loai) + ' cũ của buổi này') : null]),
+            x.t.lop ? h('span', { style: 'display:block' }, 'Lớp ' + x.t.lop + ' · học ngày ' + ngayVN(x.t.ngayHoc) + ' · chỉ lớp này thấy') : null,
+            x.t.lop && !x.soEmLop ? h('span', { class: 'canh-bao', style: 'display:block' }, '⚠ Chưa có học viên nào ở lớp ' + x.t.lop + '. Thầy xem lại tên lớp trong tên file.') : null,
+            x.cu ? h('span', { class: 'mo', style: 'display:block' }, 'Sẽ thay ' + (x.t.lop ? 'note cũ của lớp ' + x.t.lop : tenLoai(x.t.loai) + ' cũ') + ' ở buổi này') : null]),
           h('td', null, x.loi ? null : h('input', { type: 'date', value: x.moTu, 'aria-label': 'Ngày mở ' + x.f.name, style: 'min-height:40px;border:1px solid var(--ke);border-radius:10px;padding:0 8px;font:inherit', onchange: (e) => { x.moTu = e.target.value; } })),
           h('td', null, x.loi ? null : h('label', { style: 'display:inline-flex;align-items:center;gap:8px' },
             h('input', { type: 'checkbox', checked: x.dongDau, style: 'width:18px;height:18px;accent-color:var(--cam)', onchange: (e) => { x.dongDau = e.target.checked; ve(noi); } }), x.dongDau ? 'Web tự thêm' : 'File đã có sẵn')),
           h('td', { style: 'text-align:right;white-space:nowrap' }, x.trangThai ? h('span', { class: 'mo' }, x.trangThai) : h('button', { class: 'nut-x', type: 'button', 'aria-label': 'Bỏ ' + x.f.name, onclick: () => { L.cho.splice(i, 1); ve(noi); } }, '×')));
       })))),
     h('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, nut,
-      h('span', { class: 'mo' }, 'Handout xuất từ mẫu Docs đã có watermark + chân trang thì để "File đã có sẵn" (không in hai lần). Slide mặc định để web tự thêm.')));
+      h('span', { class: 'mo' }, 'Handout xuất từ mẫu Docs đã có watermark + chân trang thì để "File đã có sẵn" (không in hai lần). Slide và note mặc định để web tự thêm.')));
 }

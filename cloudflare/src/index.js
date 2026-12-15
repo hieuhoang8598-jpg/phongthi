@@ -252,7 +252,7 @@ export default {
       const id = String(body.id || '');
       if (!/^[0-9a-f-]{36}$/.test(id)) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
       const [r, ai] = await Promise.all([
-        fetch(env.SB_URL + '/rest/v1/hoc_lieu?select=khoa_r2,mo_tu,ma_buoi,loai,ten&id=eq.' + id, { headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth } }),
+        fetch(env.SB_URL + '/rest/v1/hoc_lieu?select=*&id=eq.' + id, { headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth } }),
         aiDangGoi(env, auth),
       ]);
       if (r.status === 401 || ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
@@ -262,7 +262,7 @@ export default {
       const homNay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
       if (!ai.thay && ds[0].mo_tu && ds[0].mo_tu > homNay) return json(req, { loi: 'Học liệu này mở từ ngày ' + ds[0].mo_tu.split('-').reverse().join('/') + '.' }, 403);
       const { url: link } = await linkKy(url, KHOA_DAY, ds[0].khoa_r2);
-      const ten = (ds[0].ma_buoi + '-' + ds[0].loai + ' ' + (ds[0].ten || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
+      const ten = (ds[0].ma_buoi + '-' + ds[0].loai + ' ' + (ds[0].ten || '') + (ds[0].lop ? ' [' + ds[0].lop + ']' : '') + (ds[0].ngay_hoc ? ' ' + ds[0].ngay_hoc : '')).trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
       return json(req, { url: link, tai: link + '&ten=' + encodeURIComponent(ten) });
     }
 
