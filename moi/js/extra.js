@@ -13,6 +13,7 @@ import { tinhLua, maTuan } from './lua.js';
 import { LUA } from './cau-hinh.js';
 import { demTu } from './lam-ws.js';
 import { congLoi, xepLoi } from './loi-viet.js';
+import { veHieu, deU } from './luyen-hieu.js';
 
 const TEN_DANG = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', fill: 'Điền từ', order: 'Sắp xếp', match: 'Nối', error: 'Tìm lỗi', rewrite: 'Viết lại câu', write: 'Bài viết' };
 const TU_TOI_THIEU = 20; // bài viết không ghi số từ tối thiểu (máy chủ cũng dùng số này)
@@ -28,17 +29,18 @@ const ICON = {
 };
 export const icon = (k) => { const t = document.createElement('template'); t.innerHTML = ICON[k]; return t.content.firstElementChild; };
 
-/** 7 hạng mục Extra practice theo thứ tự thầy chốt (10/12/2026). Hạng mục chưa có bài hiện "Sắp có". */
+/** Hạng mục Extra practice theo thứ tự thầy chốt (10/12/2026; IELTS understanding thêm 15/12/2026). Hạng mục chưa có bài hiện "Sắp có". */
 export const HANG_MUC = [
   { k: 'ngu-phap', ten: 'Ngữ pháp', tieuDe: 'Luyện ngữ pháp theo chủ điểm' },
   { k: 'tu-vung', ten: 'Từ vựng', tieuDe: 'Luyện từ vựng theo chủ đề', moTa: 'Luyện từ theo chủ đề IELTS (Education, Environment…), làm và biết đúng sai ngay như Ngữ pháp.' },
+  { k: 'understanding', ten: 'IELTS understanding', tieuDe: 'IELTS understanding', moTa: 'Hiểu từng dạng bài IELTS: đọc lý thuyết ngắn, rồi luyện ngay theo 3 mức.' },
   { k: 'shadowing', ten: 'Shadowing', tieuDe: 'Shadowing', moTa: 'Nghe từng câu, ghi âm nói đuổi theo rồi nghe lại để tự so với bản gốc.' },
   { k: 'dictation', ten: 'Dictation', tieuDe: 'Dictation · chép chính tả', moTa: 'Nghe từng câu rồi gõ lại, web tô ngay những chữ em nghe sót hoặc viết sai.' },
   { k: 'dictogloss', ten: 'Dictogloss', tieuDe: 'Dictogloss', moTa: 'Nghe một đoạn ngắn hai lần, ghi ý chính rồi viết lại cả đoạn, sau đó so với đoạn gốc.' },
   { k: 'reading', ten: 'Reading', tieuDe: 'Đọc mở rộng', moTa: 'Đọc bài theo chủ đề em thích, vừa với trình độ của em, kèm vài câu hỏi hiểu ý.' },
   { k: 'free-writing', ten: 'Free writing', tieuDe: 'Viết tự do', moTa: 'Mỗi ngày viết vài dòng về một chủ đề, web đếm số từ và chuỗi ngày em viết.' },
 ];
-const hangMucCo = (S, k) => (k === 'ngu-phap' ? deEP(S).length > 0 : k === 'tu-vung' ? deTu(S).length > 0 : k === 'reading' ? deDoc(S).length > 0 : false); // hạng mục khác: chưa có bài
+const hangMucCo = (S, k) => (k === 'ngu-phap' ? deEP(S).length > 0 : k === 'tu-vung' ? deTu(S).length > 0 : k === 'reading' ? deDoc(S).length > 0 : k === 'understanding' ? deU(S).length > 0 : false); // hạng mục khác: chưa có bài
 export function thanhHangMuc(S, dang) {
   return h('nav', { class: 'ep-hang-muc', 'aria-label': 'Hạng mục Extra practice' }, HANG_MUC.map((m) =>
     h('a', { href: m.k === 'ngu-phap' ? '#/extra' : '#/extra/' + m.k, 'aria-current': m.k === dang ? 'page' : null, class: hangMucCo(S, m.k) ? '' : 'sap' },
@@ -47,7 +49,7 @@ export function thanhHangMuc(S, dang) {
 
 /** Đề Extra practice của khóa đang chọn (học viên có nhiều khóa: mỗi mã một bản) */
 export function deEP(S, mon = 'Grammar') {
-  const ds = S.ep.filter((d) => (d.tt.mon === 'Vocabulary' || d.tt.mon === 'Reading' ? d.tt.mon : 'Grammar') === mon);
+  const ds = S.ep.filter((d) => (['Vocabulary', 'Reading', 'Understanding'].includes(d.tt.mon) ? d.tt.mon : 'Grammar') === mon);
   const cua = ds.filter((d) => d.khoa === S.khoa);
   const them = ds.filter((d) => d.khoa !== S.khoa && !cua.some((x) => x.ma === d.ma));
   return cua.concat(them.filter((d, i) => them.findIndex((x) => x.ma === d.ma) === i));
@@ -73,6 +75,7 @@ export function veExtra(S, noi, ma, con) {
   if (ma && chuDeTheoMa(ma)) return veChuDe(S, noi, ma);
   if (ma === 'tu-vung') return veTuVung(S, noi, con);
   if (ma === 'reading' && deDoc(S).length) return veDocMoRong(S, noi);
+  if (ma === 'understanding') return veHieu(S, noi, con); // luôn hiện các nhóm, chủ điểm chưa có bài thì "Sắp có"
   const hm = HANG_MUC.find((m) => m.k === ma);
   if (hm && hm.k !== 'ngu-phap') return veSapCo(S, noi, hm);
   const { yeu, on, td, ds } = viecNen(S);
@@ -92,7 +95,7 @@ export function veExtra(S, noi, ma, con) {
       h('p', { class: 'ep-goi-y-phu' }, 'Các chủ điểm xếp từ dễ đến khó, đi lần lượt là vừa sức.'), h('a', { class: 'nut chinh', href: '#/extra/' + tiep.ma }, 'Vào ' + tiep.ten)];
   }
   const tuanNay = maTuan(new Date());
-  const luyenTuan = S.luyen.filter((l) => !/^R:/.test(l.chuDe) && maTuan(l.luc) === tuanNay && !mucViet(S.ep.find((d) => d.id === l.deId), l.muc)); // bài viết không có đúng sai
+  const luyenTuan = S.luyen.filter((l) => !/^[RU]:/.test(l.chuDe) && maTuan(l.luc) === tuanNay && !mucViet(S.ep.find((d) => d.id === l.deId), l.muc)); // bài viết không có đúng sai
   const cauTuan = luyenTuan.reduce((s, l) => s + l.tong, 0), dungTuan = luyenTuan.reduce((s, l) => s + l.dung, 0);
   const denHan = cauDenHan(S).length, conLai = S.soSai.length - denHan;
 
@@ -325,16 +328,19 @@ export function hopKetQua(kq, so, t) {
 }
 
 /* ======================= Luyện một mức (màn 21, 22) ======================= */
-export async function moLuyen(S, goc, ma, maDe, mucSo) {
-  try { await moMuc(S, goc, ma, maDe, mucSo); } catch (e) { // lỗi bất ngờ: báo cho em, không để đứng ở "Đang mở bài…"
+// X (tùy chọn): bài không phải Ngữ pháp (IELTS understanding) tự cho đề, tên, đường về, tiến độ và hình đi kèm câu hỏi:
+//   { d, c: { ma, ten }, nhan, linkVe, tenVe, linkMuc(so), moLai(so), td(), hinh(pub, muc, cau) }
+export async function moLuyen(S, goc, ma, maDe, mucSo, X) {
+  try { await moMuc(S, goc, ma, maDe, mucSo, X); } catch (e) { // lỗi bất ngờ: báo cho em, không để đứng ở "Đang mở bài…"
     console.error('moLuyen', maDe, mucSo, e);
     goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'trong', role: 'alert' }, 'Web chưa mở được bài này (' + maDe + ', mức ' + mucSo + '). Em chụp màn hình gửi thầy nhé. ', h('a', { href: '#/extra' }, 'Về Extra practice'))));
   }
 }
-async function moMuc(S, goc, ma, maDe, mucSo) {
+async function moMuc(S, goc, ma, maDe, mucSo, X) {
   const ds = deEP(S);
-  const d = ds.find((x) => x.ma === maDe && x.tt.chuDe === ma) || ds.find((x) => x.ma === maDe);
-  const c = chuDeTheoMa(ma) || chuDeTheoMa(d && d.tt.chuDe);
+  const d = X ? X.d : ds.find((x) => x.ma === maDe && x.tt.chuDe === ma) || ds.find((x) => x.ma === maDe);
+  const c = X ? X.c : chuDeTheoMa(ma) || chuDeTheoMa(d && d.tt.chuDe);
+  const lk = (so) => (X ? X.linkMuc(so) : linkLuyen(c.ma, d, so));
   const veLoi = (chu) => goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'trong' }, chu, ' ', h('a', { href: '#/extra' }, 'Về Extra practice'))));
   if (!d || !c) return veLoi('Không tìm thấy bài này, hoặc bài đã đóng.');
   goc.replaceChildren(h('div', { class: 'khung', style: 'padding:48px 32px' }, h('p', { class: 'phu' }, 'Đang mở bài…')));
@@ -356,12 +362,12 @@ async function moMuc(S, goc, ma, maDe, mucSo) {
   const than = h('section', { class: 'ep-than', 'aria-label': 'Câu hỏi' });
   const ben = h('aside', { class: 'ep-ben' });
   const dau = h('header', { class: 'ep-dau' }, h('div', { class: 'khung' },
-    h('a', { class: 'ep-lui', href: '#/extra/' + c.ma, 'aria-label': 'Về chủ điểm ' + c.ten }, icon('lui')),
-    h('div', { style: 'flex:1 1 220px;line-height:1.25' }, h('p', { class: 'nhan-nho', style: 'font-size:12px' }, 'Grammar · ' + String(CHU_DE.indexOf(c) + 1).padStart(2, '0') + ' · ' + d.ma),
+    h('a', { class: 'ep-lui', href: X ? X.linkVe : '#/extra/' + c.ma, 'aria-label': 'Về chủ điểm ' + c.ten }, icon('lui')),
+    h('div', { style: 'flex:1 1 220px;line-height:1.25' }, h('p', { class: 'nhan-nho', style: 'font-size:12px' }, X ? X.nhan : 'Grammar · ' + String(CHU_DE.indexOf(c) + 1).padStart(2, '0') + ' · ' + d.ma),
       h('p', { style: 'margin:0;font-family:var(--f-tieu-de);font-weight:900;font-size:26px' }, c.ten)),
     mucCo.length > 1 ? h('nav', { class: 'ep-muc', 'aria-label': 'Mức' }, mucCo.map((so) => {
       const daXong = S.luyen.some((l) => l.deId === d.id && l.muc === so && l.dung / l.tong >= NGUONG);
-      return h('a', { href: linkLuyen(c.ma, d, so), 'aria-current': so === muc.so ? 'page' : null, class: daXong ? 'xong' : '' }, daXong ? icon('dung') : null, MUC[so - 1] || 'Mức ' + so);
+      return h('a', { href: lk(so), 'aria-current': so === muc.so ? 'page' : null, class: daXong ? 'xong' : '' }, daXong ? icon('dung') : null, MUC[so - 1] || 'Mức ' + so);
     })) : null), thanh);
   goc.replaceChildren(h('div', { class: 'ep-man' }, dau, h('main', { class: 'khung ep-hai-cot' }, than, ben)));
 
@@ -403,6 +409,7 @@ async function moMuc(S, goc, ma, maDe, mucSo) {
       truoc && truoc.n === dang - 1 ? dongTruoc(truoc, L.kq[truoc.n]) : null,
       h('article', { class: 'ep-cau' + (r ? '' : ' dang') },
         h('p', { class: 'nhan-nho' }, CAU + ' ' + c0.n + ' / ' + cau.length + (chiViet ? '' : ' · ' + TEN_DANG[c0.t])),
+        X && X.hinh ? X.hinh(pub, muc, c0) : null, // hình / bảng số liệu của mức và của câu (IELTS understanding)
         o.el,
         r ? hopKetQua(r.kq, r.so, c0.t) : null,
         h('div', { style: 'display:flex;gap:12px;justify-content:flex-end;flex-wrap:wrap' }, r ? nutTiep : nutKiem))].filter(Boolean));
@@ -451,7 +458,7 @@ async function moMuc(S, goc, ma, maDe, mucSo) {
     const mucSau = mucCo.find((so) => so > muc.so);
     const cuiHom = S.luyen.filter((l) => homNayVN() === new Date(l.luc.getTime() + 7 * 3600e3).toISOString().slice(0, 10)).length * LUA.CUI_LUYEN;
     const duocCui = cuiHom <= LUA.CUI_LUYEN_NGAY;
-    const td = tienDoChuDe(deEP(S), S.luyen)[c.ma];
+    const td = X ? X.td() : tienDoChuDe(deEP(S), S.luyen)[c.ma];
     thanh.firstChild.style.width = '100%';
     goc.querySelector('.ep-hai-cot').replaceChildren(
       h('section', { class: 'ep-than', 'aria-labelledby': 'h-xong' },
@@ -464,9 +471,9 @@ async function moMuc(S, goc, ma, maDe, mucSo) {
             h('p', { style: 'margin:6px 0 0;color:#D8CCC2' }, chiViet ? 'Em đã nộp đủ ' + kq.tong + ' bài viết.' : 'Đúng ' + pt(kq.dung / kq.tong) + (dat ? ', đủ mốc để xong mức.' : ', cần từ ' + pt(NGUONG) + ' để xong mức.') + (dat && mucSau ? ' Còn mức ' + MUC[mucSau - 1] + ' nữa.' : ''))),
           duocCui ? h('span', { class: 'ep-cui' }, '+' + LUA.CUI_LUYEN + ' củi') : h('span', { class: 'ep-cui', style: 'color:#D8CCC2' }, 'Hôm nay đủ ' + LUA.CUI_LUYEN_NGAY + ' củi rồi')),
         h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' },
-          dat && mucSau ? h('a', { class: 'nut chinh to', href: linkLuyen(c.ma, d, mucSau) }, 'Sang mức ' + MUC[mucSau - 1]) : null,
-          h('button', { type: 'button', class: 'nut to' + (!dat ? ' chinh' : ''), onclick: () => moLuyen(S, goc, c.ma, d.ma, muc.so) }, 'Làm lại mức ' + MUC[muc.so - 1]),
-          h('a', { class: 'nut to', href: '#/extra' }, 'Về bản đồ chủ điểm')),
+          dat && mucSau ? h('a', { class: 'nut chinh to', href: lk(mucSau) }, 'Sang mức ' + MUC[mucSau - 1]) : null,
+          h('button', { type: 'button', class: 'nut to' + (!dat ? ' chinh' : ''), onclick: () => (X ? X.moLai(muc.so) : moLuyen(S, goc, c.ma, d.ma, muc.so)) }, 'Làm lại mức ' + MUC[muc.so - 1]),
+          h('a', { class: 'nut to', href: X ? X.linkVe : '#/extra' }, X ? X.tenVe : 'Về bản đồ chủ điểm')),
         viet.length ? h('div', { style: 'display:flex;flex-direction:column;gap:10px' },
           h('h2', { style: 'margin:0;font-size:20px' }, 'Bài em vừa viết'),
           viet.map((x) => h('article', { class: 'the-phu', style: 'padding:16px 20px;display:flex;flex-direction:column;gap:6px' },
@@ -479,7 +486,7 @@ async function moMuc(S, goc, ma, maDe, mucSo) {
             h('p', { class: 'mo', style: 'margin:0;font-weight:700' }, 'Câu ' + x.n + ' · ' + TEN_DANG[x.t]),
             h('p', { style: 'margin:0' }, r.cuaEm ? [h('s', { class: 'ep-gach' }, r.cuaEm), ' '] : null, h('b', { class: 'ep-dung-chu' }, r.dapAn)),
             r.giaiThich ? h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, r.giaiThich) : null); }),
-          h('p', { class: 'phu', style: 'margin:0;display:flex;gap:8px;align-items:center;font-size:14px' }, icon('so'), sai.length + ' câu này đã vào Sổ câu sai, quay lại ngày mai.')) : null),
+          X ? null : h('p', { class: 'phu', style: 'margin:0;display:flex;gap:8px;align-items:center;font-size:14px' }, icon('so'), sai.length + ' câu này đã vào Sổ câu sai, quay lại ngày mai.')) : null),
       h('aside', { class: 'ep-ben' }, h('section', { class: 'the-phu' },
         h('h2', { style: 'font-size:17px' }, 'Chủ điểm ' + c.ten),
         h('div', { style: 'display:flex;flex-direction:column;gap:10px;margin-top:12px;font-size:14px' }, MUC.map((m, k) => {

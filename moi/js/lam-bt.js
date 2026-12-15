@@ -68,7 +68,7 @@ function oSoCau(dsEx, ex, trangThai, chon) {
 }
 const toiCau = (n) => { const e = document.getElementById('bt-cau-' + n); if (e) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 /** Hình / bảng số liệu của Ex hoặc của một câu. Bấm hình để phóng to. */
-function veKhoi(deId, khoi) {
+export function veKhoi(deId, khoi) {
   return (khoi || []).map((k) => {
     if (k.k === 'p') return h('p', { class: 'bt-hd' }, k.t);
     if (k.k === 'tbl') return h('div', { class: 'bang-khung bt-bang' }, h('table', { class: 'bang' }, h('tbody', null, k.rows.map((r) => h('tr', null, r.map((o) => h('td', null, o)))))));

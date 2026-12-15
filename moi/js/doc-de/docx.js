@@ -183,13 +183,15 @@ export async function docDocx(file) {
         p.anh.forEach((src) => els.push({ k: 'img', src }));
         const t = p.r.map((x) => x.t).join('');
         if (p.ten === 'heading 1' || p.ten === 'title') { truoc = []; if (t.trim()) els.push({ k: 'h1', t: t.trim() }); continue; }
-        if (p.ten === 'heading 2' || p.ten === 'heading 3') { truoc = []; if (t.trim()) els.push({ k: 'h2', t: t.trim() }); continue; }
+        if (p.ten === 'heading 2' || p.ten === 'heading 3') { truoc = []; if (t.trim()) els.push(p.ten === 'heading 3' ? { k: 'h2', t: t.trim(), cap: 3 } : { k: 'h2', t: t.trim() }); continue; }
         let r = p.r;
         if (p.so) {
           const vt = viTri(p.so); truoc.push(p.so);
           const ns = nhanSo(p.so, vt);
           if (ns.nhan) r = [{ t: ns.nhan + ' ' }].concat(r);
           if (ns.dso) { tachDongMem(r).forEach((rr, k) => els.push(k ? { k: 'p', r: rr } : { k: 'p', r: rr, dso: ns.dso })); continue; }
+          // gạch đầu dòng (bullet): đánh dấu để phần Lý thuyết (IELTS understanding) vẽ lại thành danh sách; bộ đọc khác bỏ qua dấu này
+          if (!ns.nhan && /^bullet$/i.test((dsSo[p.so.id] || {})[p.so.lv] || '')) { tachDongMem(r).forEach((rr, k) => els.push(k ? { k: 'p', r: rr } : { k: 'p', r: rr, gach: p.so.lv + 1 })); continue; }
         } else truoc = [];
         tachDongMem(r).forEach((rr) => els.push({ k: 'p', r: rr }));
         continue;

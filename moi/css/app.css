@@ -1055,3 +1055,33 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nut-nhan:hover { background: var(--nen-phu); }
 .nut-nhan.chon { background: #FFF0D6; border-color: #C9A36A; font-weight: 700; }
 .nut-nhan.chon.doan { border-style: dashed; }
+
+/* ===== Extra practice · IELTS understanding (15/12/2026) ===== */
+.u-nhom { display: flex; flex-direction: column; gap: 12px; }
+.u-nhom-ten { margin: 8px 0 0; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+.u-nhom-dau { width: 10px; height: 22px; border-radius: 4px; background: var(--mau, var(--cam)); }
+.u-nhom-sap { margin: 0; color: var(--chu-phu); font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.u-cach { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.u-bai .ma { font-weight: 700; font-size: 13px; }
+.u-buoc { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 14px; }
+.u-buoc-o { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--ke); border-radius: 14px; background: var(--trang); color: var(--den); text-decoration: none; font-size: 14px; }
+.u-buoc-o:hover { border-color: var(--chu-mo); color: var(--den); }
+.u-buoc-o.dau { border: 2px solid var(--cam); padding: 11px 13px; }
+.u-buoc-o.xong { background: var(--ok-nhat); border-color: #BFE3CF; }
+.u-buoc-ten { display: flex; gap: 6px; align-items: center; font-weight: 700; font-size: 15px; }
+.u-buoc-o.xong .u-buoc-ten svg { color: var(--ok); }
+.u-hinh { display: flex; flex-direction: column; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--ke-2); }
+.lt-bai { background: var(--trang); border: 1px solid var(--ke); border-radius: var(--bo-3); padding: 36px 44px; font-size: 17px; line-height: 1.7; }
+.lt-bai > h1 { margin: 0 0 18px; font-family: var(--f-tieu-de); font-weight: 900; font-size: 32px; line-height: 1.15; }
+.lt-bai > h2 { margin: 26px 0 8px; font-size: 20px; }
+.lt-bai > p { margin: 0 0 12px; max-width: 42em; }
+.lt-ds { margin: 0 0 12px; padding-left: 24px; max-width: 42em; }
+.lt-ds li { margin: 2px 0; }
+.lt-meo { margin: 4px 0 16px; padding: 14px 18px; background: var(--nen); border-left: 4px solid var(--cam); border-radius: 0 12px 12px 0; max-width: 42em; }
+.lt-bang { margin: 4px 0 16px; }
+.lt-bang table { border-collapse: collapse; font-size: 15px; }
+.lt-bang th, .lt-bang td { border: 1px solid var(--ke); padding: 8px 12px; vertical-align: top; text-align: left; }
+.lt-bang th { background: var(--nen-phu); }
+.lt-bai .bt-hinh { margin: 4px 0 16px; }
+@media (max-width: 640px) { .lt-bai { padding: 24px 18px; font-size: 16px; } .lt-bai > h1 { font-size: 26px; } }
+.lt-bai > h1:focus { outline: none; }

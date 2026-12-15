@@ -5,6 +5,7 @@ import { layLuyenThem, layCauLuot, taiDeBT } from './sb.js';
 import { gioHan, ngayHan } from './han.js';
 import { laFull } from './lua.js';
 import { CHU_DE, MUC, tienDoChuDe } from './ngu-phap.js';
+import { dsChuDeU } from './hieu-ielts.js';
 import { congLoi, xepLoi } from './loi-viet.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
@@ -155,9 +156,11 @@ function bangBai(ds, deTheoId, lop, tenEm) {
 }
 
 /* ===================== Extra practice ===================== */
-const loaiLuot = (l) => (/^V:/.test(l.chuDe) ? 'V' : /^R:/.test(l.chuDe) ? 'R' : 'G');
+const loaiLuot = (l) => (/^V:/.test(l.chuDe) ? 'V' : /^R:/.test(l.chuDe) ? 'R' : /^U:/.test(l.chuDe) ? 'U' : 'G');
 const tenChuDe = (ma) => (CHU_DE.find((c) => c.ma === ma) || { ten: ma }).ten;
-const deNguPhap = (ep) => ep.filter((d) => d.tt && d.tt.chuDe && !['Vocabulary', 'Reading'].includes(d.tt.mon));
+const deNguPhap = (ep) => ep.filter((d) => d.tt && d.tt.chuDe && !['Vocabulary', 'Reading', 'Understanding'].includes(d.tt.mon));
+const TEN_U = {}; // mã chủ điểm IELTS understanding → tên (lấy khi tải dữ liệu lớp)
+const tenChuDeU = (ma) => TEN_U[ma] || ma;
 
 /** Tóm tắt Extra practice của một em: lượt trong khoảng đang xem + tiến độ ngữ pháp (tính trên mọi lượt) */
 function tomExtra(luotEm, ep, moc) {
@@ -168,7 +171,7 @@ function tomExtra(luotEm, ep, moc) {
   const mucCo = Object.values(td).reduce((s, t) => s + t.muc.filter((m) => m.coCau).length, 0);
   const mucXong = Object.values(td).reduce((s, t) => s + t.muc.filter((m) => m.coCau && m.xong).length, 0);
   const yeu = CHU_DE.filter((c) => td[c.ma] && td[c.ma].yeu).map((c) => ({ ten: c.ten, muc: td[c.ma].mucYeu, pt: td[c.ma].phanTramYeu }));
-  return { trong, G: nhom('G'), V: nhom('V'), R: nhom('R'), mucCo, mucXong, yeu, cuoi: luotEm.length ? luotEm.at(-1).luc : null };
+  return { trong, G: nhom('G'), V: nhom('V'), R: nhom('R'), U: nhom('U'), mucCo, mucXong, yeu, cuoi: luotEm.length ? luotEm.at(-1).luc : null };
 }
 
 export async function veExtraLop(noi, lop, dau) {
@@ -176,6 +179,7 @@ export async function veExtraLop(noi, lop, dau) {
   let D;
   try { D = await layLuyenThem(lop.ma); } catch (e) { dat(noi, dau, h('p', { class: 'loi' }, e.message)); return; }
   const deTheoId = Object.fromEntries(D.ep.map((d) => [d.id, d]));
+  dsChuDeU(D.ep.filter((d) => d.tt && d.tt.mon === 'Understanding')).forEach((c) => { TEN_U[c.ma] = c.ten; });
   const ve = () => {
     const moc = tuMoc();
     const hang = D.hs.map((hs) => ({ hs, t: tomExtra(D.luot.filter((l) => l.maHS === hs.maHS), D.ep, moc) }))
@@ -205,7 +209,7 @@ export async function veExtraLop(noi, lop, dau) {
     dat(noi, dau,
       h('div', { class: 'hw-khung' },
         h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap;align-items:center' }, nutKhoang(ve),
-          h('span', { class: 'phu', style: 'font-size:14px' }, 'Mỗi lượt = một lần em làm xong một mức Ngữ pháp, một bài kiểm tra Từ vựng hoặc một bài Reading, ' + tenKhoang() + '.')),
+          h('span', { class: 'phu', style: 'font-size:14px' }, 'Mỗi lượt = một lần em làm xong một mức Ngữ pháp hoặc IELTS understanding, một bài kiểm tra Từ vựng hoặc một bài Reading, ' + tenKhoang() + '.')),
         !D.hs.length ? h('p', { class: 'trong' }, 'Lớp này chưa có học viên đang học.') : [
           h('p', { class: 'dai-den', style: 'margin:0' },
             h('b', null, (hang.length - chuaLam.length) + '/' + hang.length + ' em đã luyện Extra practice ' + tenKhoang() + '.'),
@@ -216,13 +220,14 @@ export async function veExtraLop(noi, lop, dau) {
             theYeu('Lỗi hay gặp khi thầy chữa Writing', theW, 'Chưa có bài Writing nào chấm có gắn nhãn lỗi ' + tenKhoang() + '.', wTrong.length ? 'Từ ' + wTrong.length + ' bài Writing thầy đã chấm.' : null)),
           h('p', { class: 'mo', style: 'margin:0;font-size:13px' }, 'Tính ' + tenKhoang() + '. Ngữ pháp: chủ điểm có ít nhất ' + IT_NHAT + ' câu, yếu nhất xếp trên, "đang yếu" = lượt gần nhất của một mức dưới 80%. Cột bên dưới: chip đỏ = Extra practice, chip cam "W ·" = lỗi khi thầy chữa Writing.'),
           h('div', { class: 'bang-khung' }, h('table', { class: 'bang hw-bang' },
-            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'Điểm yếu ngữ pháp', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
+            h('thead', null, h('tr', null, ['Học viên', 'Ngữ pháp', 'Mức ngữ pháp đã xong', 'Từ vựng', 'Reading', 'IELTS understanding', 'Điểm yếu ngữ pháp', 'Lần gần nhất'].map((t) => h('th', { scope: 'col' }, t)))),
             h('tbody', null, hang.map((r) => h('tr', { class: r.t.trong.length ? null : 'thieu' },
               h('th', { scope: 'row' }, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(r.hs.maHS) }, r.hs.hoTen)),
               h('td', null, nhom(r.t.G), r.t.trong.length ? h('button', { type: 'button', class: 'hw-han', style: 'display:block', onclick: () => xemCuaEm(r.hs.maHS) }, 'Xem các lượt') : null),
               h('td', null, r.t.mucCo ? h('b', { class: r.t.mucXong === r.t.mucCo ? 'tang' : '' }, r.t.mucXong + '/' + r.t.mucCo) : h('span', { class: 'mo' }, '—')),
               h('td', null, nhom(r.t.V)),
               h('td', null, nhom(r.t.R)),
+              h('td', null, nhom(r.t.U)),
               h('td', { style: 'white-space:normal;min-width:220px' }, (() => { const w = loiEm(r.hs.maHS);
                 return r.t.yeu.length || w.length ? [r.t.yeu.map((y) => h('span', { class: 'chip sai', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Extra practice · lượt gần nhất mức ' + y.muc + ': ' + Math.round(y.pt * 100) + '%' }, y.ten)),
                   w.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0', title: 'Lỗi khi thầy chữa Writing' }, 'W · ' + x.ten + ' ×' + x.so))] : h('span', { class: 'mo' }, '—'); })()),
@@ -240,15 +245,15 @@ export async function veExtraLop(noi, lop, dau) {
   ve();
 }
 
-const TEN_LOAI = { G: 'Ngữ pháp', V: 'Từ vựng', R: 'Reading' };
+const TEN_LOAI = { G: 'Ngữ pháp', V: 'Từ vựng', R: 'Reading', U: 'IELTS understanding' };
 function bangLuot(ds, deTheoId, tenEm) {
   return h('div', { class: 'bang-khung' }, h('table', { class: 'bang' },
     h('thead', null, h('tr', null, ['Lúc', tenEm ? 'Học viên' : null, 'Hạng mục', 'Bài', 'Kết quả', 'Bài làm'].filter(Boolean).map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, ds.map((l) => { const d = deTheoId[l.deId] || {}, k = loaiLuot(l); return h('tr', null,
       h('td', null, gioHan(l.luc)),
       tenEm ? h('td', null, tenEm(l)) : null,
-      h('td', null, TEN_LOAI[k] + (k === 'G' ? ' · ' + tenChuDe(l.chuDe) : '')),
-      h('td', null, h('b', null, d.ma || ''), d.ten && d.ten !== d.ma ? h('span', { class: 'mo', style: 'display:block' }, d.ten) : null, k === 'G' && l.muc ? h('span', { class: 'mo', style: 'display:block' }, 'Mức ' + l.muc) : null),
+      h('td', null, TEN_LOAI[k] + (k === 'G' ? ' · ' + tenChuDe(l.chuDe) : k === 'U' ? ' · ' + tenChuDeU(l.chuDe.slice(2)) : '')),
+      h('td', null, h('b', null, d.ma || ''), d.ten && d.ten !== d.ma ? h('span', { class: 'mo', style: 'display:block' }, d.ten) : null, (k === 'G' || k === 'U') && l.muc ? h('span', { class: 'mo', style: 'display:block' }, 'Mức ' + l.muc) : null),
       h('td', null, h('b', { class: l.dung / l.tong >= 0.8 ? 'tang' : '' }, l.dung + '/' + l.tong), ' ', h('span', { class: 'mo' }, pt(l.dung, l.tong))),
       h('td', null, l.luot ? h('button', { type: 'button', class: 'nut nho', onclick: () => moBaiLuot(l, d, tenEm ? tenEm(l) : '') }, 'Xem bài') : null)); }))));
 }
@@ -274,8 +279,9 @@ export async function theLuyenThem(lop, maHS) {
     h('p', { style: 'margin:8px 0 0' }, loiW.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0' }, x.ten + ' ×' + x.so)))));
   if (D.luot.length) {
     const deTheoId = Object.fromEntries(D.ep.map((d) => [d.id, d]));
+    dsChuDeU(D.ep.filter((d) => d.tt && d.tt.mon === 'Understanding')).forEach((c) => { TEN_U[c.ma] = c.ten; });
     const t = tomExtra(D.luot, D.ep, null);
-    const phan = [['Ngữ pháp', t.G], ['Từ vựng', t.V], ['Reading', t.R]].filter(([, x]) => x.so).map(([ten, x]) => ten + ' ' + x.so + ' lượt (đúng ' + pt(x.dung, x.tong) + ')');
+    const phan = [['Ngữ pháp', t.G], ['Từ vựng', t.V], ['Reading', t.R], ['IELTS understanding', t.U]].filter(([, x]) => x.so).map(([ten, x]) => ten + ' ' + x.so + ' lượt (đúng ' + pt(x.dung, x.tong) + ')');
     the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-ep' },
       h('div', { class: 'tieu' }, h('h2', { id: 'h-ep', class: 'tieu-the' }, 'Extra practice'),
         h('span', { class: 'phu' }, phan.join(' · ') + (t.mucCo ? ' · mức ngữ pháp đã xong ' + t.mucXong + '/' + t.mucCo : ''))),
@@ -316,7 +322,7 @@ async function moBaiLuot(l, d, ten) {
   const nen = h('div', { class: 'hop-nen', onclick: (e) => { if (e.target === nen) dong(); } },
     h('div', { class: 'hop', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'bl-tieu', style: 'max-width:760px;width:calc(100% - 32px)' },
       h('h2', { id: 'bl-tieu' }, (ten ? ten + ' · ' : '') + (d.ma || 'Bài')),
-      h('p', { class: 'phu', style: 'margin-top:0' }, TEN_LOAI[k] + (k === 'G' ? ' · ' + tenChuDe(l.chuDe) + (l.muc ? ' · ' + (MUC[l.muc - 1] || 'Mức ' + l.muc) : '') : '') + ' · ' + gioHan(l.luc) + ' · đúng ' + l.dung + '/' + l.tong),
+      h('p', { class: 'phu', style: 'margin-top:0' }, TEN_LOAI[k] + (k === 'G' || k === 'U' ? ' · ' + (k === 'U' ? tenChuDeU(l.chuDe.slice(2)) : tenChuDe(l.chuDe)) + (l.muc ? ' · ' + (MUC[l.muc - 1] || 'Mức ' + l.muc) : '') : '') + ' · ' + gioHan(l.luc) + ' · đúng ' + l.dung + '/' + l.tong),
       than,
       h('div', { class: 'hop-nut', style: 'margin-top:12px' }, h('button', { class: 'nut chinh', type: 'button', onclick: dong }, 'Đóng'))));
   document.body.append(nen); document.addEventListener('keydown', phim);
