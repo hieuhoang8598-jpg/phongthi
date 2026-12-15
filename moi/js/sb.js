@@ -415,11 +415,18 @@ export async function layKyNangBoTro() {
 }
 
 /* ---------- Học liệu (Materials) ---------- */
-const COT_HL = 'id, ma_buoi, loai, khoa, ky_nang, so_buoi, ten, so_trang, kich_thuoc, mo, mo_tu, dong_dau, cap_nhat';
+const COT_HL_CU = 'id, ma_buoi, loai, khoa, ky_nang, so_buoi, ten, so_trang, kich_thuoc, mo, mo_tu, dong_dau, cap_nhat';
+const COT_HL = COT_HL_CU + ', lop, ngay_hoc';
+const chuaCoCotNote = (e) => /lop|ngay_hoc|column|schema cache/i.test(String(e && e.message));
+/** Đọc hoc_lieu; Supabase chưa chạy SQL note (20261215000002) thì đọc cột cũ */
+async function docHocLieu() {
+  try { return await chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')); }
+  catch (e) { if (!chuaCoCotNote(e)) throw e; return (await chay(sb.from('hoc_lieu').select(COT_HL_CU).order('so_buoi'))).map((x) => ({ ...x, lop: '', ngay_hoc: null })); }
+}
 /** Học liệu em được thấy (bảo mật theo dòng) + những cái em đã xem */
 export async function layHocLieu() {
   const [ds, xem] = await Promise.all([
-    chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')),
+    docHocLieu(),
     chay(sb.from('hoc_lieu_xem').select('hoc_lieu_id')).catch(() => []),
   ]);
   return { ds, daXem: new Set(xem.map((x) => x.hoc_lieu_id)) };
@@ -440,7 +447,7 @@ export async function daXemHocLieu(id) { try { await sb.rpc('da_xem_hoc_lieu', {
 /* Thầy */
 export async function layHocLieuThay() {
   const [ds, goc, xem] = await Promise.all([
-    chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')),
+    docHocLieu(),
     chay(sb.from('hoc_lieu_goc').select('id, ma_buoi, ten, url').order('tao_luc')),
     chay(sb.from('hoc_lieu_xem').select('ma_hs, hoc_lieu_id').limit(50000)),
   ]);
@@ -457,7 +464,15 @@ export async function taiHocLieu(blob) {
 }
 /** Thêm mới hoặc thay file của cùng buổi + loại (HO / SL) */
 export async function luuHocLieu(d) {
-  const r = await chay(sb.from('hoc_lieu').upsert({ ...d, cap_nhat: new Date().toISOString() }, { onConflict: 'ma_buoi,loai' }).select(COT_HL));
+  const dong = { ...d, cap_nhat: new Date().toISOString() };
+  let r;
+  try { r = await chay(sb.from('hoc_lieu').upsert({ ...dong, lop: d.lop || '' }, { onConflict: 'ma_buoi,loai,lop' }).select(COT_HL)); }
+  catch (e) {
+    // Supabase chưa chạy SQL note: handout / slide vẫn đăng theo cách cũ; note thì báo thầy chạy SQL
+    if (d.loai === 'CN' || !(chuaCoCotNote(e) || /no unique|ON CONFLICT/i.test(e.message))) throw e;
+    const { lop, ngay_hoc, ...cu } = dong;
+    r = (await chay(sb.from('hoc_lieu').upsert(cu, { onConflict: 'ma_buoi,loai' }).select(COT_HL_CU))).map((x) => ({ ...x, lop: '', ngay_hoc: null }));
+  }
   if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã chạy file SQL học liệu chưa.');
   return r[0];
 }

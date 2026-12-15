@@ -63,10 +63,20 @@ export async function xuLyPdf(file, coDongDau) {
  *  Một buổi có nhiều handout / slide: HO2…HO9, SL2…SL9 (HO1 = HO). Dấu ngăn sau mã: cách, _, -, –, | đều được. */
 const KHOA_MA = { NL: 'Nhóm lửa', TL: 'Thắp lửa', BC: 'Bùng cháy' };
 export function docTenFile(ten) {
-  const m = String(ten || '').normalize('NFC').match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)([1-9]?)\b[\s_|\u2013\u2014-]*(.*?)\.(pdf|docx)$/i);
+  ten = String(ten || '').normalize('NFC');
+  // Note sau buổi học: TL-W03-CN Reporting figures for dynamic charts [TL01] 2026-12-15.pdf
+  const n = ten.match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-CN\b[\s_|–—-]*(.*?)\s*\[\s*([A-Za-z0-9]{2,12})\s*\]\s*(\d{4})-(\d{2})-(\d{2})\s*\.(pdf|docx)$/i);
+  if (n) {
+    const soBuoi = Number(n[3]), ngay = n[6] + '-' + n[7] + '-' + n[8];
+    const d = new Date(ngay + 'T00:00:00Z');
+    if (isNaN(d) || d.toISOString().slice(0, 10) !== ngay) return null;
+    return { maBuoi: n[1].toUpperCase() + '-' + n[2].toUpperCase() + String(soBuoi).padStart(2, '0'), khoa: KHOA_MA[n[1].toUpperCase()], kyNang: n[2].toUpperCase(),
+      soBuoi, loai: 'CN', lop: n[5].toUpperCase(), ngayHoc: ngay, ten: n[4].replace(/[_]+/g, ' ').trim() };
+  }
+  const m = ten.match(/^(NL|TL|BC)-([LRWSGPV])(\d{1,2})-(HO|SL)([1-9]?)\b[\s_|\u2013\u2014-]*(.*?)\.(pdf|docx)$/i);
   if (!m) return null;
   const soBuoi = Number(m[3]);
   const ma = m[1].toUpperCase() + '-' + m[2].toUpperCase() + String(soBuoi).padStart(2, '0');
   const loai = m[4].toUpperCase() + (m[5] && m[5] !== '1' ? m[5] : '');
-  return { maBuoi: ma, khoa: KHOA_MA[m[1].toUpperCase()], kyNang: m[2].toUpperCase(), soBuoi, loai, ten: m[6].replace(/[_]+/g, ' ').trim() };
+  return { maBuoi: ma, khoa: KHOA_MA[m[1].toUpperCase()], kyNang: m[2].toUpperCase(), soBuoi, loai, lop: '', ngayHoc: null, ten: m[6].replace(/[_]+/g, ' ').trim() };
 }
