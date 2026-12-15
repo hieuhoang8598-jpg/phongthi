@@ -46,9 +46,9 @@ export const mucViet = (d, so) => {
  * luot: [{ deId, chuDe, muc, dung, tong, luc: Date }]
  * → { [ma]: { coBai, soBai, soCau, muc: [{ xong, phanTram|null }], trangThai: 'sap'|'chua'|'dang'|'vung', yeu, phanTramMoi, mucDang } }
  */
-export function tienDoChuDe(dsDe, luot) {
+export function tienDoChuDe(dsDe, luot, dsChuDe = CHU_DE) { // dsChuDe: IELTS understanding dùng danh sách chủ điểm riêng
   const out = {};
-  CHU_DE.forEach((c) => {
+  dsChuDe.forEach((c) => {
     const de = dsDe.filter((d) => d.tt && d.tt.chuDe === c.ma);
     const lc = luot.filter((l) => l.chuDe === c.ma).sort((a, b) => a.luc - b.luc);
     const muc = MUC.map((_, i) => {

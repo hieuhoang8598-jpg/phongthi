@@ -16,6 +16,7 @@ import { avatarLua } from './avatar.js';
 import { moHoSo } from './ho-so-em.js';
 import { veHocLieu } from './hoc-lieu.js';
 import { veExtra, moLuyen, moOnTap } from './extra.js';
+import { moLyThuyet, moLuyenHieu } from './luyen-hieu.js';
 import { moTuVung } from './tu-vung.js';
 import { moBaiDoc } from './doc-mo-rong.js';
 
@@ -99,6 +100,8 @@ function veTrang() {
   if (r === 'extra' && ma === 'on') return moOnTap(S, goc); // ôn Sổ câu sai: toàn màn hình
   if (r === 'extra' && ma === 'tu-vung' && pv && muc) return moTuVung(S, goc, pv, muc, cheDo); // học từ / kiểm tra: toàn màn hình
   if (r === 'extra' && ma === 'reading' && pv) return moBaiDoc(S, goc, pv); // đọc một bài: toàn màn hình
+  if (r === 'extra' && ma === 'understanding' && pv && muc && cheDo) return moLuyenHieu(S, goc, pv, muc, Number(cheDo)); // IELTS understanding: luyện một mức
+  if (r === 'extra' && ma === 'understanding' && pv && muc) return moLyThuyet(S, goc, pv, muc); // IELTS understanding: đọc Lý thuyết
   if (r === 'extra' && ma && pv && muc) return moLuyen(S, goc, ma, pv, muc); // luyện một mức: toàn màn hình
   if (r === 'ket-qua' && ma) return veKetQua(S, ma, goc); // xem lại: toàn màn hình như lúc làm bài
   if (r === 'lam' && ma) { // Writing / Speaking, bài tập ngắn: vào thẳng màn làm bài toàn màn hình

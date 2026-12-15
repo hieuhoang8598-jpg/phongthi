@@ -45,8 +45,10 @@ async function docFileDe0(file) {
       const de = docBaiTap(els);
       Object.assign(kq, { de, ma: de.ma, ten: de.ten, loai: de.loai, soCau: de.soCau, loi: de.loi.slice(), soPhan: de.muc.length, mon: de.mon, chuDe: de.chuDe, tenChuDe: de.tenChuDe, veNha: de.veNha });
       if (!de.ma) kq.chan = 'Dòng tiêu đề đầu (Heading 1) phải có dạng "<Mã bài> <Tên bài> – Grammar" (bài về nhà: "– Homework" cũng được).';
+      else if (de.mon === 'Understanding' && !de.chuDe) kq.chan = 'Mã ' + de.ma + ' cần dạng U-<nhóm>-<chủ điểm 3 chữ>-<số>, nhóm là W1, W2, R, L hoặc S. VD U-W1-DYN-01.';
       else if (/^G-/i.test(de.ma) && !de.chuDe) kq.chan = 'Mã ' + de.ma + ' chưa đúng chủ điểm. Dùng G-POS, G-STR, G-TEN, G-SVA, G-ART, G-CON, G-CPD, G-CPX, G-REL, G-PRE, G-VOC, G-SPE hoặc G-PUN, VD G-ART-01.';
-      else if (!de.soCau) kq.chan = 'Chưa đọc được câu nào. Thầy xem lại file theo mẫu Mau_6_Grammar.docx nhé.' + (de.veNha ? ' Mỗi phần là một Heading 2 "Ex 1 – …".' : '');
+      else if (!de.soCau) kq.chan = 'Chưa đọc được câu nào. Thầy xem lại file theo mẫu ' + (de.mon === 'Understanding' ? 'Mau_9_Understanding.docx' : 'Mau_6_Grammar.docx') + ' nhé.' + (de.veNha ? ' Mỗi phần là một Heading 2 "Ex 1 – …".' : '');
+      if (de.mon === 'Understanding') kq.soLT = (de.lyThuyet || []).length;
       return kq;
     }
     if (laFileKN_(els)) { kq.chan = 'Đây là bài kỹ năng (Pillar / Ex). Web mới chưa nhận loại này, thầy vẫn thả vào Kho đề trên Drive như cũ.'; return kq; }
@@ -69,7 +71,8 @@ async function docFileDe0(file) {
 export async function docFileDe(file) {
   const kq = await docFileDe0(file);
   if (kq.nhacAnh) kq.loi.push(kq.nhacAnh);
-  if (kq.veNha) kq.soHinh = kq.de.muc.flatMap((m) => [...(m.khoi || []), ...m.cau.flatMap((c) => c.khoi || [])]).filter((k) => k.k === 'img').length;
+  if (kq.veNha || kq.mon === 'Understanding') kq.soHinh = [...(kq.de.lyThuyet || []), ...kq.de.muc.flatMap((m) => [...(m.khoi || []), ...m.cau.flatMap((c) => c.khoi || [])])]
+    .reduce((s, k) => s + (k.k === 'img' ? 1 : k.k === 'tbl' ? k.rows.flat(2).filter((p) => p && p.img).length : 0), 0);
   return kq;
 }
 
@@ -131,8 +134,12 @@ export async function luuFileDe(kq, { khoa, nhom, mp3 = [], ghiDe = false, bang 
   let n = 0;
   const xuLy = async (khoi) => { if (khoi.k === 'img' && /^data:/.test(khoi.src || '')) { tienDo('Đang tải ảnh ' + (++n) + '…'); khoi.r2 = await taiAnh(khoi.src); delete khoi.src; } };
   if (kq.loai === 'Bài tập') { // đáp án chỉ ở phần riêng; mã G- / V- / RD- luôn vào nhóm "Extra practice", bài về nhà theo nhóm thầy chọn
-    if (de.veNha) {
+    if (de.veNha || de.mon === 'Understanding') {
       for (const m of de.muc) for (const k of [...(m.khoi || []), ...m.cau.flatMap((c) => c.khoi || [])]) await xuLy(k);
+      for (const k of de.lyThuyet || []) { // Lý thuyết: hình riêng và hình trong ô bảng
+        await xuLy(k);
+        if (k.k === 'tbl') for (const row of k.rows) for (const cell of row) for (const p of cell) if (p.img) { const kh = { k: 'img', src: p.img }; await xuLy(kh); if (kh.r2) { delete p.img; p.r2 = kh.r2; } }
+      }
       if (anhR2.length) de.anhR2 = anhR2; // máy chủ tệp chỉ cho mở ảnh có trong danh sách này
     }
     const [taoXem, taoTT] = de.mon === 'Vocabulary' ? [congKhaiTu, tomTatTu] : de.mon === 'Reading' ? [congKhaiDoc, tomTatDoc] : [congKhaiBT, tomTatBT];

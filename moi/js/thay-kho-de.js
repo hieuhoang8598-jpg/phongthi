@@ -28,6 +28,7 @@ function moTa(d) {
   if (d.loai === 'Speaking') return d.loai;
   if (d.tt && d.tt.veNha) return 'Bài tập tự chấm · ' + d.tt.muc.length + ' Ex · ' + d.so_cau + ' câu';
   if (d.tt && d.tt.mon === 'Reading') return 'Bài đọc mở rộng · mức ' + d.tt.mucDo + ' · ' + d.tt.soTu + ' từ';
+  if (d.tt && d.tt.mon === 'Understanding') return 'IELTS understanding · ' + (d.tt.tenChuDe || d.tt.chuDe) + ' · ' + (d.tt.coLT ? 'có Lý thuyết · ' : '') + d.so_cau + ' câu';
   return d.loai + ' · ' + d.so_cau + ' câu';
 }
 

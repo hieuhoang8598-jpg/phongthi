@@ -9,6 +9,7 @@
 // POST { hanh_dong: 'xong_muc', de_id, muc, luot }                    → { dung, tong, luc }
 //          Câu dạng bài viết ('write'): chỉ lưu bài, không chấm đúng sai (kq.trangThai = 'cho-cham'), không vào Sổ câu sai.
 // Bài đọc mở rộng (Extra practice · Reading) dùng chung kiem_cau / xong_muc với muc = 1; chu_de ghi 'R:<chủ đề>', không vào Sổ câu sai.
+// IELTS understanding (mã U-…) dùng chung kiem_cau / xong_muc như Grammar; chu_de ghi 'U:<nhóm>-<chủ điểm>' (VD U:W1-DYN), không vào Sổ câu sai.
 // Bài tập về nhà ngắn (Ex 1, Ex 2…, nộp một lần): POST { hanh_dong: 'nop_bt', de_id, tra_loi: { "<Ex>": { "<câu>": … } }, giay_lam }
 //          → giống 'xem' (điểm + từng câu đúng sai, giải thích)
 // Từ vựng: POST { hanh_dong: 'kiem_tu', de_id, n, kieu (1 Nghĩa · 2 Ví dụ · 3 Điền từ), tra_loi, luot, on_lai } → { kq, so }
@@ -239,7 +240,8 @@ Deno.serve(async (req) => {
       }
       if (laViet) return tra(req, { kq, so: null });
       // bài đọc mở rộng: câu hỏi chỉ kiểm tra hiểu bài, không vào Sổ câu sai (hỏi lại mà không có bài đọc thì vô nghĩa)
-      const so = bt.mon === 'Reading' ? null : await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
+      // IELTS understanding: câu hỏi đi kèm hình / Lý thuyết, hỏi lại riêng lẻ trong Sổ câu sai dễ khó hiểu → cũng không vào sổ
+      const so = bt.mon === 'Reading' || bt.mon === 'Understanding' ? null : await capNhatSo({ ma_hs: hs.ma_hs, de_id: d.id, muc: mucSo, cau: n }, dung, onLai);
       return tra(req, { kq, so });
     }
 
@@ -260,7 +262,7 @@ Deno.serve(async (req) => {
       const daLam = new Set((rows || []).map((r: any) => r.cau));
       if (!tong || [...cham, ...viet].some((n: number) => !daLam.has(n))) throw new Loi('Em làm hết các câu của mức này rồi mới xong được nhé.');
       const dung = (rows || []).filter((r: any) => r.dung && tinh.includes(r.cau)).length;
-      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: (bt.mon === 'Reading' ? 'R:' : '') + String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
+      const { data: lm, error } = await may.from('luyen_muc').insert({ ma_hs: hs.ma_hs, de_id: d.id, chu_de: (bt.mon === 'Reading' ? 'R:' : bt.mon === 'Understanding' ? 'U:' : '') + String(bt.chuDe || ''), muc: mucSo, luot, dung, tong })
         .select('dung, tong, luc').single();
       if (error) throw new Loi('Chưa lưu được kết quả. Em bấm lại nhé.', 500);
       return tra(req, lm);

@@ -16,6 +16,7 @@
 // Kết quả: { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe, tenChuDe, khoaGoiY, muc: [{ so, ten, hd, cau: [mục] }], soCau, loi: [], veNha }
 // Mỗi mục câu giống hệt cách Apps Script cũ lưu bài tập Excel (03-kho-de.gs parseItem_), để dùng chung cách chấm.
 import { maChuDe, chuDeTheoMa, MUC } from '../ngu-phap.js';
+import { maChuDeU, chuDeUCo } from '../hieu-ielts.js';
 
 const chu = (r) => (r || []).map((x) => x.t || '').join('');
 const sach = (s) => String(s == null ? '' : s).replace(/[​-‍﻿⁠­]/g, '').replace(/ /g, ' ').replace(/[ \t]+/g, ' ').trim();
@@ -37,7 +38,8 @@ const DANG = {
 export const TEN_DANG = { mcq: 'Trắc nghiệm', tf: 'Đúng / Sai', fill: 'Điền từ', order: 'Sắp xếp', match: 'Nối', error: 'Tìm lỗi', rewrite: 'Viết lại câu', write: 'Viết', speak: 'Ghi âm' };
 const RONG = /^(ø|Ø|∅|\(bỏ\)|\(bo\)|bỏ|-|–|—)$/i; // "không dùng từ nào" / "xóa phần này"
 
-const RE_DUOI = /\s*[–—-]\s*(Grammar|Ngữ pháp|Homework|Bài tập)\s*$/i;
+const RE_DUOI = /\s*[–—-]\s*(Grammar|Ngữ pháp|Homework|Bài tập|Understanding)\s*$/i;
+const RE_LT = /^(Lý thuyết|Ly thuyet|Theory|Bài học|Lesson)\b/i; // phần Lý thuyết của bài IELTS understanding
 /** File này có phải bài tập ngắn không (Heading 1 kết thúc bằng "– Grammar" hoặc "– Homework") */
 export function laFileBT(els) {
   const h1 = els.find((e) => e.k === 'h1');
@@ -64,10 +66,13 @@ const cacCau = (s) => String(s).split(/\n|\s+\/\s+/).map(sach).filter(Boolean); 
 export function docBaiTap(els) {
   const loi = [];
   const h1 = els.find((e) => e.k === 'h1');
+  const hieu = /Understanding\s*$/i.test(sach(h1 ? h1.t : '')); // IELTS understanding: có Lý thuyết + hình trong câu hỏi
   const tieuDe = sach(h1 ? h1.t : '').replace(RE_DUOI, '');
   const ma = (tieuDe.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)/) || [])[1] || '';
   const ten = sach(tieuDe.slice(ma.length)) || ma;
-  const kq = { ma, ten, loai: 'Bài tập', mon: 'Grammar', chuDe: '', tenChuDe: '', khoaGoiY: '', muc: [], soCau: 0, loi, veNha: !/^G-/i.test(ma) };
+  const kq = { ma, ten, loai: 'Bài tập', mon: hieu ? 'Understanding' : 'Grammar', chuDe: '', tenChuDe: '', khoaGoiY: '', muc: [], soCau: 0, loi, veNha: !hieu && !/^G-/i.test(ma) };
+  if (hieu) kq.lyThuyet = [];
+  const coHinh0 = kq.veNha || hieu; // bài nhận hình / bảng trong câu hỏi
   const M = kq.veNha ? 'Ex ' : 'Mức ';
 
   // 1) chia phần: trước mức đầu tiên (thông tin) · các mức · đáp án
@@ -81,6 +86,9 @@ export function docBaiTap(els) {
   };
   for (const e of els) {
     if (e.k === 'h1') continue;
+    if (vung === 'lt' && e.k === 'h2' && e.cap === 3) { kq.lyThuyet.push({ k: 'h', t: sach(e.t) }); continue; } // tiêu đề nhỏ trong Lý thuyết
+    if (e.k === 'h2' && hieu && vung !== 'da' && RE_LT.test(sach(e.t))) { vung = 'lt'; continue; }
+    if (vung === 'lt' && e.k !== 'h2') { khoiLT(kq.lyThuyet, e); continue; }
     if (e.k === 'h2') {
       if (/^Đáp án|^Dap an|^Answer/i.test(e.t)) { vung = 'da'; mucDA = null; cauCuoi = null; continue; }
       const mm = moMuc(e.t);
@@ -114,7 +122,7 @@ export function docBaiTap(els) {
         else if (!cauCuoi) { muc.hd = muc.hd ? muc.hd + '\n' + t : t; muc.khoi.push({ k: 'p', t }); } // hướng dẫn của Ex, trước câu 1
         continue;
       }
-      if (e.k === 'hint' && kq.veNha && !cauCuoi) { const t = sach(e.t); if (t) { muc.hd = muc.hd ? muc.hd + '\n' + t : t; muc.khoi.push({ k: 'p', t }); } continue; } // khung hướng dẫn 1 ô
+      if (e.k === 'hint' && coHinh0 && !cauCuoi) { const t = sach(e.t); if (t) { muc.hd = muc.hd ? muc.hd + '\n' + t : t; muc.khoi.push({ k: 'p', t }); } continue; } // khung hướng dẫn 1 ô
       if (e.k === 'tbl' && cauCuoi && cauCuoi.t === 'match' && !cauCuoi.bang) { cauCuoi.bang = e.rows; continue; }
       if (e.k === 'tbl') { (cauCuoi || muc).khoi.push(bangChu(e.rows)); continue; }
       if (e.k === 'img') { (cauCuoi || muc).khoi.push({ k: 'img', src: e.src }); continue; }
@@ -142,13 +150,13 @@ export function docBaiTap(els) {
   kq.muc.forEach((m) => {
     const ds = dapAn[m.so] || [];
     const coHinh = m.khoi.some((k) => k.k !== 'p'); // chỉ có chữ thì dùng hd là đủ
-    if (coHinh && !kq.veNha) loi.push(M + m.so + ': có ảnh / bảng ở đầu mức, web chưa hiện trong bài Extra practice nên bỏ qua.');
-    if (!coHinh || !kq.veNha) delete m.khoi;
+    if (coHinh && !coHinh0) loi.push(M + m.so + ': có ảnh / bảng ở đầu mức, web chưa hiện trong bài Extra practice nên bỏ qua.');
+    if (!coHinh || !coHinh0) delete m.khoi;
     if (!ds.length && m.cau.length) loi.push(M + m.so + ': chưa có bảng đáp án.');
     m.cau = m.cau.map((c) => {
       const tenCau = M + m.so + ' câu ' + c.n + ': ';
       const it = { n: c.n, t: c.t, q: c.q, pts: 1 };
-      if (c.khoi.length) { if (kq.veNha) it.khoi = c.khoi; else loi.push(tenCau + 'có ảnh / bảng, web chưa hiện trong bài Extra practice nên bỏ qua.'); }
+      if (c.khoi.length) { if (coHinh0) it.khoi = c.khoi; else loi.push(tenCau + 'có ảnh / bảng, web chưa hiện trong bài Extra practice nên bỏ qua.'); }
       if (!c.t) { loi.push(tenCau + 'đầu câu thiếu dạng trong ngoặc, VD (Trắc nghiệm), (Điền), (Tìm lỗi).' + (c.dangGoc ? ' Web không hiểu "(' + c.dangGoc + ')".' : '')); return null; }
       if (kq.veNha && (c.t === 'write' || c.t === 'speak')) { loi.push(tenCau + 'dạng (' + c.dangGoc + ') cần thầy chấm, bài tập tự chấm chưa nhận. Thầy chuyển câu này sang file bài viết ngắn (– Writing) nhé.'); return null; }
       const da = ds.find((x) => x.n === c.n);
@@ -162,9 +170,30 @@ export function docBaiTap(els) {
   });
   kq.muc = kq.muc.filter((m) => m.cau.length);
   kq.soCau = kq.muc.reduce((s, m) => s + m.cau.length, 0);
+  if (hieu) {
+    kq.chuDe = maChuDeU(kq.ma);
+    if (kq.chuDe && !kq.tenChuDe) kq.tenChuDe = (chuDeUCo(kq.chuDe) || {}).ten || '';
+    while (kq.lyThuyet.length && kq.lyThuyet.at(-1).k === 'h') kq.lyThuyet.pop();
+    if (!kq.lyThuyet.length) loi.push('Chưa có phần Lý thuyết (Heading 2 "Lý thuyết"). Em vẫn luyện được, nhưng không có bài đọc trước.');
+    return kq;
+  }
   kq.chuDe = maChuDe(kq.ma, kq.tenChuDe);
   if (kq.chuDe && !kq.tenChuDe) kq.tenChuDe = chuDeTheoMa(kq.chuDe).ten;
   return kq;
+}
+
+/** Một phần tử trong phần Lý thuyết → khối hiện cho em (giữ chữ đậm / nghiêng, gạch đầu dòng, bảng, hình, khung ghi chú) */
+function khoiLT(ds, e) {
+  if (e.k === 'p') {
+    const r = (e.r || []).filter((x) => x.t);
+    if (!sach(chu(r))) return;
+    const k = { k: 'p', r: r.map((x) => ({ t: x.t, ...(x.b ? { b: 1 } : {}), ...(x.i ? { i: 1 } : {}), ...(x.u ? { u: 1 } : {}) })) };
+    if (e.gach) k.gach = e.gach; else if (e.dso) k.dso = e.dso;
+    ds.push(k);
+  } else if (e.k === 'hint' && sach(e.t)) ds.push({ k: 'hint', r: (e.r || []).map((x) => ({ t: x.t, ...(x.b ? { b: 1 } : {}), ...(x.i ? { i: 1 } : {}) })) });
+  else if (e.k === 'img') ds.push({ k: 'img', src: e.src });
+  else if (e.k === 'tbl') ds.push({ k: 'tbl', rows: e.rows.map((row) => row.map((ps) => (ps || []).map((p) => ({ r: (p.r || []).map((x) => ({ t: x.t, ...(x.b ? { b: 1 } : {}), ...(x.i ? { i: 1 } : {}) })), ...(p.img ? { img: p.img } : {}) })))) });
+  else if (e.k === 'info') ds.push({ k: 'tbl', rows: e.rows.map((row) => row.map((t) => [{ r: [{ t }] }])) });
 }
 
 function docMot(it, c, da) {
@@ -240,6 +269,7 @@ export function congKhaiBT(bt) {
   const tron = (a) => { const b = a.slice(); for (let lan = 0; lan < 4; lan++) { for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } if (b.join('\u0001') !== a.join('\u0001')) break; } return b; };
   return {
     ma: bt.ma, ten: bt.ten, loai: bt.loai, mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, ...(bt.veNha ? { veNha: true } : {}), ...(bt.anhR2 ? { anhR2: bt.anhR2 } : {}),
+    ...(bt.lyThuyet ? { lyThuyet: bt.lyThuyet } : {}),
     // cả bài có câu đáp án "không dùng từ nào" → web nhắc chung, không chỉ đích danh câu nào
     coRong: bt.muc.some((m) => m.cau.some((it) => it.t === 'fill' && it.ans.some((a) => a.includes('')))),
     muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, ...(m.hd ? { hd: m.hd } : {}), ...(m.khoi ? { khoi: m.khoi } : {}), cau: m.cau.map((it) => {
@@ -256,5 +286,5 @@ export function congKhaiBT(bt) {
 }
 
 /** Tóm tắt (danh sách đề đọc phần này, không tải cả đề) */
-export const tomTatBT = (bt) => ({ mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, khoaGoiY: bt.khoaGoiY, ...(bt.veNha ? { veNha: true } : {}),
+export const tomTatBT = (bt) => ({ mon: bt.mon, chuDe: bt.chuDe, tenChuDe: bt.tenChuDe, khoaGoiY: bt.khoaGoiY, ...(bt.veNha ? { veNha: true } : {}), ...(bt.lyThuyet && bt.lyThuyet.length ? { coLT: true } : {}),
   muc: bt.muc.map((m) => ({ so: m.so, ten: m.ten, soCau: m.cau.length, dang: [...new Set(m.cau.map((c) => c.t))] })) });
