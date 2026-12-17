@@ -4,6 +4,7 @@
 //   HEAD /f/<khóa>                 Apps Script hỏi file đã có chưa. Cần x-khoa-day.
 //   POST /ky   {de_id, khoa}       Web xin link nghe / xem ảnh đề có hạn. Cần đăng nhập Supabase (Authorization: Bearer …);
 //                                  chỉ cấp khi học viên được xem đề đó và file thuộc đề đó.
+//   POST /ky-lop {ma_bai, khoa}   Link xem ảnh đề của bài viết trên lớp: Supabase (bảo mật theo dòng) cho xem bài đó và ảnh thuộc bài đó.
 //   POST /ghi  (thân = file ghi âm) Học viên tải bản ghi Speaking lên. Cần đăng nhập; lưu vào ghi/<mã HS>/….
 //   POST /ky-ghi {khoa}            Link nghe lại bản ghi: chỉ chính học viên đó hoặc thầy.
 //   POST /anh  (thân = ảnh)        Học viên tải ảnh đại diện lên. Cần đăng nhập; lưu vào anh/<mã HS>/….
@@ -115,6 +116,24 @@ export default {
       const thuocDe = ds.length && [ds[0].ds, ds[0].anh].some((x) => Array.isArray(x) && x.includes(khoa));
       if (!thuocDe) return json(req, { loi: 'Em chưa được mở file này.' }, 403);
       return json(req, await linkKy(url, KHOA_DAY, khoa));
+    }
+
+    // ---- Ảnh đề của bài viết trên lớp: chính học viên đó hoặc thầy (Supabase quyết định ai đọc được bài) ----
+    if (url.pathname === '/ky-lop' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Em cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const maBai = String(body.ma_bai || ''), ds = (Array.isArray(body.khoa) ? body.khoa : [body.khoa]).map(String).slice(0, 20);
+      if (!/^[a-z0-9]{6,40}$/i.test(maBai) || !ds.length || !ds.every((k) => khoaHopLe(k) && k.startsWith('tai/anh/'))) return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
+      const r = await fetch(env.SB_URL + '/rest/v1/bai_nop?select=anh:tra_loi->trenLop->anh&ma_bai=eq.' + maBai, { headers: { apikey: env.SB_KHOA_CONG_KHAI, authorization: auth } });
+      if (r.status === 401) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Em đăng nhập lại nhé.' }, 401);
+      if (!r.ok) return json(req, { loi: 'Chưa kiểm tra được quyền xem. Em thử lại nhé.' }, 502);
+      const dong = await r.json();
+      const anh = dong.length && Array.isArray(dong[0].anh) ? dong[0].anh : [];
+      if (!ds.every((k) => anh.includes(k))) return json(req, { loi: 'Em chưa được xem ảnh này.' }, 403);
+      const links = {};
+      for (const k of ds) links[k] = (await linkKy(url, KHOA_DAY, k)).url;
+      return json(req, { links });
     }
 
     // ---- Học viên tải bản ghi Speaking ----

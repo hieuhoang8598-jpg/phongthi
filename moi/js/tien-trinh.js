@@ -159,7 +159,7 @@ function danhSach(ds, than, S) {
       h('thead', null, h('tr', null, ['Ngày nộp', 'Bài', 'Loại', 'Kết quả', ''].map((c) => h('th', { scope: 'col' }, c)))),
       h('tbody', null, hien.slice(0, soDong).map((b) => h('tr', null,
         h('td', null, luc(b.nopLuc), nhanHan(b)),
-        h('td', null, h('span', { class: 'ky-nang-nho ' + chuKyNang(b.loai) }, chuKyNang(b.loai)), ' ', tenBai(b)),
+        h('td', null, h('span', { class: 'ky-nang-nho ' + chuKyNang(b.loai) }, chuKyNang(b.loai)), ' ', tenBai(b), b.trenLop ? [' ', h('span', { class: 'chip' }, 'Trên lớp')] : null),
         h('td', { class: 'phu' }, loai(b)),
         h('td', null, ketQua(b)),
         h('td', { style: 'text-align:right' }, (b.loai === 'Bài tập' && !b.deId) || b.loai === 'Kỹ năng' ? null : h('a', { href: '#/ket-qua/' + encodeURIComponent(b.maBai) }, b.loai === 'Speaking' ? 'Nghe lại' : 'Xem lại')))))))

@@ -1085,3 +1085,24 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .lt-bai .bt-hinh { margin: 4px 0 16px; }
 @media (max-width: 640px) { .lt-bai { padding: 24px 18px; font-size: 16px; } .lt-bai > h1 { font-size: 26px; } }
 .lt-bai > h1:focus { outline: none; }
+
+/* Trang thầy · In-class writing (bài viết trên lớp) */
+.tl-luoi { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; align-items: start; }
+@media (max-width: 960px) { .tl-luoi { grid-template-columns: 1fr; } }
+.tl-cot { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.tl-chon { min-height: 44px; border: 1px solid var(--ke); border-radius: 12px; padding: 0 12px; background: var(--trang); width: 100%; }
+.tl-de { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--ke-2); }
+.tl-dan { border: 2px dashed var(--ke); border-radius: 14px; padding: 14px 16px; background: var(--nen-phu); display: flex; flex-direction: column; gap: 2px; cursor: pointer; text-align: center; }
+.tl-dan:hover, .tl-dan:focus, .tl-dan.keo { border-color: var(--cam); background: var(--cam-nhat); }
+.tl-anh { display: flex; flex-wrap: wrap; gap: 10px; }
+.tl-anh:empty { display: none; }
+.tl-anh figure { position: relative; margin: 0; border: 1px solid var(--ke); border-radius: 10px; overflow: hidden; background: var(--trang); }
+.tl-anh img { display: block; max-width: 100%; max-height: 260px; min-width: 80px; min-height: 60px; object-fit: contain; }
+.tl-xoa-anh { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border-radius: 999px; border: 0; background: rgba(20,20,20,.75); color: #fff; cursor: pointer; }
+.tl-o { width: 100%; border: 1px solid var(--ke); border-radius: 12px; padding: 10px 12px; background: var(--trang); resize: vertical; }
+.tl-bai { font-family: var(--f-bai); font-size: 16px; line-height: 1.7; min-height: 220px; }
+.tl-ds-em { display: flex; flex-direction: column; }
+.tl-em { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--ke-2); }
+.tl-em:first-child { border-top: 0; }
+.tl-em.mo-ra { background: var(--cam-nhat); margin: 0 -12px; padding: 8px 12px; border-radius: 10px; }
+.tl-hop-nhap { border-color: var(--cam); box-shadow: var(--bong); }
