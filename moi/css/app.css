@@ -1106,3 +1106,5 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .tl-em:first-child { border-top: 0; }
 .tl-em.mo-ra { background: var(--cam-nhat); margin: 0 -12px; padding: 8px 12px; border-radius: 10px; }
 .tl-hop-nhap { border-color: var(--cam); box-shadow: var(--bong); }
+.tl-nut-xoa { color: var(--sai); }
+.tl-nut-xoa:hover { border-color: var(--sai); color: var(--sai); background: var(--sai-nhat); }

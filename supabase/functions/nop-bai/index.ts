@@ -18,6 +18,7 @@
 //          de: [{ so, phan: 'Task 1' | 'Task 2', anh: [khóa R2 tai/anh/…], chu }], viet: { "<so>": bài } } → { ma_bai }
 //          Lưu như bài Writing chờ chấm, de_id trống, đề nằm ở tra_loi.trenLop. Có ma_bai (bài chưa chấm) thì sửa bài đó.
 //          Bài trên lớp không tính hạn, củi, chuỗi tuần; vẫn tính band Writing và lỗi.
+//          POST { hanh_dong: 'xoa_tren_lop', ma_bai } → { xoa: true }  (chỉ thầy, chỉ bài trên lớp; bài đã chấm cũng xóa được)
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
 import { chamCau, tuCham, chamTu, chamBai, demTuViet, tuToiThieu } from '../_shared/cham-bt.js';
@@ -404,6 +405,19 @@ Deno.serve(async (req) => {
       }).select('ma_bai').single();
       if (error) throw new Loi('Chưa lưu được bài. Thầy bấm Lưu lại nhé.', 500);
       return tra(req, { ma_bai: bn.ma_bai });
+    }
+
+    if (body.hanh_dong === 'xoa_tren_lop') {
+      if (!laThay) throw new Loi('Chỉ thầy xóa được bài trên lớp.', 403);
+      const maBai = String(body.ma_bai || '');
+      if (!/^[A-Za-z0-9_-]{1,60}$/.test(maBai)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: cuL } = await may.from('bai_nop').select('ma_bai, de_id, tl:tra_loi->trenLop').eq('ma_bai', maBai).limit(1);
+      const cu = cuL?.[0];
+      if (!cu) throw new Loi('Bài này đã được xóa rồi.', 404);
+      if (cu.de_id || !cu.tl) throw new Loi('Chỉ xóa được bài viết trên lớp.', 403); // bài học viên tự nộp không xóa ở đây
+      const { error } = await may.from('bai_nop').delete().eq('ma_bai', maBai);
+      if (error) throw new Loi('Chưa xóa được bài. Thầy thử lại nhé.', 500);
+      return tra(req, { xoa: true });
     }
 
     if (body.hanh_dong === 'nop') {
