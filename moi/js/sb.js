@@ -275,6 +275,8 @@ export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBa
 /* ---------- Thầy: bài viết trên lớp (nhập hộ em, chấm như homework) ---------- */
 /** Lưu bài trên lớp của một em → { ma_bai }. Có maBai (bài chưa chấm) thì sửa bài đó. */
 export const nopTrenLop = (d) => goiChamBai({ hanh_dong: 'nop_tren_lop', ...d });
+/** Xóa một bài trên lớp (chỉ thầy; máy chủ chỉ cho xóa bài trên lớp) */
+export const xoaTrenLop = (maBai) => goiChamBai({ hanh_dong: 'xoa_tren_lop', ma_bai: maBai });
 /** Bài trên lớp của một lớp (mới nhất trước): kèm số buổi và bài viết để sửa lại */
 export async function layBaiTrenLop(lop) {
   const ds = await chay(sb.from('bai_nop').select('ma_bai, ma_hs, ma_de, phan, ket_qua, trang_thai, diem, nop_luc, tl:tra_loi->trenLop, viet:tra_loi->viet')

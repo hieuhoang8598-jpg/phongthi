@@ -4,7 +4,7 @@
 // Bài lưu như bài Writing chờ chấm (đề nằm trong bài), chấm bằng màn chấm homework; band + lỗi vào hồ sơ em.
 // Không tính củi / chuỗi tuần / hạn nộp. Quyền nhập do máy chủ kiểm (Edge Function nop-bai, chỉ thầy).
 import { h, bao, hoi, cho, luc, tenGoi } from './giao-dien.js';
-import { layBaiTrenLop, nopTrenLop, taiFileDe, linkFileThay } from './sb.js';
+import { layBaiTrenLop, nopTrenLop, xoaTrenLop, taiFileDe, linkFileThay } from './sb.js';
 import { tenNgay, homNay } from './thay-lop.js';
 
 const PHAN = ['Task 1', 'Task 2'];
@@ -183,12 +183,32 @@ function theHocVien(hsLop) {
           : h('span', { class: 'chip do' }, 'Chờ chấm · ' + b.ket_qua);
       return h('div', { class: 'tl-em' + (dangMo ? ' mo-ra' : '') },
         h('span', { style: 'flex:1;min-width:0' }, h('b', null, x.ho_ten), ' ', tt),
+        b ? h('button', { type: 'button', class: 'nut tl-nut-xoa', style: 'min-height:36px', 'aria-label': 'Xóa bài của ' + x.ho_ten, onclick: () => xoaBai(b, x) }, 'Xóa') : null,
         b && b.trang_thai === 'Đã chấm'
           ? h('a', { class: 'nut', href: '#/thay/cham/' + encodeURIComponent(b.ma_bai), style: 'min-height:36px' }, 'Xem / sửa')
           : [b ? h('a', { class: 'nut', href: '#/thay/cham/' + encodeURIComponent(b.ma_bai), style: 'min-height:36px' }, 'Chấm') : null,
             h('button', { type: 'button', class: 'nut' + (b ? '' : ' chinh'), style: 'min-height:36px', 'aria-expanded': String(dangMo), onclick: () => { S.em = dangMo ? null : x.ma_hs; ve(); } }, b ? 'Sửa bài' : 'Nhập bài')]);
     })) : h('p', { class: 'trong' }, 'Lớp chưa có học viên đang học.'),
     choCham.length ? h('a', { class: 'nut chinh', href: '#/thay/cham/' + encodeURIComponent(choCham[0].ma_bai), style: 'align-self:flex-start' }, 'Chấm ' + choCham.length + ' bài chờ chấm của buổi này') : null);
+}
+
+/* ---------- Xóa bài một em ---------- */
+async function xoaBai(b, x) {
+  const daCham = b.trang_thai === 'Đã chấm';
+  const ok = await hoi({ tieuDe: 'Xóa bài của ' + x.ho_ten + '?',
+    noiDung: 'Bài buổi ' + S.so + (daCham ? ' đã chấm (' + (b.diem || 'có điểm') + '). Xóa thì band, phần chữa và lỗi của bài này mất khỏi hồ sơ em, học viên cũng không xem lại được.' : ' chưa chấm.') + ' Không khôi phục được.',
+    co: 'Xóa bài' });
+  if (!ok) return;
+  cho(true, 'Đang xóa…');
+  try {
+    await xoaTrenLop(b.ma_bai);
+    try { localStorage.removeItem('plb:cham:' + b.ma_bai); } catch (e) { }
+    S.bai = S.bai.filter((y) => y.ma_bai !== b.ma_bai);
+    if (S.em === x.ma_hs) { S.em = null; S.tam = null; }
+    bao('Đã xóa bài của ' + tenGoi(x.ho_ten) + '.', 3);
+    ve();
+  } catch (e) { bao(e.message, 8); }
+  finally { cho(false); }
 }
 
 /* ---------- Nhập bài một em ---------- */
@@ -248,6 +268,7 @@ function moNhap(maHS) {
     khoi,
     h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' },
       h('button', { type: 'button', class: 'nut chinh', onclick: () => luu(true) }, 'Lưu & chấm ngay'),
-      h('button', { type: 'button', class: 'nut', onclick: () => luu(false) }, 'Lưu, nhập em tiếp theo'))));
+      h('button', { type: 'button', class: 'nut', onclick: () => luu(false) }, 'Lưu, nhập em tiếp theo'),
+      cu ? h('button', { type: 'button', class: 'nut tl-nut-xoa', style: 'margin-left:auto', onclick: () => xoaBai(cu, x) }, 'Xóa bài') : null)));
   o.scrollIntoView({ block: 'nearest' });
 }
