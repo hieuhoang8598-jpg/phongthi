@@ -11,6 +11,7 @@ import { oNoiDung, moSuaNoiDung, baiChuaGan, daiLoTrinh } from './thay-lo-trinh.
 import { ganBai, gon } from './lo-trinh.js';
 import { veHomework } from './thay-homework.js';
 import { vePractice, veExtraLop } from './thay-luyen-them.js';
+import { veTrenLop } from './thay-tren-lop.js';
 import { oAnh } from './avatar.js';
 
 export const TRANG_THAI = [
@@ -88,12 +89,13 @@ export async function veLopThay(noi, maLop, ngayGoc) {
   if (ngayGoc === 'homework') return veHomework(noi, L.lop, dauLop('homework'));
   if (ngayGoc === 'practice') return vePractice(noi, L.lop, dauLop('practice'));
   if (ngayGoc === 'extra') return veExtraLop(noi, L.lop, dauLop('extra'));
+  if (ngayGoc === 'tren-lop') return veTrenLop(noi, { lop: L.lop, buoi: L.buoi, nd: L.nd, hs: L.hs }, dauLop('tren-lop'));
   if (ngayGoc) return veDiemDanh(noi, ngayGoc);
   veLich(noi);
 }
 
-/** Đầu trang của lớp: tên lớp, chọn lớp, các tab Lịch học · Homework · Practice test · Extra practice. tab: '' | 'homework' | 'practice' | 'extra' */
-const TAB_LOP = [['', 'Lịch học'], ['homework', 'Homework'], ['practice', 'Practice test'], ['extra', 'Extra practice']];
+/** Đầu trang của lớp: tên lớp, chọn lớp, các tab Lịch học · Homework · In-class writing · Practice test · Extra practice. tab: '' | 'homework' | 'tren-lop' | 'practice' | 'extra' */
+const TAB_LOP = [['', 'Lịch học'], ['homework', 'Homework'], ['tren-lop', 'In-class writing'], ['practice', 'Practice test'], ['extra', 'Extra practice']];
 function dauLop(tab = '') {
   const { lop } = L, n = L.hs.filter((x) => x.lop === lop.ma).length, duoi = tab ? '/' + tab : '', goc = '#/thay/lop/' + encodeURIComponent(lop.ma);
   return [h('div', { style: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px' },

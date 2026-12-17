@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe, linkAnhLop } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
@@ -102,7 +102,7 @@ function veDanhSach(noi) {
     h('span', { class: 'ky-nang ' + (b.loai === 'Writing' ? 'W' : 'S'), 'aria-hidden': 'true' }, b.loai === 'Writing' ? 'W' : 'S'),
     h('span', { style: 'flex:1;min-width:0' },
       h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
-      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
+      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
     h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
       localStorage.getItem(khoaNhap(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
@@ -114,6 +114,11 @@ function veDanhSach(noi) {
 }
 
 /* ================= Màn chấm ================= */
+/** Nút ← của màn chấm: bài trên lớp về tab In-class writing của lớp, bài khác về Marking */
+function veLaiCham(b = C && C.b) {
+  const trenLop = C && C.dl && C.dl.tren_lop;
+  return trenLop && b && b.lop ? '#/thay/lop/' + encodeURIComponent(b.lop) + '/tren-lop' : '#/thay/cho-cham';
+}
 function luuNhapCham() {
   if (!C || C.daTra || C.cu) return; // bài web cũ tự lưu nháp riêng
   try { localStorage.setItem(khoaNhap(C.maBai), JSON.stringify(layDuLieu())); } catch (e) { }
@@ -124,10 +129,10 @@ async function moCham(maBai) {
   let dl, goiY = {};
   try {
     dl = await xemBaiThay(maBai);
-    goiY = (await layGoiY(dl.de_id).catch(() => ({ goi_y: {} }))).goi_y || {};
+    goiY = dl.de_id ? (await layGoiY(dl.de_id).catch(() => ({ goi_y: {} }))).goi_y || {} : {};
   } catch (e) { cho(false); bao(e.message, 6); location.hash = '#/thay/cho-cham'; return; }
   cho(false);
-  if (!T.ds.length) try { T.ds = await layBaiCham(); } catch (e) { }
+  if (!T.ds.some((x) => x.ma_bai === maBai)) try { T.ds = await layBaiCham(); } catch (e) { } // bài vừa nhập trên lớp chưa có trong danh sách
   const b = T.ds.find((x) => x.ma_bai === maBai) || {};
   if (dl.cu || !dl.de) return veChamCu(maBai, dl, b); // bài nộp từ web cũ: bài nằm trên Drive
   let nhap = null; try { nhap = JSON.parse(localStorage.getItem(khoaNhap(maBai)) || 'null'); } catch (e) { }
@@ -158,10 +163,10 @@ function veCham() {
   })) : null;
   T.goc.replaceChildren(h('div', { class: 'thi man-cham' },
     h('header', { class: 'thi-tren' },
-      h('a', { href: '#/thay/cho-cham', class: 'thi-lui', 'aria-label': 'Về danh sách chờ chấm (bài chấm dở được lưu)' }, '←'),
+      h('a', { href: veLaiCham(), class: 'thi-lui', 'aria-label': dl.tren_lop ? 'Về bài viết trên lớp (bài chấm dở được lưu)' : 'Về danh sách chờ chấm (bài chấm dở được lưu)' }, '←'),
       h('div', { style: 'flex:1;min-width:200px;line-height:1.25' },
         h('div', { class: 'so', style: 'font-size:20px;font-weight:800' }, (b.ho_ten || '') + ' · ' + (dl.de.maKho || '') + ' · ' + (dl.de.ten || dl.de.tenKho || '')),
-        h('div', { style: 'font-size:13px;color:#D8CCC2' }, dl.loai + ' · ' + dl.phan + ' · ' + dl.ket_qua + ' · nộp ' + luc(new Date(dl.nop_luc)) + (dl.trang_thai === 'Đã chấm' ? ' · đã trả bài, sửa lại được' : ''))),
+        h('div', { style: 'font-size:13px;color:#D8CCC2' }, dl.loai + ' · ' + dl.phan + ' · ' + dl.ket_qua + (dl.tren_lop ? ' · thầy nhập ' : ' · nộp ') + luc(new Date(dl.nop_luc)) + (dl.trang_thai === 'Đã chấm' ? ' · đã trả bài, sửa lại được' : ''))),
       h('span', { id: 'cham-luu', style: 'font-size:12px;color:#D8CCC2' }, '')),
     h('div', { class: 'thi-cong' }, tabs,
       C.laW ? h('span', { class: 'chip-de-xuat' }, '✎ Chế độ đề xuất') : null,
@@ -236,7 +241,11 @@ function hienNutNx() {
 function veNoiDungDe(de, khoi) {
   return khoi.map((k) => {
     if (k.k === 'p') return h('p', null, (k.r || []).map((y) => y.t).join(''));
-    if (k.k === 'img' && k.r2) { const img = h('img', { alt: 'Hình trong đề', style: 'max-width:100%' }); linkNghe(de.id, k.r2).then((u) => { img.src = u; }).catch(() => { }); return img; }
+    if (k.k === 'img' && k.r2) {
+      const img = h('img', { alt: 'Hình trong đề', style: 'max-width:100%' });
+      (de.maBaiLop ? linkAnhLop(de.maBaiLop, [k.r2]).then((l) => l[k.r2]) : linkNghe(de.id, k.r2)).then((u) => { if (u) img.src = u; }).catch(() => { });
+      return img;
+    }
     return null;
   });
 }
@@ -402,10 +411,11 @@ async function tra() {
     C.daTra = true;
     try { localStorage.removeItem(khoaNhap(C.maBai)); } catch (e) { }
     bao('Đã trả bài cho ' + (C.b.ho_ten || 'học viên') + '.', 4);
-    const maXong = C.maBai;
+    const maXong = C.maBai, bXong = C.b, trenLop = !!dl.tren_lop;
     T.ds = await layBaiCham().catch(() => T.ds);
-    const tiep = T.ds.filter((b) => b.trang_thai !== 'Đã chấm' && b.ma_bai !== maXong).slice(-1)[0]; // bài nộp sớm nhất
-    location.hash = tiep ? '#/thay/cham/' + encodeURIComponent(tiep.ma_bai) : '#/thay/cho-cham';
+    // bài trên lớp: chấm tiếp các em cùng buổi, hết thì về trang In-class writing của lớp
+    const tiep = T.ds.filter((b) => b.trang_thai !== 'Đã chấm' && b.ma_bai !== maXong && (!trenLop || (b.tl && b.lop === bXong.lop && b.ma_de === bXong.ma_de))).slice(-1)[0]; // bài nộp sớm nhất
+    location.hash = tiep ? '#/thay/cham/' + encodeURIComponent(tiep.ma_bai) : trenLop ? veLaiCham(bXong) : '#/thay/cho-cham';
   } catch (e) { bao(e.message, 8); }
   finally { cho(false); }
 }

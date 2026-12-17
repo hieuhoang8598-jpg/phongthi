@@ -124,13 +124,14 @@ export async function layDe() {
 
 export async function layBaiNop() {
   const doc = (cot) => chay(sb.from('bai_nop').select(cot).order('nop_luc', { ascending: false }));
-  const cot = 'ma_bai, ma_de, de_id, loai, phan, khoa, ket_qua, diem, trang_thai, nop_luc, cham_luc, da_xem, dang_cau';
+  const cot = 'ma_bai, ma_de, de_id, loai, phan, khoa, ket_qua, diem, trang_thai, nop_luc, cham_luc, da_xem, dang_cau, tl:tra_loi->trenLop->so';
   const ds = await doc(cot + ', han, loi:chi_tiet_diem->loi').catch(() => doc(cot + ', han')).catch(() => doc(cot)); // chưa chạy SQL hạn bài: đọc như cũ
   return ds.map((b) => ({
     maBai: b.ma_bai, maDe: b.ma_de, deId: b.de_id, loai: b.loai, phan: b.phan, khoa: b.khoa, ketQua: b.ket_qua,
     diem: b.diem, trangThai: b.trang_thai, nopLuc: new Date(b.nop_luc), chamLuc: b.cham_luc ? new Date(b.cham_luc) : null,
     daXem: b.da_xem, dangCau: b.dang_cau || null, han: b.han ? new Date(b.han) : null,
     loiViet: b.trang_thai === 'Đã chấm' && b.loi && typeof b.loi === 'object' ? b.loi : null,
+    trenLop: b.tl != null ? Number(b.tl) || true : null, // bài viết trên lớp: số buổi
   }));
 }
 /** Hạn bài về nhà của một lớp (trống = lớp của em đang đăng nhập) → { [de_id]: { han, moLuc, buoi, suaTay, ma } }. Chưa chạy SQL hoặc lỗi → {} (web chạy như chưa có hạn). */
@@ -263,7 +264,7 @@ export async function dangNhapGoogle() {
 /** Bài Writing / Speaking (thầy xem tất cả) + tên học viên */
 export async function layBaiCham() {
   const [bai, hs] = await Promise.all([
-    (() => { const cot = 'ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc', doc = (c) => chay(sb.from('bai_nop').select(c).in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300));
+    (() => { const cot = 'ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc, tl:tra_loi->trenLop->so', doc = (c) => chay(sb.from('bai_nop').select(c).in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300));
       return doc(cot + ', han').catch(() => doc(cot)); })(),
     chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop')),
   ]);
@@ -271,6 +272,26 @@ export async function layBaiCham() {
   return bai.map((b) => ({ ...b, ho_ten: (ten[b.ma_hs] || {}).ho_ten || b.ma_hs }));
 }
 export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
+/* ---------- Thầy: bài viết trên lớp (nhập hộ em, chấm như homework) ---------- */
+/** Lưu bài trên lớp của một em → { ma_bai }. Có maBai (bài chưa chấm) thì sửa bài đó. */
+export const nopTrenLop = (d) => goiChamBai({ hanh_dong: 'nop_tren_lop', ...d });
+/** Bài trên lớp của một lớp (mới nhất trước): kèm số buổi và bài viết để sửa lại */
+export async function layBaiTrenLop(lop) {
+  const ds = await chay(sb.from('bai_nop').select('ma_bai, ma_hs, ma_de, phan, ket_qua, trang_thai, diem, nop_luc, tl:tra_loi->trenLop, viet:tra_loi->viet')
+    .eq('lop', lop).eq('loai', 'Writing').is('de_id', null).not('tra_loi->trenLop', 'is', null).order('nop_luc', { ascending: false }).limit(1000));
+  return ds.filter((b) => b.tl && b.tl.so);
+}
+/** Link xem ảnh đề của bài trên lớp (học viên chủ bài hoặc thầy) → { khóa: url } */
+export async function linkAnhLop(maBai, dsKhoa) {
+  if (!dsKhoa.length) return {};
+  let r;
+  try {
+    r = await fetch(R2_URL + '/ky-lop', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ ma_bai: maBai, khoa: dsKhoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Chưa mở được ảnh đề. Em thử lại nhé.');
+  return j.links || {};
+}
 export const layGoiY = (deId) => goiChamBai({ hanh_dong: 'goi_y', de_id: deId });
 export async function traBai(maBai, thay) {
   return chay(sb.from('bai_nop').update(thay).eq('ma_bai', maBai).select('ma_bai'));

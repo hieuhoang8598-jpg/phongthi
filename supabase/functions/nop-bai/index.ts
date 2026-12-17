@@ -14,6 +14,10 @@
 //          → giống 'xem' (điểm + từng câu đúng sai, giải thích)
 // Từ vựng: POST { hanh_dong: 'kiem_tu', de_id, n, kieu (1 Nghĩa · 2 Ví dụ · 3 Điền từ), tra_loi, luot, on_lai } → { kq, so }
 //          POST { hanh_dong: 'xong_kt', de_id, luot } → { dung, tong, luc }
+// Bài viết trên lớp (chỉ thầy nhập hộ em, 17/12/2026): POST { hanh_dong: 'nop_tren_lop', ma_hs, ma_bai?, buoi: { so, ngay, ma, ten },
+//          de: [{ so, phan: 'Task 1' | 'Task 2', anh: [khóa R2 tai/anh/…], chu }], viet: { "<so>": bài } } → { ma_bai }
+//          Lưu như bài Writing chờ chấm, de_id trống, đề nằm ở tra_loi.trenLop. Có ma_bai (bài chưa chấm) thì sửa bài đó.
+//          Bài trên lớp không tính hạn, củi, chuỗi tuần; vẫn tính band Writing và lỗi.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { ketQuaNL_, phamViNL_, tenPhamVi_ } from '../_shared/cham-nl.js';
 import { chamCau, tuCham, chamTu, chamBai, demTuViet, tuToiThieu } from '../_shared/cham-bt.js';
@@ -41,6 +45,11 @@ const ngayVN = (them = 0) => new Date(Date.now() + 7 * 3600e3 + them * 864e5).to
 const LA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Sổ câu sai: sau lần ôn đúng thứ 1 → 3 ngày, thứ 2 → 7 ngày, thứ 3 → rời sổ */
 const LUI_ON = [1, 3, 7];
+
+/** Bài viết trên lớp */
+const KHOA_MA: Record<string, string> = { 'Nhóm lửa': 'NL', 'Thắp lửa': 'TL', 'Bùng cháy': 'BC' };
+const KHOA_ANH_DE = /^tai\/anh\/\d{4}-\d{2}\/[0-9a-f-]{36}\.(png|jpg|webp|gif|bmp)$/;
+const demTu = (chu: string) => (chu.match(/[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu) || []).length;
 
 const phutGiay = (s: number) => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'; };
 
@@ -341,6 +350,62 @@ Deno.serve(async (req) => {
       return tra(req, { ma_bai: bn.ma_bai, nop_luc: bn.nop_luc });
     }
 
+    if (body.hanh_dong === 'nop_tren_lop') {
+      if (!laThay) throw new Loi('Chỉ thầy nhập được bài trên lớp.', 403);
+      const maHS = String(body.ma_hs || '');
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(maHS)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: hsL } = await may.from('hoc_sinh').select('ma_hs, lop, khoa').eq('ma_hs', maHS).limit(1);
+      const em = hsL?.[0];
+      if (!em) throw new Loi('Không tìm thấy học viên này.', 404);
+      const b = body.buoi && typeof body.buoi === 'object' ? body.buoi : {};
+      const so = Math.round(Number(b.so));
+      if (!(so >= 1 && so <= 300)) throw new Loi('Thầy chọn buổi học trước nhé.');
+      const maBuoi = /^[LRWSGPV]\d{2}$/.test(String(b.ma || '')) ? String(b.ma) : '';
+      const ngay = /^\d{4}-\d{2}-\d{2}$/.test(String(b.ngay || '')) ? String(b.ngay) : '';
+      const tenBuoi = String(b.ten || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const dsVao = Array.isArray(body.de) ? body.de.slice(0, 2) : [];
+      const PHAN = ['Task 1', 'Task 2'];
+      if (!dsVao.length || dsVao.some((x: any) => !PHAN.includes(x?.phan)) || new Set(dsVao.map((x: any) => x.phan)).size !== dsVao.length) throw new Loi('Thầy chọn Task 1, Task 2 hoặc cả hai nhé.');
+      const tatCaAnh: string[] = [];
+      const dsDe = dsVao.map((x: any, i: number) => {
+        const anh = (Array.isArray(x.anh) ? x.anh : []).map(String).slice(0, 6);
+        if (!anh.every((k: string) => KHOA_ANH_DE.test(k))) throw new Loi('Ảnh đề không hợp lệ, thầy dán lại ảnh nhé.');
+        tatCaAnh.push(...anh);
+        const chu = String(x.chu || '').slice(0, 5000);
+        const noiDung = [
+          ...chu.split(/\n+/).map((t) => t.trim()).filter(Boolean).map((t) => ({ k: 'p', r: [{ t }] })),
+          ...anh.map((r2: string) => ({ k: 'img', r2 })),
+        ];
+        return { so: i + 1, phan: x.phan, noiDung };
+      });
+      const vietVao = body.viet && typeof body.viet === 'object' ? body.viet : {};
+      let tong = 0;
+      const viet = dsDe.map((x: any) => {
+        const chu = String(vietVao[x.so] || '').slice(0, 20000);
+        const tu = demTu(chu); tong += tu;
+        return { so: x.so, phan: x.phan, chu, tu };
+      });
+      if (!viet.some((v: any) => v.tu > 0)) throw new Loi('Bài viết còn trống, thầy dán bài của em vào trước nhé.');
+      const maDe = (KHOA_MA[em.khoa] || 'CL') + '-' + (maBuoi || 'B' + String(so).padStart(2, '0')) + '-CL';
+      const traLoi = { viet, trenLop: { so, ngay, ma: maBuoi, ten: tenBuoi, anh: tatCaAnh, de: dsDe } };
+      const dong = { ma_de: maDe, loai: 'Writing', phan: dsDe.map((x: any) => x.phan).join(' + '),
+        ket_qua: viet.map((v: any) => (dsDe.length > 1 ? v.phan + ': ' : '') + v.tu + ' từ').join(' · '), tra_loi: traLoi };
+      if (body.ma_bai) { // sửa bài đã nhập, khi thầy chưa trả bài
+        const { data: cuL } = await may.from('bai_nop').select('ma_bai, ma_hs, trang_thai, tl:tra_loi->trenLop').eq('ma_bai', String(body.ma_bai)).limit(1);
+        const cu = cuL?.[0];
+        if (!cu || !cu.tl || cu.ma_hs !== maHS) throw new Loi('Không tìm thấy bài này.', 404);
+        if (cu.trang_thai === 'Đã chấm') throw new Loi('Bài này đã trả cho em, thầy sửa trong màn chấm nhé.', 409);
+        const { error } = await may.from('bai_nop').update(dong).eq('ma_bai', cu.ma_bai);
+        if (error) throw new Loi('Chưa lưu được bài. Thầy bấm Lưu lại nhé.', 500);
+        return tra(req, { ma_bai: cu.ma_bai });
+      }
+      const { data: bn, error } = await may.from('bai_nop').insert({
+        ...dong, ma_hs: maHS, lop: em.lop, khoa: em.khoa, de_id: null, giay_lam: null, trang_thai: 'Chưa chấm',
+      }).select('ma_bai').single();
+      if (error) throw new Loi('Chưa lưu được bài. Thầy bấm Lưu lại nhé.', 500);
+      return tra(req, { ma_bai: bn.ma_bai });
+    }
+
     if (body.hanh_dong === 'nop') {
       if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
       const de = await layDeGoc(body.de_id, true);
@@ -365,6 +430,17 @@ Deno.serve(async (req) => {
       const { data: bnDs } = await q;
       const bn = bnDs?.[0];
       if (!bn) throw new Loi('Không tìm thấy bài này.', 404);
+      const tl = bn.loai === 'Writing' && !bn.de_id && bn.tra_loi?.trenLop;
+      if (tl) { // bài viết trên lớp: đề nằm trong bài
+        const daCham = bn.trang_thai === 'Đã chấm';
+        const de = { id: null, maBaiLop: bn.ma_bai, maKho: bn.ma_de, loai: 'Writing',
+          ten: 'Bài viết trên lớp · Buổi ' + tl.so + (tl.ten ? ' · ' + tl.ten : ''), trenLop: { so: tl.so, ngay: tl.ngay, ten: tl.ten }, de: tl.de || [] };
+        const ra: any = { ma_bai: bn.ma_bai, de_id: null, loai: bn.loai, phan: bn.phan, ket_qua: bn.ket_qua, nop_luc: bn.nop_luc,
+          giay_lam: bn.giay_lam, trang_thai: bn.trang_thai, tren_lop: true, de, bai: bn.tra_loi };
+        if (daCham || laThay) { ra.diem = bn.diem; ra.nhan_xet = bn.nhan_xet; ra.chi_tiet_diem = bn.chi_tiet_diem; ra.cham_luc = bn.cham_luc; }
+        else ra.bai = { viet: (bn.tra_loi.viet || []).map((v: any) => ({ so: v.so, phan: v.phan, chu: v.chu, tu: v.tu })), trenLop: tl };
+        return tra(req, ra);
+      }
       if (!bn.de_id || ((bn.loai === 'Writing' || bn.loai === 'Speaking') && !bn.tra_loi)) { // bài chuyển từ web cũ
         const daCham = bn.trang_thai === 'Đã chấm';
         return tra(req, { cu: true, ma_bai: bn.ma_bai, loai: bn.loai, ma_de: bn.ma_de, phan: bn.phan, ket_qua: bn.ket_qua, nop_luc: bn.nop_luc,

@@ -1,7 +1,7 @@
 // Bài Writing / Speaking đã nộp: chờ chấm → hiện bài đã nộp; đã chấm → điểm từng tiêu chí, phần chữa, nhận xét.
 // Phần chữa / nhận xét là HTML thầy soạn: chỉ giữ thẻ an toàn trước khi hiện.
 import { h, luc } from './giao-dien.js';
-import { linkGhiAm } from './sb.js';
+import { linkGhiAm, linkAnhLop } from './sb.js';
 import { ganNhan, laMaLoi, congLoi, xepLoi } from './loi-viet.js';
 
 const THE_DUOC = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'INS', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'H3', 'H4', 'BLOCKQUOTE']);
@@ -33,6 +33,27 @@ function theDiem(ten, band, tieuChi) {
     (tieuChi || []).length ? h('div', { class: 'tieu-chi' }, tieuChi.map((t) => [h('span', null, t.ten), h('b', null, t.diem)])) : null);
 }
 
+/** Đề của bài viết trên lớp (ảnh thầy dán + chữ), mở / gập được */
+function deTrenLop(maBai, x) {
+  const khoi = x.noiDung || [];
+  if (!khoi.length) return null;
+  const anh = {};
+  const than = khoi.map((k) => {
+    if (k.k === 'p') return h('p', { style: 'margin:0 0 8px' }, (k.r || []).map((y) => y.t).join(''));
+    if (k.k === 'img' && k.r2) { const img = h('img', { alt: 'Ảnh đề bài', style: 'max-width:100%;border-radius:8px;display:block;margin:0 0 8px' }); anh[k.r2] = img; return img; }
+    return null;
+  });
+  const d = h('details', { class: 'de-goc' }, h('summary', null, 'Xem đề bài'), h('div', { style: 'padding-top:8px' }, than));
+  let da = false;
+  d.addEventListener('toggle', () => {
+    if (!d.open || da || !Object.keys(anh).length) return;
+    da = true;
+    linkAnhLop(maBai, Object.keys(anh)).then((l) => Object.entries(l).forEach(([k, u]) => { if (anh[k]) anh[k].src = u; }))
+      .catch((e) => { da = false; d.append(h('p', { class: 'loi' }, e.message)); });
+  });
+  return d;
+}
+
 export function veKetQuaWS(S, dl, goc, cuiMoi) {
   const daCham = dl.trang_thai === 'Đã chấm', ct = dl.chi_tiet_diem || {};
   const laW = dl.loai === 'Writing', de = dl.de || {}, dsDe = de.de || [];
@@ -44,7 +65,7 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
     h('div', { style: 'flex:1;min-width:220px' },
       h('p', { class: 'nhan-nho', style: 'margin:0;color:' + (daCham ? '#FFB3CF' : mau) }, dl.loai + ' · ' + (dl.phan || '') + ' · ' + (daCham ? 'đã chấm' + (dl.cham_luc ? ' ' + luc(new Date(dl.cham_luc)) : '') : 'đã nộp ' + luc(new Date(dl.nop_luc)))),
       h('h1', null, (de.maKho || '') + ' · ' + (de.ten || de.tenKho || '')),
-      h('p', { class: 'phu', style: 'margin:6px 0 0;color:inherit;opacity:.8' }, dl.ket_qua + ' · làm trong ' + thoiGian(dl.giay_lam), cuiMoi ? h('b', { style: 'color:var(--cam);margin-left:8px' }, '+' + cuiMoi + ' củi') : null)),
+      h('p', { class: 'phu', style: 'margin:6px 0 0;color:inherit;opacity:.8' }, dl.ket_qua + (dl.tren_lop ? ' · bài viết trên lớp, thầy nhập' + (de.trenLop && de.trenLop.ngay ? ' · ' + de.trenLop.ngay.split('-').reverse().join('/') : '') : ' · làm trong ' + thoiGian(dl.giay_lam)), cuiMoi ? h('b', { style: 'color:var(--cam);margin-left:8px' }, '+' + cuiMoi + ' củi') : null)),
     daCham
       ? h('div', { style: 'text-align:right' }, h('div', { style: 'font-size:13px;opacity:.8' }, String(dl.diem).includes('/') ? 'Điểm' : 'Band ' + dl.loai), h('div', { class: 'so', style: 'font-size:72px;line-height:.9' }, dl.diem || ct.band || '—'))
       : h('div', { class: 'cho-cham' }, h('b', null, 'Thầy đang chấm'), h('span', null, 'Chấm xong, điểm và phần chữa hiện ở đây.')));
@@ -81,6 +102,7 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
       const nx = daCham && Array.isArray(v.nx) && v.nx.length ? h('ol', { class: 'ds-nx' }, v.nx.map((n) => h('li', { id: 'nx-' + v.so + '-' + n.id }, htmlAnToan(n.html)))) : null;
       trai.append(h('section', { class: 'the-diem' },
         h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap' }, h('b', null, 'Đề ' + v.so + ' · ' + (v.phan || x.phan || '') + (x.tieuDe ? ': ' + x.tieuDe : '')), h('span', { class: 'phu' }, v.tu + ' từ')),
+        de.maBaiLop ? deTrenLop(de.maBaiLop, x) : null,
         daCham && v.chua ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, h('del', null, 'gạch đỏ'), ' = phần của em thầy bỏ · ', h('ins', null, 'chữ xanh'), ' = thầy sửa', bai.querySelector('[data-nhan]') ? ' · nhãn nhỏ cạnh chỗ sửa = loại lỗi' : '') : null,
         bai, nx));
     });

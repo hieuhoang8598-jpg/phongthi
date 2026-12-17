@@ -28,6 +28,7 @@ export function tinhLua(baiNop, luyen = [], bayGio = new Date()) {
   baiNop.forEach((b) => { if (b.loai === 'Bài tập' && b.deId && !(lanDau[b.deId] && lanDau[b.deId].nopLuc <= b.nopLuc)) lanDau[b.deId] = b; });
   baiNop.forEach((b) => {
     if (b.loai === 'Bài tập' && b.deId && lanDau[b.deId] !== b) return;
+    if (b.trenLop) return; // bài viết trên lớp thầy nhập hộ: không tính củi / chuỗi tuần
     cui += cuiBai(b);
     const t = maTuan(b.nopLuc);
     theoTuan.set(t, (theoTuan.get(t) || 0) + 1);
