@@ -69,6 +69,8 @@ export function bangHoc(hs, dg, khoa, D, tc = {}) {
 
 /* ---------- Hai khu vực điểm ---------- */
 const CHU = { Listening: 'L', Reading: 'R', Writing: 'W', Speaking: 'S' };
+/** Band từng Task của một bài Writing đã chấm. Bài lẻ chấm ở web cũ không có điểm từng đề: lấy band cả bài. Bài viết ngắn (5.5/8) không có band → bỏ. */
+const taskCua = (b) => (b.ctDe.length ? b.ctDe : /^Task [12]$/.test(b.phan || '') ? [{ phan: b.phan, band: b.diem }] : []);
 /** Writing chia Task 1 / Task 2: trung bình 5 bài gần nhất của từng Task. ds: [{ de: [{ phan, band }], ngay }] mới nhất trước */
 function chiaTask(ds) {
   const tb = (task) => diemGan(ds.flatMap((b) => b.de.filter((d) => d.phan === task).map((d) => ({ v: soBand(d.band), ngay: b.ngay }))));
@@ -85,12 +87,13 @@ const khuVuc = (id, ten, phu, than, dam) => h('section', { class: 'bh-the' + (da
 const dangNen = (ht) => { const d = ht.doan[ht.dangO]; return !!(d && d.nen); };
 
 function oPractice(D) {
-  const hong = D.lt && D.lt.loi, ds = hong || !D.lt ? [] : D.lt.tatCa.filter(laFullTest);
+  const hong = D.lt && D.lt.loi, tatCa = hong || !D.lt ? [] : D.lt.tatCa, ds = tatCa.filter(laFullTest);
   return khuVuc('h-ps', 'Practice scores', 'Full test làm ở nhà, trung bình ' + SO_DIEM + ' bài gần nhất',
     hangDiem(Object.keys(CHU).map((k) => {
       const cua = ds.filter((b) => b.loai === k), cho = cua.filter((b) => laWS(b) && b.trangThai !== 'Đã chấm').length;
-      return [k, diemGan(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ v: soBand(b.diem), ngay: ngayMay(b.nopLuc) }))), hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : '',
-        k === 'Writing' ? chiaTask(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ de: b.ctDe, ngay: ngayMay(b.nopLuc) }))) : null];
+      return [k, diemGan(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ v: soBand(b.diem), ngay: ngayMay(b.nopLuc) }))), hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : 'chưa có full test',
+        // điểm từng Task tính mọi bài Writing làm ở nhà, kể cả bài chỉ có một Task (thầy chốt 19/12/2026); số lớn chỉ tính full test
+        k === 'Writing' ? chiaTask(tatCa.filter((b) => b.loai === k && b.trangThai === 'Đã chấm').map((b) => ({ de: taskCua(b), ngay: ngayMay(b.nopLuc) }))) : null];
     })));
 }
 
