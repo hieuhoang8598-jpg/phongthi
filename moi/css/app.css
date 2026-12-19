@@ -1164,3 +1164,18 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
   .bh-diem li { padding: 4px 2px; }
   .bh-diem b { font-size: 34px; }
 }
+
+/* Xuất PDF hồ sơ học viên (Trang thầy): A4 dọc, thu nhỏ để giữ bố trí 2 cột như màn máy tính */
+.bh-dau-in { display: none; }
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  body:has(.bh-trang) { background: #fff; zoom: .6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(.bh-trang) .thanh-thay, .bh-trang .bh-khong-in, .bh-trang button, .bh-trang details, .bh-trang a.nut, .bh-trang .bh-cc a, .bh-trang .bh-the > p > a, body:has(.bh-trang) .hop-nen, body:has(.bh-trang) .bao { display: none !important; }
+  body:has(.bh-trang) #noi-dung { padding: 0 !important; max-width: none; }
+  .bh-dau-in { display: flex; justify-content: space-between; align-items: center; font-size: 16px; color: var(--chu-phu); }
+  .bh-dau-in img { height: 60px; width: auto; }
+  .bh-trang a { color: inherit; text-decoration: none; }
+  .bh-trang .bh-the, .bh-trang .bang tr { break-inside: avoid; }
+  .bh-trang h2 { break-after: avoid; }
+  .bh-trang .bh-hai { grid-template-columns: 1fr 1fr; }
+}

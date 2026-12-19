@@ -165,7 +165,7 @@ function theLop(ds, hs, laThay) {
       h('td', null, b.phan, mo(b.ketQua)),
       h('td', null, b.daCham ? [moBai({ loai: 'Writing', maBai: b.maBai }, hs, laThay, b.diem || 'Xem bài'),
         (b.ct.de || []).map((d) => mo([(b.ct.de.length > 1 ? d.phan + ' ' + (d.band || '') : ''), ...(d.tieuChi || []).map((t) => (TAT_TC[t.ten] || t.ten) + ' ' + t.diem)].filter(Boolean).join(' · ')))]
-        : laThay ? h('a', { class: 'nut nho chinh', href: '#/thay/cham/' + encodeURIComponent(b.maBai) }, 'Chấm') : chip('do', 'Chờ chấm')))), 'bài'), link);
+        : [chip('do', 'Chờ chấm'), laThay ? [' ', h('a', { class: 'nut nho chinh', href: '#/thay/cham/' + encodeURIComponent(b.maBai) }, 'Chấm')] : null]))), 'bài'), link);
 }
 
 function thePractice(D, hs, laThay) {
@@ -189,7 +189,7 @@ function theExtra(D, laThay) {
   return the('h-ep', 'Extra practice', D.luot.length + ' lượt',
     h('div', { style: 'overflow-x:auto' }, h('table', { class: 'bang' }, h('thead', null, h('tr', null, ['Nhóm', 'Lượt', 'Đúng'].map((c) => h('th', { scope: 'col' }, c)))),
       h('tbody', null, hang.map(([ten, x, phu]) => h('tr', null, h('td', null, h('b', null, ten), phu ? mo(phu) : null), h('td', null, String(x.so)), h('td', null, x.tong ? Math.round(x.dung / x.tong * 100) + '%' : '—')))))),
-    laThay ? h('details', { class: 'bh-mo' }, h('summary', null, 'Xem từng lượt'), bangLuot(D.luot.slice().reverse().slice(0, 15), Object.fromEntries(D.ep.map((d) => [d.id, d])), null)) : link);
+    h('details', { class: 'bh-mo' }, h('summary', null, 'Xem từng lượt'), bangLuot(D.luot.slice().reverse().slice(0, 15), Object.fromEntries(D.ep.map((d) => [d.id, d])), null)), link);
 }
 
 function theLoi(D) {

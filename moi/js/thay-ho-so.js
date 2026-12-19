@@ -48,7 +48,10 @@ function ve(noi) {
       try { await suaHoSo(hs.ma_hs, { anh: null }); hs.anh = null; bao('Đã gỡ ảnh.', 3); ve(noi); } catch (e) { bao(e.message, 6); }
     } }, 'Gỡ ảnh') : null);
   dat(noi, h('div', { class: 'bh-trang' },
-    h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← My students'),
+    h('div', { class: 'bh-hang bh-khong-in', style: 'justify-content:space-between' },
+      h('a', { href: '#/thay/hoc-vien', style: 'font-size:14px' }, '← My students'),
+      h('button', { class: 'nut', type: 'button', onclick: () => xuatPDF(hs) }, 'Xuất PDF')),
+    h('div', { class: 'bh-dau-in' }, h('img', { src: 'img/logo-ngang_nen-sang.png', alt: 'Lớp thầy Hiếu' }), h('span', null, 'Báo cáo học tập · ' + homNay().split('-').reverse().join('/'))),
     bangHoc(hsHT(hs), dg, khoa, HS.D, { laThay: true, anh: oAnh(hs.ho_ten, hs.anh), email: hs.email, nutTen,
       nutMucTieu: nut('Sửa mục tiêu', 'muc-tieu'), nutThem: nut('+ Thêm lần đánh giá', 'moi', ' chinh'),
       suaXoa: {
@@ -57,10 +60,19 @@ function ve(noi) {
           if (!(await hoi({ tieuDe: 'Xóa lần đánh giá "' + d.lan + '" ngày ' + d.ngay.split('-').reverse().join('/') + '?', noiDung: 'Hành trình và điểm của em sẽ tính lại không có lần này.', co: 'Xóa' }))) return;
           try { await xoaDanhGia(d.id); HS.dg = HS.dg.filter((x) => x.id !== d.id); bao('Đã xóa.', 3); ve(noi); } catch (e) { bao(e.message, 6); }
         } } }),
-    h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Em thấy đúng trang này ở Learning progress → Personal Growth, trừ các nút sửa và ghi chú điểm danh của thầy.')),
+    h('p', { class: 'phu bh-khong-in', style: 'margin:0;font-size:13px' }, 'Em thấy đúng trang này ở Learning progress → Personal Growth, trừ các nút sửa và ghi chú điểm danh của thầy.')),
   h('div', { class: 'hop-nen', id: 'nen-dg', hidden: true, onkeydown: (e) => { if (e.key === 'Escape') { HS.sua = null; veForm(noi); } } },
     h('aside', { class: 'form-hv', id: 'form-dg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sửa hồ sơ' })));
   veForm(noi);
+}
+
+/** Xuất PDF: mở hộp in của trình duyệt (bố trí in ở app.css, @media print). Tên file gợi ý lấy từ tiêu đề trang. */
+async function xuatPDF(hs) {
+  const cu = document.title;
+  document.title = ('Bao cao hoc tap - ' + hs.ho_ten + ' - ' + homNay()).replace(/[\\/:*?"<>|]/g, ' ');
+  window.addEventListener('afterprint', () => { document.title = cu; }, { once: true });
+  await Promise.all([...document.querySelectorAll('.bh-trang img')].map((i) => (i.decode ? i.decode().catch(() => {}) : null)));
+  window.print();
 }
 
 /** Ô nhập điểm: 4 kỹ năng (band) hoặc 3 mảng nền tảng (thang 10) */
