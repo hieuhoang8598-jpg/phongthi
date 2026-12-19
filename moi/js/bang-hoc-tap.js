@@ -89,7 +89,10 @@ const khuVuc = (id, ten, phu, than, dam) => h('section', { class: 'bh-the' + (da
 const dangNen = (ht) => { const d = ht.doan[ht.dangO]; return !!(d && d.nen); };
 
 function oPractice(D) {
-  const hong = D.lt && D.lt.loi, tatCa = hong || !D.lt ? [] : D.lt.tatCa, ds = tatCa.filter(laFullTest);
+  const hong = D.lt && D.lt.loi, tatCa = hong || !D.lt ? [] : D.lt.tatCa, 
+    // Nghe / Đọc: chỉ bài có trong bảng Practice test hoặc Bài về nhà ngay bên dưới, để thầy và em đối chiếu được (thầy chốt 19/12/2026)
+    coBang = new Set([...(D.lt && D.lt.de || []), ...(D.hw && D.hw.de || [])].map((d) => d.id)),
+    ds = tatCa.filter((b) => laFullTest(b) && (laWS(b) || coBang.has(b.deId)));
   return khuVuc('h-ps', 'Practice scores', 'Full test làm ở nhà, trung bình ' + SO_DIEM + ' bài gần nhất',
     hangDiem(Object.keys(CHU).map((k) => {
       const cua = ds.filter((b) => b.loai === k), cho = cua.filter((b) => laWS(b) && b.trangThai !== 'Đã chấm').length;
