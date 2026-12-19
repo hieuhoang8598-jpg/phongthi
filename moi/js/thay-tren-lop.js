@@ -4,8 +4,9 @@
 // Bài lưu như bài Writing chờ chấm (đề nằm trong bài), chấm bằng màn chấm homework; band + lỗi vào hồ sơ em.
 // Không tính củi / chuỗi tuần / hạn nộp. Quyền nhập do máy chủ kiểm (Edge Function nop-bai, chỉ thầy).
 import { h, bao, hoi, cho, luc, tenGoi } from './giao-dien.js';
-import { layBaiTrenLop, nopTrenLop, xoaTrenLop, taiFileDe, linkFileThay } from './sb.js';
+import { layBaiTrenLop, layTrenLopCua, nopTrenLop, xoaTrenLop, taiFileDe, linkFileThay } from './sb.js';
 import { tenNgay, homNay } from './thay-lop.js';
+import { xepLoi, congLoi } from './loi-viet.js';
 
 const PHAN = ['Task 1', 'Task 2'];
 const ANH_TOI_DA = 6;
@@ -271,4 +272,36 @@ function moNhap(maHS) {
       h('button', { type: 'button', class: 'nut', onclick: () => luu(false) }, 'Lưu, nhập em tiếp theo'),
       cu ? h('button', { type: 'button', class: 'nut tl-nut-xoa', style: 'margin-left:auto', onclick: () => xoaBai(cu, x) }, 'Xóa bài') : null)));
   o.scrollIntoView({ block: 'nearest' });
+}
+
+/* ================= My students: bài viết trên lớp của một em ================= */
+const TAT_TC = { 'Task Achievement': 'TA', 'Task Response': 'TR', 'Coherence & Cohesion': 'CC', 'Lexical Resource': 'LR', Grammar: 'GRA' };
+/** Điểm từng Task + từng tiêu chí: "Task 1 5.5 · TA 5 · CC 6 · LR 5 · GRA 6" */
+const dongTask = (d) => h('span', { class: 'mo', style: 'display:block;white-space:nowrap' }, d.phan + (d.band ? ' ' + d.band : ''),
+  (d.tieuChi || []).map((t) => [' · ', h('span', { title: t.ten }, (TAT_TC[t.ten] || t.ten) + ' ' + t.diem)]));
+
+/** Hồ sơ học viên: thẻ In-class writing (luôn hiện khi em có lớp hoặc có bài) */
+export async function theTrenLop(lop, maHS) {
+  const linkLop = lop ? h('a', { href: '#/thay/lop/' + encodeURIComponent(lop) + '/tren-lop' }, 'Nhập / chấm bài lớp ' + lop) : null;
+  const khung = (phu, ...con) => h('section', { class: 'the-phu', 'aria-labelledby': 'h-tl' },
+    h('div', { class: 'tieu', style: 'flex-wrap:wrap' }, h('h2', { id: 'h-tl', class: 'tieu-the' }, 'In-class writing'), phu ? h('span', { class: 'phu' }, phu) : null), con);
+  let ds; try { ds = await layTrenLopCua(maHS); } catch (e) { return khung('', h('p', { class: 'loi', style: 'margin:8px 0 0' }, 'Chưa tải được bài viết trên lớp: ' + e.message)); }
+  if (!ds.length) return lop ? khung('', h('p', { class: 'phu', style: 'margin:8px 0 0' }, 'Em chưa có bài viết trên lớp nào. ', linkLop)) : null;
+  const cham = ds.filter((b) => b.daCham), coBand = cham.filter((b) => b.diem), cho_ = ds.length - cham.length;
+  const loi = xepLoi(congLoi(cham.map((b) => b.ct.loi))).slice(0, 5);
+  return khung(ds.length + ' bài' + (cho_ ? ' · ' + cho_ + ' chờ chấm' : '') + (coBand[0] ? ' · band gần nhất ' + coBand[0].diem + (coBand[1] ? ' (bài trước ' + coBand[1].diem + ')' : '') : ''),
+    loi.length ? h('p', { style: 'margin:8px 0 0' }, 'Lỗi hay gặp: ', loi.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0' }, x.ten + ' ×' + x.so))) : null,
+    h('div', { style: 'overflow-x:auto' }, h('table', { class: 'bang', style: 'margin-top:8px' },
+      h('thead', null, h('tr', null, ['Buổi', 'Bài viết', 'Band', 'Lỗi nhiều nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('tbody', null, ds.map((b) => {
+        const l = b.daCham ? xepLoi(congLoi([b.ct.loi])).slice(0, 3) : [];
+        return h('tr', null,
+          h('td', null, h('b', null, 'Buổi ' + b.so + (b.ma ? ' · ' + b.ma : '')), b.ngay ? ' · ' + tenNgay(b.ngay) : '', b.lop && b.lop !== lop ? h('span', { class: 'chip ep-chua', style: 'margin-left:6px' }, 'lớp ' + b.lop) : null,
+            b.ten ? h('span', { class: 'mo', style: 'display:block' }, b.ten) : null),
+          h('td', null, b.phan, h('span', { class: 'mo', style: 'display:block' }, b.ketQua)),
+          h('td', null, b.daCham ? [h('b', { style: 'font-size:17px' }, b.diem || '—'), (b.ct.de || []).map(dongTask)] : h('span', { class: 'chip do' }, 'Chờ chấm')),
+          h('td', null, l.length ? l.map((x) => x.ten + ' ×' + x.so).join(', ') : h('span', { class: 'mo' }, '—')),
+          h('td', { style: 'text-align:right' }, h('a', { class: 'nut nho' + (b.daCham ? '' : ' chinh'), style: 'white-space:nowrap', href: '#/thay/cham/' + encodeURIComponent(b.maBai), 'aria-label': (b.daCham ? 'Xem bài' : 'Chấm bài') + ' buổi ' + b.so }, b.daCham ? 'Xem bài' : 'Chấm')));
+      })))),
+    linkLop ? h('p', { class: 'phu', style: 'margin:8px 0 0;font-size:13px' }, linkLop) : null);
 }

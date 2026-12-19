@@ -283,6 +283,18 @@ export async function layBaiTrenLop(lop) {
     .eq('lop', lop).eq('loai', 'Writing').is('de_id', null).not('tra_loi->trenLop', 'is', null).order('nop_luc', { ascending: false }).limit(1000));
   return ds.filter((b) => b.tl && b.tl.so);
 }
+/** Bài trên lớp của một em (mọi lớp em từng học) hoặc của tất cả học viên (bỏ trống maHS), buổi mới nhất trước. Không tải nội dung bài viết. */
+export async function layTrenLopCua(maHS) {
+  const ds = await docHet(() => {
+    const q = sb.from('bai_nop').select('ma_bai, ma_hs, lop, phan, ket_qua, trang_thai, diem, nop_luc, ct:chi_tiet_diem, so:tra_loi->trenLop->so, ngay:tra_loi->trenLop->>ngay, ma:tra_loi->trenLop->>ma, ten:tra_loi->trenLop->>ten')
+      .eq('loai', 'Writing').is('de_id', null).not('tra_loi->trenLop', 'is', null);
+    return (maHS ? q.eq('ma_hs', maHS) : q).order('nop_luc', { ascending: false }).order('ma_bai');
+  });
+  const ngayVN = (t) => new Date(new Date(t).getTime() + 7 * 3600e3).toISOString().slice(0, 10);
+  return ds.map((b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, lop: b.lop, phan: b.phan, ketQua: b.ket_qua, daCham: b.trang_thai === 'Đã chấm', diem: b.diem || '',
+    ct: b.ct && typeof b.ct === 'object' ? b.ct : {}, so: Number(b.so) || 0, ngay: b.ngay || '', ma: b.ma || '', ten: b.ten || '', xep: b.ngay || ngayVN(b.nop_luc) }))
+    .sort((x, y) => (x.xep < y.xep ? 1 : x.xep > y.xep ? -1 : y.so - x.so));
+}
 /** Link xem ảnh đề của bài trên lớp (học viên chủ bài hoặc thầy) → { khóa: url } */
 export async function linkAnhLop(maBai, dsKhoa) {
   if (!dsKhoa.length) return {};

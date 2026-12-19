@@ -1,6 +1,6 @@
 // Trang thầy · Học viên: danh sách, tìm / lọc, thêm học viên (tạo tài khoản theo email Google), sửa, cho nghỉ.
 import { h, bao, hoi, luc } from './giao-dien.js';
-import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa } from './sb.js';
+import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa, layTrenLopCua } from './sb.js';
 import { tomTatChuyenCan } from './chuyen-can.js';
 import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
 import { oAnh } from './avatar.js';
@@ -12,7 +12,7 @@ let D = null; // { hs, lop, demDe, tim, khoa, nghi, mo }
 
 export async function veHocVien(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải học viên…'));
-  try { const [d, dd] = await Promise.all([layHocVienThay(), layDiemDanhTatCa()]); D = { ...d, dd, tim: '', khoa: '', nghi: false, mo: D && D.mo }; }
+  try { const [d, dd, tl] = await Promise.all([layHocVienThay(), layDiemDanhTatCa(), layTrenLopCua().catch(() => null)]); D = { ...d, dd, tl, tim: '', khoa: '', nghi: false, mo: D && D.mo }; }
   catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
@@ -28,7 +28,7 @@ function ve(noi) {
     const ds = D.hs.filter((x) => (D.nghi || x.dang_hoc) && (!D.khoa || (x.khoa || []).includes(D.khoa))
       && (!q || [x.ma_hs, x.ho_ten, x.email, x.lop].some((v) => String(v || '').toLowerCase().includes(q))));
     dat(bang, ds.length ? h('table', { class: 'bang' },
-      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'Chuyên cần', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
         h('td', null, h('b', null, x.ma_hs)),
         h('td', null, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'ten-hs', title: 'Hồ sơ & hành trình' }, h('span', { class: 'anh-dong' }, oAnh(x.ho_ten, x.anh)), x.ho_ten), x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
@@ -36,6 +36,7 @@ function ve(noi) {
         h('td', null, (x.khoa || []).length ? x.khoa.map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')),
         h('td', null, x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email')),
         h('td', null, String(x.soBai)),
+        h('td', null, oTrenLop(x)),
         h('td', null, oChuyenCan(x)),
         h('td', { class: 'phu' }, x.vaoLuc ? luc(new Date(x.vaoLuc)) : '—'),
         h('td', { style: 'text-align:right' }, h('button', { class: 'nut nho', type: 'button', onclick: () => moForm(noi, x) }, 'Sửa')))))) : h('p', { class: 'trong' }, 'Không có học viên nào khớp.'));
@@ -58,6 +59,16 @@ function ve(noi) {
       form));
   veBang();
   if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
+}
+
+/** Ô In-class writing: band bài gần nhất + số bài, nhắc bài chờ chấm. Bấm vào mở hồ sơ em. */
+function oTrenLop(x) {
+  if (!D.tl) return h('span', { class: 'phu', title: 'Chưa tải được, thầy tải lại trang nhé' }, '?');
+  const ds = D.tl.filter((b) => b.maHS === x.ma_hs);
+  if (!ds.length) return h('span', { class: 'phu' }, '—');
+  const gan = ds.find((b) => b.daCham && b.diem), cho = ds.filter((b) => !b.daCham).length;
+  return h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'o-cc', title: ds.length + ' bài viết trên lớp' + (gan ? ', band gần nhất ' + gan.diem + ' (buổi ' + gan.so + ')' : '') + (cho ? ', ' + cho + ' bài chờ chấm' : '') },
+    gan ? gan.diem : null, h('span', null, (gan ? ' · ' : '') + ds.length + ' bài'), cho ? h('span', { class: 'chip do', style: 'margin-left:6px' }, 'chờ chấm ' + cho) : null);
 }
 
 /** Ô chuyên cần: có mặt / số buổi đã điểm danh ở lớp hiện tại */
