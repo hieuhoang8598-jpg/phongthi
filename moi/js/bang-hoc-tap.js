@@ -1,8 +1,7 @@
 // Bảng học tập của một em (thầy duyệt 19/12/2026, màn 27): dùng chung cho Trang thầy · My students → hồ sơ em
 // và Learning progress → Personal Growth của học viên. Cùng số liệu, cùng bố trí; học viên không có nút sửa và ghi chú của thầy.
-//   Practice scores  = Practice test (full test ra band) + bài về nhà Listening / Reading: máy chấm theo đáp án.
-//   Classroom scores = Revision test (các lần thầy đánh giá) + bài viết trên lớp: thầy chấm trực tiếp.
-//   Writing / Speaking về nhà không vào hai ô này, xem ở bảng Bài về nhà.
+//   Practice scores  = full test làm ở nhà, đủ 4 kỹ năng (bài về nhà không phải full test thì không tính).
+//   Classroom scores = Revision test (các lần thầy đánh giá, trừ Đầu vào và Thi thật) + bài viết trên lớp, gộp theo kỹ năng.
 import { h } from './giao-dien.js';
 import { layChuyenCan, layHomework, layTrenLopCua, layLuyenThem } from './sb.js';
 import { tinhChuyenCan, gonChuyenCan } from './chuyen-can.js';
@@ -12,7 +11,8 @@ import { laFull } from './lua.js';
 import { xepLoi, congLoi } from './loi-viet.js';
 import { napTenU, tomExtra, gopDang, xepYeu, tenDang, bangLuot, NGUONG_YEU } from './thay-luyen-them.js';
 
-const SO_BAI = 3; // điểm hiện tại = trung bình 3 bài gần nhất; bảng tổng hợp hiện sẵn 3 dòng
+const SO_DIEM = 5; // điểm hiện tại = trung bình 5 bài gần nhất (thầy chốt 19/12/2026)
+const SO_BAI = 3;  // bảng tổng hợp hiện sẵn 3 dòng
 const MAU_KHOA = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
 const laWS = (b) => b.loai === 'Writing' || b.loai === 'Speaking';
 const b1 = (x) => Number(x).toFixed(1);
@@ -21,21 +21,22 @@ const soBand = (v) => { const s = String(v ?? '').trim(); return /^\d(\.\d+)?$/.
 const soCau = (b) => { const m = String(b.ketQua || '').match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+)/); return m && Number(m[2]) ? [Number(m[1]), Number(m[2])] : null; };
 const tron = (x) => Math.round(x * 2) / 2;
 const ngayVN = (s) => String(s || '').slice(0, 10).split('-').reverse().join('/');
-const trong = (chu) => h('span', { class: 'bh-trong' }, '—', chu ? h('small', null, chu) : null);
+const ngayMay = (d) => new Date(d.getTime() + 7 * 3600e3).toISOString().slice(0, 10);
 const mo = (chu) => h('span', { class: 'mo', style: 'display:block' }, chu);
 const chip = (kieu, chu) => h('span', { class: 'chip ' + kieu }, chu);
 
-/** Trung bình 3 band gần nhất (ds mới nhất trước) → { tb, gan, n } | null */
-export function bandGan(ds) {
-  const x = ds.map(soBand).filter((v) => v != null).slice(0, SO_BAI);
-  return x.length ? { tb: tron(x.reduce((a, b) => a + b, 0) / x.length), gan: x[0], n: x.length } : null;
+/** Trung bình 5 điểm gần nhất. ds: [{ v, ngay: 'YYYY-MM-DD' }] mới nhất trước; thang10: không làm tròn .5 → { tb, gan, ngay, n } | null */
+export function diemGan(ds, thang10) {
+  const x = ds.filter((y) => y.v != null).slice(0, SO_DIEM);
+  if (!x.length) return null;
+  const tb = x.reduce((a, y) => a + y.v, 0) / x.length;
+  return { tb: thang10 ? Math.round(tb * 10) / 10 : tron(tb), gan: x[0].v, ngay: x[0].ngay, n: x.length };
 }
-/** Kỹ năng của bài về nhà máy chấm: theo loại bài, không có thì theo mã (TL-R01-HW → Reading) */
-export function kyNangHW(d, b) {
-  if (b.loai === 'Listening' || b.loai === 'Reading') return b.loai;
-  if (laWS(b)) return null;
-  const m = String(d.ma || '').match(/^(?:NL|TL|BC)-([LRWSGPV])\d/i);
-  return m ? { L: 'Listening', R: 'Reading', G: 'Nen', P: 'Nen', V: 'Nen' }[m[1].toUpperCase()] || null : null;
+/** Full test: Nghe / Đọc cả đề; Writing đủ Task 1 + 2; Speaking đủ Part 1 + 2 + 3 (hoặc đề ghi Full) */
+export function laFullTest(b) {
+  if (laFull(b)) return true;
+  const p = String(b.phan || ''), co = (...ds) => ds.every((x) => p.includes(x));
+  return b.loai === 'Writing' ? co('Task 1', 'Task 2') : b.loai === 'Speaking' ? co('Part 1', 'Part 2', 'Part 3') : false;
 }
 
 /** Tải mọi số liệu của em. Phần nào lỗi thì phần đó là { loi }, các phần khác vẫn hiện. */
@@ -60,7 +61,7 @@ export function bangHoc(hs, dg, khoa, D, tc = {}) {
           h('p', { class: 'phu', style: 'margin:2px 0 0;font-size:14px;overflow-wrap:anywhere' }, [hs.maHS, hs.lop ? 'lớp ' + hs.lop : 'chưa xếp lớp', tc.email].filter(Boolean).join(' · ')), tc.nutTen)),
       gonChuyenCan(D.cc && !D.cc.loi ? tinhChuyenCan(D.cc.buoi, D.cc.dd) : null, { lop: hs.lop, laThay })),
     daiHanhTrinh(ht, hs, tc.nutMucTieu),
-    h('div', { class: 'bh-hai' }, oPractice(ht, bai, D), oClassroom(ht, dg, D)),
+    h('div', { class: 'bh-hai' }, oPractice(D), oClassroom(ht, dg, D)),
     bangDanhGia(dg, khoa, { tieuDe: 'Các lần đánh giá', nut: tc.nutThem, suaXoa: tc.suaXoa }),
     h('div', { class: 'bh-hai' }, theHW(bai, D.hw, hs, laThay), theLop(D.tl, hs, laThay), thePractice(D.lt, hs, laThay), theExtra(D.lt, laThay)),
     theLoi(D.lt));
@@ -68,49 +69,36 @@ export function bangHoc(hs, dg, khoa, D, tc = {}) {
 
 /* ---------- Hai khu vực điểm ---------- */
 const CHU = { Listening: 'L', Reading: 'R', Writing: 'W', Speaking: 'S' };
-function bangDiem(cot, hang) {
-  return h('div', { style: 'overflow-x:auto' }, h('table', { class: 'bh-diem' },
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Nguồn điểm'), cot.map((c) => h('th', { scope: 'col' }, CHU[c] ? h('span', { class: 'ky-nang-nho ' + CHU[c], 'aria-hidden': 'true' }, CHU[c]) : null, ' ', h('span', { class: CHU[c] ? 'bh-kn' : null }, c))))),
-    h('tbody', null, hang.map(([ten, phu, o]) => h('tr', null, h('th', { scope: 'row' }, ten, phu ? mo(phu) : null), o.map((x) => h('td', null, x)))))));
+/** cot: [[tên, diemGan | null, chữ khi chưa có điểm]] */
+function hangDiem(cot) {
+  return h('ul', { class: 'bh-diem' }, cot.map(([ten, x, chua]) => h('li', null,
+    h('span', { class: 'bh-kn' }, CHU[ten] ? h('span', { class: 'ky-nang-nho ' + CHU[ten], 'aria-hidden': 'true' }, CHU[ten]) : null, ten),
+    x ? [h('b', null, b1(x.tb)), h('small', null, x.n > 1 ? 'gần nhất ' + b1(x.gan) : '1 bài'), h('small', null, ngayVN(x.ngay).slice(0, 5))]
+      : [h('b', { class: 'bh-ko' }, '—'), h('small', null, chua || 'chưa có')])));
 }
-const so = (v, phu, nho) => h('span', { class: 'bh-so' + (nho ? ' nho' : '') }, h('b', null, v), phu ? h('small', null, phu) : null);
-const oBand = (x, nho) => (x ? so(b1(x.tb), 'gần nhất ' + b1(x.gan), nho) : trong());
 const khuVuc = (id, ten, phu, than, dam) => h('section', { class: 'bh-the' + (dam ? ' dam' : ''), 'aria-labelledby': id }, h('h2', { id }, ten), h('p', { class: 'phu bh-phu' }, phu), than);
 const dangNen = (ht) => { const d = ht.doan[ht.dangO]; return !!(d && d.nen); };
 
-function oPractice(ht, bai, D) {
-  const nen = dangNen(ht), cot = ['Listening', 'Reading'].concat(nen ? ['Nền tảng'] : []);
-  const pr = D.lt && !D.lt.loi ? D.lt.bai : [], hong = 'chưa tải được';
-  const full = (k) => (D.lt && D.lt.loi) ? trong(hong) : oBand(bandGan(pr.filter((b) => b.loai === k && laFull(b)).map((b) => b.diem)));
-  const hw = (k) => {
-    if (D.hw && D.hw.loi) return trong(hong);
-    const c = bai.filter((r) => r.b && kyNangHW(r.d, r.b) === k).map((r) => soCau(r.b)).filter(Boolean);
-    const d = c.reduce((s, x) => s + x[0], 0), t = c.reduce((s, x) => s + x[1], 0);
-    return t ? so(Math.round(d / t * 100) + '%', c.length + ' bài', true) : trong('chưa có bài');
-  };
-  return khuVuc('h-ps', 'Practice scores', 'Practice test và bài về nhà Listening + Reading (điểm được trả tự động dựa vào đáp án)',
-    bangDiem(cot, [
-      ['Full test', 'trung bình ' + SO_BAI + ' bài gần nhất', [full('Listening'), full('Reading')].concat(nen ? [trong()] : [])],
-      ['Bài về nhà', 'tỉ lệ câu đúng', [hw('Listening'), hw('Reading')].concat(nen ? [hw('Nen')] : [])],
-    ]));
+function oPractice(D) {
+  const hong = D.lt && D.lt.loi, ds = hong || !D.lt ? [] : D.lt.tatCa.filter(laFullTest);
+  return khuVuc('h-ps', 'Practice scores', 'Full test làm ở nhà, trung bình ' + SO_DIEM + ' bài gần nhất',
+    hangDiem(Object.keys(CHU).map((k) => {
+      const cua = ds.filter((b) => b.loai === k), cho = cua.filter((b) => laWS(b) && b.trangThai !== 'Đã chấm').length;
+      return [k, diemGan(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ v: soBand(b.diem), ngay: ngayMay(b.nopLuc) }))), hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : ''];
+    })));
 }
 
 function oClassroom(ht, dg, D) {
-  const nen = dangNen(ht);
+  const nen = dangNen(ht), hong = D.tl && D.tl.loi;
   const cot = nen ? [['Ngữ pháp', 'nguPhap'], ['Ngữ âm', 'nguAm'], ['Từ vựng', 'tuVung']] : [['Listening', 'l'], ['Reading', 'r'], ['Writing', 'w'], ['Speaking', 's']];
-  const coDiem = (d) => cot.some(([, k]) => d[k] != null);
-  const test = dg.filter((d) => d.lan !== 'Đầu vào' && d.lan !== 'Thi thật' && coDiem(d)).at(-1);
-  const dau = dg.find((d) => d.lan === 'Đầu vào' && coDiem(d));
-  const revision = cot.map(([, k]) => {
-    const phu = dau && dau[k] != null ? 'đầu vào ' + b1(dau[k]) : '';
-    return test && test[k] != null ? so(b1(test[k]), phu) : trong(phu);
-  });
-  const tl = Array.isArray(D.tl) ? D.tl : [];
-  const viet = bandGan(tl.filter((b) => b.daCham).map((b) => b.diem)), cho = tl.filter((b) => !b.daCham).length;
-  const hang = [['Revision test', test ? test.lan + ' · ' + ngayVN(test.ngay).slice(0, 5) + (test.overall != null ? ' · Overall ' + b1(test.overall) : '') : 'chưa có', revision]];
-  if (!nen) hang.push(['In-class', 'trung bình ' + SO_BAI + ' bài gần nhất', [trong(), trong(), viet ? oBand(viet, true) : trong(D.tl && D.tl.loi ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : 'chưa có bài'), trong('chưa có bài')]]);
-  return khuVuc('h-cs', 'Classroom scores', 'Revision test và các phần chấm trực tiếp trên lớp' + (nen ? ' (thang 10)' : ''),
-    [bangDiem(cot.map(([t]) => t), hang), nen && viet ? h('p', { class: 'phu', style: 'margin:8px 0 0;font-size:14px' }, 'Bài viết trên lớp: trung bình band ' + b1(viet.tb) + ', gần nhất ' + b1(viet.gan) + '.') : null], true);
+  const test = dg.filter((d) => d.lan !== 'Đầu vào' && d.lan !== 'Thi thật'); // thi thật không phải bài trên lớp
+  const tl = Array.isArray(D.tl) ? D.tl : [], cho = tl.filter((b) => !b.daCham).length;
+  const viet = tl.filter((b) => b.daCham).map((b) => ({ v: soBand(b.diem), ngay: b.xep }));
+  const moiTruoc = (ds) => ds.sort((a, b) => (a.ngay < b.ngay ? 1 : a.ngay > b.ngay ? -1 : 0));
+  const bandViet = nen ? diemGan(viet) : null;
+  return khuVuc('h-cs', 'Classroom scores', 'Revision test và các phần chấm trực tiếp trên lớp, trung bình ' + SO_DIEM + ' bài gần nhất' + (nen ? ' (thang 10)' : ''),
+    [hangDiem(cot.map(([ten, k]) => [ten, diemGan(moiTruoc(test.map((d) => ({ v: d[k], ngay: String(d.ngay).slice(0, 10) })).concat(k === 'w' ? viet : [])), nen), k === 'w' ? (hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : '') : ''])),
+      bandViet ? h('p', { class: 'phu', style: 'margin:8px 0 0;font-size:14px' }, 'Bài viết trên lớp: band ' + b1(bandViet.tb) + '.') : null], true);
 }
 
 /* ---------- Bảng tổng hợp ---------- */
@@ -176,11 +164,11 @@ function theLop(ds, hs, laThay) {
 function thePractice(D, hs, laThay) {
   if (!D || D.loi) return loiTai('h-pr', 'Practice test', D || { loi: '' });
   if (!D.bai.length) return the('h-pr', 'Practice test', '', chuaCo('Em chưa làm Practice test nào.'));
-  const de = Object.fromEntries(D.de.map((d) => [d.id, d])), full = D.bai.filter(laFull).length;
+  const de = Object.fromEntries(D.de.map((d) => [d.id, d])), full = D.bai.filter(laFullTest).length;
   return the('h-pr', 'Practice test', D.bai.length + ' bài' + (full ? ' · ' + full + ' full test' : ''),
     bangGon(['Đề', 'Phần', 'Kết quả'], D.bai.map((b) => { const d = de[b.deId] || {}; return h('tr', null,
       h('td', null, h('b', null, d.ma || b.maDe), mo((d.ten && d.ten !== d.ma ? d.ten + ' · ' : '') + ngayHan(b.nopLuc))),
-      h('td', null, b.loai + ' · ' + (laFull(b) ? 'Full' : b.phan || '')),
+      h('td', null, b.loai + ' · ' + (laFullTest(b) ? 'Full' : b.phan || '')),
       h('td', null, moBai(b, hs, laThay, ketQua(b), 'practice'), b.diem && soCau(b) && soBand(b.diem) != null ? mo(soCau(b).join('/') + ' câu') : null)); }), 'bài'));
 }
 

@@ -641,18 +641,20 @@ export async function layLuyenThem(lop, maHS) {
   const [de, ep, bai, luot] = await Promise.all([
     docHet(() => sb.from('de').select('id, ma_de, ten, loai, khoa').eq('nhom', 'Practice').order('ma_de')),
     docHet(() => sb.from('de').select('id, ma_de, ten, khoa, so_cau, tt:noi_dung->tomTat').eq('nhom', 'Extra practice').order('ma_de')),
-    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau').in('ma_hs', ma).not('de_id', 'is', null).order('nop_luc', { ascending: false })),
+    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau, tl:tra_loi->trenLop->so').in('ma_hs', ma).order('nop_luc', { ascending: false })),
     docHet(() => sb.from('luyen_muc').select('ma_hs, de_id, chu_de, muc, dung, tong, luc, luot').in('ma_hs', ma).order('luc'), 50000).catch(() => []), // chưa chạy SQL Extra practice
   ]);
   // Lỗi thầy gắn nhãn khi chữa Writing (bài chấm từ 14/12/2026): chi_tiet_diem.loi
   const loiW = await docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, cham_luc, loi:chi_tiet_diem->loi').in('ma_hs', ma).eq('loai', 'Writing').eq('trang_thai', 'Đã chấm').not('chi_tiet_diem->loi', 'is', null).order('cham_luc', { ascending: false })).catch(() => []);
   const laPr = new Set(de.map((d) => d.id));
+  const docB = (b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, maDe: b.ma_de, loai: b.loai, phan: b.phan,
+      ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc), dangCau: b.dang_cau || null });
   return {
     hs: hs.map((x) => ({ maHS: x.ma_hs, hoTen: x.ho_ten })),
     de: de.map((d) => ({ id: d.id, ma: d.ma_de, ten: d.ten || '', loai: d.loai, khoa: d.khoa })),
     ep: ep.map((d) => ({ id: d.id, ma: d.ma_de, ten: d.ten || d.ma_de, khoa: d.khoa, soCau: d.so_cau, tt: d.tt || null })),
-    bai: bai.filter((b) => laPr.has(b.de_id)).map((b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, maDe: b.ma_de, loai: b.loai, phan: b.phan,
-      ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc), dangCau: b.dang_cau || null })),
+    bai: bai.filter((b) => laPr.has(b.de_id)).map(docB),
+    tatCa: bai.filter((b) => b.tl == null).map(docB), // mọi bài làm ở nhà (về nhà, Practice, web cũ), không có bài trên lớp
     loiW: loiW.filter((x) => x.loi && typeof x.loi === 'object').map((x) => ({ maBai: x.ma_bai, maHS: x.ma_hs, luc: new Date(x.cham_luc || 0), loi: x.loi })),
     luot: luot.map((l) => ({ maHS: l.ma_hs, deId: l.de_id, chuDe: l.chu_de, muc: l.muc, dung: l.dung, tong: l.tong, luc: new Date(l.luc), luot: l.luot })),
   };
