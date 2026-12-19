@@ -42,6 +42,7 @@ function ve(noi) {
   const mo = (k) => { HS.sua = k; veForm(noi); };
   const nut = (chu, k, kieu = '') => h('button', { class: 'nut' + kieu, type: 'button', onclick: () => mo(k) }, chu);
   const nutTen = h('div', { class: 'bh-hang', style: 'margin-top:8px' },
+    h('a', { class: 'nut nho', href: '#/xem-nhu/' + encodeURIComponent(hs.ma_hs), target: '_blank', title: 'Mở tab mới, chỉ xem' }, 'Xem như học viên'),
     'khoa_hoc_lieu' in hs ? nut('Cho xem thêm học liệu', 'hoc-lieu', ' nho') : null,
     hs.anh ? h('button', { class: 'nut nho', type: 'button', onclick: async () => {
       if (!(await hoi({ tieuDe: 'Gỡ ảnh đại diện của ' + hs.ho_ten + '?', noiDung: 'Web hiện chữ cái tên em thay cho ảnh. Em vẫn đổi lại ảnh khác được.', co: 'Gỡ ảnh' }))) return;

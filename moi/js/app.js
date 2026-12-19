@@ -19,6 +19,7 @@ import { veExtra, moLuyen, moOnTap } from './extra.js';
 import { moLyThuyet, moLuyenHieu } from './luyen-hieu.js';
 import { moTuVung } from './tu-vung.js';
 import { moBaiDoc } from './doc-mo-rong.js';
+import { maXemNhu, batXemNhu, ghiThongTin, dangXemNhu, thoatXemNhu, LOI_CHI_XEM } from './xem-nhu.js';
 
 const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null, han: {} };
 const goc = document.getElementById('app');
@@ -83,7 +84,7 @@ function thanhTren() {
     h('nav', { class: 'menu', 'aria-label': 'Mục chính' }, TRANG.map((t) => h('a', { href: t.href, 'aria-current': t === muc ? 'page' : null }, t.chu))),
     chonKhoa,
     h('button', { class: 'ai', type: 'button', 'aria-haspopup': 'dialog', 'aria-label': 'Hồ sơ của em: ' + S.hs.hoTen + ', ' + S.lua.ten + ', ' + S.lua.cui + ' củi',
-      onclick: () => moHoSo(S, veTrang) },
+      onclick: () => (dangXemNhu() ? bao(LOI_CHI_XEM, 4) : moHoSo(S, veTrang)) },
       avatarLua({ hoTen: S.hs.hoTen, anh: S.hs.anh, cap: S.lua.cap, phanTram: S.lua.phanTram, kichThuoc: 46 }),
       h('span', { class: 'ten' }, h('b', null, S.hs.hoTen), h('span', null, S.lua.ten + ' · ' + S.lua.cui + ' củi')))),
     muc.con.length > 1 ? h('nav', { class: 'menu-con', 'aria-label': muc.chu }, h('div', { class: 'khung' },
@@ -130,6 +131,7 @@ function veTrang() {
 }
 
 async function taiDuLieu() {
+  if (dangXemNhu()) ghiThongTin(await layHocSinh()); // cần khóa + lớp của em trước để lọc đề
   const [hs, de, baiNop, luaTrai, luyen, soSai, han] = await Promise.all([layHocSinh(), layDe(), layBaiNop(), layLuaTraiLop(), layLuyenMuc(), laySoCauSai(), layHan()]);
   // Extra practice tách riêng: không lẫn vào Test bank, Today, Homework summary
   S.hs = hs; S.de = de.filter((d) => d.nhom !== 'Extra practice'); S.ep = de.filter((d) => d.nhom === 'Extra practice' && d.tt && d.tt.chuDe);
@@ -139,11 +141,22 @@ async function taiDuLieu() {
   S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];
 }
 
+/** Thanh nhắc luôn nổi ở góc dưới khi thầy xem như học viên */
+const thanhXemNhu = () => h('div', { class: 'thanh-xem-nhu', role: 'status' }, h('span', null, 'Đang xem như ', h('b', null, S.hs.hoTen), ' · chỉ xem'), h('button', { type: 'button', class: 'nut nho', onclick: thoatXemNhu }, 'Thoát'));
+
 let LA_THAY = false;
 async function vao() {
   cho(true, 'Đang mở lớp…');
   try {
     const thay = await laThay();
+    const ma = thay ? maXemNhu() : null;
+    if (ma) {
+      batXemNhu(ma);
+      try { await taiDuLieu(); } catch (e) { bao(e.message, 6); thoatXemNhu(); return; }
+      document.body.append(thanhXemNhu());
+      veTrang();
+      return;
+    }
     if (thay) { LA_THAY = true; cho(false); await moTrangThay(goc, thay); return; }
     await taiDuLieu();
     if (!location.hash) location.hash = '#/hom-nay';
