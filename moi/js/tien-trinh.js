@@ -1,8 +1,8 @@
-// Learning progress: tab Personal Growth (thẻ hành trình, điểm thầy đánh giá) và tab Homework summary (bài về nhà).
+// Learning progress: tab Personal Growth (bảng học tập chung với hồ sơ trên Trang thầy) và tab Homework summary (bài về nhà).
 import { h, svg, luc, chuKyNang } from './giao-dien.js';
-import { layDanhGia, layKhoaHoc, layChuyenCan } from './sb.js';
-import { tinhChuyenCan, theChuyenCan } from './chuyen-can.js';
-import { tinhHanhTrinh, theHanhTrinh, phanKyNang, bangDanhGia } from './hanh-trinh.js';
+import { layDanhGia, layKhoaHoc } from './sb.js';
+import { taiBangHoc, bangHoc } from './bang-hoc-tap.js';
+import { oAnh } from './avatar.js';
 import { laNL, maTuan } from './lua.js';
 import { tenBai, baiCuaDe, hanDe } from './trang-chu.js';
 import { lanDau } from './han.js';
@@ -22,13 +22,11 @@ export async function veTienTrinh(S, noi, tab) {
   than.append(h('p', { class: 'phu' }, 'Đang tải hành trình…'));
   try {
     if (!boNho || boNho.ma !== S.hs.maHS) {
-      const [dg, khoa, cc] = await Promise.all([layDanhGia().catch(() => []), layKhoaHoc(), layChuyenCan(S.hs.lop, S.hs.maHS)]);
-      boNho = { ma: S.hs.maHS, dg, khoa, cc };
+      const [dg, khoa, D] = await Promise.all([layDanhGia(S.hs.maHS).catch(() => []), layKhoaHoc(), taiBangHoc(S.hs)]);
+      boNho = { ma: S.hs.maHS, dg, khoa, D };
     }
   } catch (e) { than.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
-  const ht = tinhHanhTrinh(S.hs, boNho.dg, boNho.khoa);
-  than.replaceChildren(theHanhTrinh(ht, S.hs), phanKyNang(ht, boNho.dg),
-    theChuyenCan(boNho.cc && tinhChuyenCan(boNho.cc.buoi, boNho.cc.dd), { lop: S.hs.lop }), bangDanhGia(boNho.dg, boNho.khoa));
+  than.replaceChildren(bangHoc(S.hs, boNho.dg, boNho.khoa, boNho.D, { anh: oAnh(S.hs.hoTen, S.hs.anh) }));
 }
 export function quenTienTrinh() { boNho = null; }
 
@@ -66,7 +64,7 @@ function veBaiVeNha(S, than) {
     h('div', { class: 'tt-hai' }, bieuDoBand(S, trongKy), dangCau(trongKy)),
     wsGanDay(trongKy) || '',
     danhSach(trongKy, than, S),
-    h('p', { class: 'ht-ghi' }, 'Điểm bài về nhà giúp em theo dõi việc luyện tập hằng ngày. Điểm ở tab ', h('a', { href: '#/tien-trinh/hanh-trinh' }, 'Personal Growth'), ' chỉ đổi khi thầy đánh giá trực tiếp.'));
+    h('p', { class: 'ht-ghi' }, 'Điểm bài về nhà giúp em theo dõi việc luyện tập hằng ngày. Điểm ở tab ', h('a', { href: '#/tien-trinh/hanh-trinh' }, 'Personal Growth'), ' tách riêng phần em tự luyện (Practice scores) và phần thầy chấm trên lớp (Classroom scores).'));
 }
 
 /** Band bài luyện Nghe / Đọc theo tuần (trung bình các bài có band trong tuần) */

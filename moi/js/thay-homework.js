@@ -99,23 +99,3 @@ function moSuaHan(lop, d, xong) {
       h('div', { class: 'hop-nut' }, h('button', { class: 'nut', type: 'button', onclick: dong }, 'Thôi'), nutLuu)));
   document.body.append(nen); document.addEventListener('keydown', phim); capNhat(); nen.querySelector('input:checked').focus();
 }
-
-/** Hồ sơ học viên: bài về nhà của một em (bài đã tới buổi học) */
-export async function theBaiVeNha(lop, maHS) {
-  if (!lop) return null;
-  let H; try { H = await layHomework(lop, maHS); } catch (e) { return null; }
-  const bayGio = new Date();
-  const ds = H.de.map((d) => ({ d, ...oCua(d, H.bai, maHS) })).filter((r) => r.b || !(r.d.moLuc && r.d.moLuc > bayGio));
-  if (!ds.length) return null;
-  const tinh = ds.filter((r) => r.x && ['dung', 'muon', 'qua'].includes(r.x.k)), thieu = ds.filter((r) => r.thieu).length;
-  return h('section', { class: 'the-phu', 'aria-labelledby': 'h-hw' },
-    h('div', { class: 'tieu' }, h('h2', { id: 'h-hw', class: 'tieu-the' }, 'Bài về nhà'),
-      h('span', { class: 'phu' }, 'đã nộp ' + ds.filter((r) => r.b).length + '/' + ds.length + (tinh.length ? ' · đúng hạn ' + tinh.filter((r) => r.x.k === 'dung').length + '/' + tinh.length : '') + (thieu ? ' · thiếu ' + thieu : ''))),
-    h('div', { style: 'overflow-x:auto' }, h('table', { class: 'bang', style: 'margin-top:8px' },
-      h('thead', null, h('tr', null, ['Bài', 'Hạn', 'Nộp', 'Kết quả'].map((t) => h('th', { scope: 'col' }, t)))),
-      h('tbody', null, ds.slice().reverse().map((r) => h('tr', null,
-        h('td', null, h('b', null, r.d.ma), r.d.ten ? h('span', { class: 'mo', style: 'display:block' }, r.d.ten) : null),
-        h('td', null, r.d.han ? gioHan(r.d.han) : h('span', { class: 'mo' }, '—')),
-        h('td', null, r.b ? ngayHan(r.b.nopLuc) : '', ' ', r.x && r.x.k !== 'con' && r.x.k !== 'sap' ? h('span', { class: 'chip ' + r.x.chip }, r.thieu ? 'Thiếu' : r.x.chu) : r.b ? null : h('span', { class: 'mo' }, 'Chưa nộp')),
-        h('td', null, r.b ? h('a', { href: linkBai(r.b, lop) }, diem(r.b)) : '')))))));
-}

@@ -1108,3 +1108,62 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .tl-hop-nhap { border-color: var(--cam); box-shadow: var(--bong); }
 .tl-nut-xoa { color: var(--sai); }
 .tl-nut-xoa:hover { border-color: var(--sai); color: var(--sai); background: var(--sai-nhat); }
+
+/* ===== Bảng học tập: hồ sơ học viên + Personal Growth (màn 27, thầy duyệt 19/12) ===== */
+.bh, .bh-trang { display: flex; flex-direction: column; gap: 16px; }
+.bh-the { background: var(--trang); border: 1px solid var(--ke); border-radius: var(--bo-3); padding: 20px 24px; min-width: 0; }
+.bh-the.dam { border: 2px solid var(--den); padding: 19px 23px; }
+.bh-the > h2, .bh-tieu h2 { margin: 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 28px; line-height: 1.05; }
+.bh-tieu { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.bh-tieu .phu { font-size: 14px; }
+.bh-phu { margin: 4px 0 10px; font-size: 14px; }
+.bh-hang { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
+.bh-dau { display: flex; align-items: center; gap: 20px 32px; flex-wrap: wrap; }
+.bh-ten { flex: 1 1 420px; min-width: 0; display: flex; align-items: center; gap: 16px; }
+.bh-ten h1, .bh-ten h2 { margin: 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 40px; line-height: 1; overflow-wrap: anywhere; }
+.bh-cc { flex: 1 1 500px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.bh-cc h2 { margin: 0; font-size: 15px; font-weight: 700; }
+.bh-cc .bh-hang > a { font-size: 14px; }
+.bh-cc-so { font-family: var(--f-tieu-de); font-weight: 900; font-size: 32px; line-height: 1; }
+.bh-cc .chip-tt { padding: 3px 10px; }
+.bh-cc .cc-dai { margin: 0; }
+.bh-cc .cc-dai .cham { width: 20px; height: 20px; border-radius: 6px; }
+.bh-mo { font-size: 14px; max-width: 100%; }
+.bh-mo summary { cursor: pointer; color: var(--cam-dam); text-decoration: underline; padding: 2px 0; }
+.bh-mo ul { margin: 6px 0 0; padding-left: 18px; color: var(--chu-phu); }
+.bh-mo .bang-khung { margin-top: 8px; }
+.bh-the.hd { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; padding: 12px 24px; }
+.hd ol { list-style: none; margin: 0; padding: 0; flex: 1 1 560px; min-width: 0; display: flex; align-items: center; gap: 12px; }
+.hd-nut { display: flex; align-items: center; gap: 8px; flex: none; font-size: 13px; line-height: 1.3; }
+.hd-nut small { display: block; font-size: 13px; color: var(--chu-phu); }
+.hd-tron { width: 38px; height: 38px; flex: none; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; }
+.hd-doan { flex: 1; min-width: 24px; height: 6px; border-radius: 999px; overflow: hidden; background: repeating-linear-gradient(90deg, var(--m) 0 10px, transparent 10px 17px); }
+.hd-doan span { display: block; height: 100%; background: var(--m); }
+.bh-hai { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr)); gap: 16px; }
+.bh-ba { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 20px 32px; }
+.bh-ba h3 { margin: 0 0 8px; font-size: 15px; }
+.bh-chip { display: flex; gap: 6px; flex-wrap: wrap; }
+.bh-diem { width: 100%; border-collapse: collapse; }
+.bh-diem th, .bh-diem td { padding: 10px 6px; text-align: center; font-size: 14px; border-top: 1px solid var(--ke-2); }
+.bh-diem thead th { border-top: 0; font-size: 13px; font-weight: 600; color: var(--chu-phu); white-space: nowrap; }
+.bh-diem tr > :first-child { text-align: left; padding-left: 0; min-width: 110px; }
+.bh-diem tbody th .mo { font-weight: 400; }
+.bh-so b, .bh-trong { display: block; font-family: var(--f-tieu-de); font-weight: 900; font-size: 42px; line-height: .95; }
+.bh-so.nho b, .bh-trong { font-size: 28px; }
+.bh-trong { color: var(--chu-mo); }
+.bh-so small, .bh-trong small { display: block; margin-top: 4px; font-family: var(--f-than); font-weight: 400; font-size: 12px; line-height: 1.3; color: var(--chu-phu); }
+.bh-xem { border: 0; background: none; padding: 8px 0 0; font: inherit; font-size: 14px; color: var(--cam-dam); text-decoration: underline; cursor: pointer; }
+.bh-the .bang th:first-child, .bh-the .bang td:first-child { padding-left: 0; }
+#nen-dg .form-hv { position: static; flex: 0 1 460px; min-width: 0; max-height: 92vh; overflow: auto; }
+@media (max-width: 640px) {
+  .bh-the, .bh-the.dam, .bh-the.hd { padding: 16px; }
+  .bh-ten h1, .bh-ten h2 { font-size: 32px; }
+  .hd ol { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .hd-doan { flex: none; width: 6px; height: 22px; min-width: 0; margin-left: 16px; background: repeating-linear-gradient(180deg, var(--m) 0 6px, transparent 6px 10px); }
+  .bh-diem { table-layout: fixed; }
+  .bh-diem thead th:first-child { width: 34%; }
+  .bh-diem tr > :first-child { min-width: 0; }
+  .bh-diem .bh-kn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bh-diem th, .bh-diem td { padding: 10px 2px; }
+  .bh-so b, .bh-so.nho b, .bh-trong { font-size: 24px; }
+}

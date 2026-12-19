@@ -1,4 +1,4 @@
-// Thẻ hành trình học (Personal Growth): tính các chặng / mốc từ điểm thầy đánh giá, vẽ thẻ, 4 kỹ năng, bảng đánh giá.
+// Thẻ hành trình học (Personal Growth): tính các chặng / mốc từ điểm thầy đánh giá, vẽ dải hành trình, bảng đánh giá.
 // Dùng chung cho trang học viên (Learning progress) và Trang thầy (hồ sơ học viên).
 // Quy tắc (thầy chốt 08/12/2026): điểm trên thẻ chỉ lấy từ các lần thầy đánh giá; mốc Thắp lửa 5.5, Bùng cháy 7.0;
 // Nhóm lửa chấm Ngữ pháp · Ngữ âm · Từ vựng thang 10, đạt nền tảng khi mỗi mảng ≥ mốc; chưa đạt vẫn lên khóa được.
@@ -86,121 +86,29 @@ export function tinhHanhTrinh(hs, dg, dsKhoa) {
 
 /* ---------- Vẽ ---------- */
 function oNut(n, i, ht) {
-  const den = n.loai === 'dau', dat = n.dat && !den, dangO = i === ht.dangO;
-  const [m, nhat, dam] = mau(n.khoa);
-  const chu = den ? (n.gia != null ? b1(n.gia) : 'Bắt đầu') : n.loai === 'nen' ? (n.dat ? '✓' : 'Đạt nền') : b1(n.gia);
-  const tron = h('span', { class: 'ht-tron' + (den ? ' den' : dat ? ' dat' : ' ht-cho') + (n.loai === 'nen' || (den && n.gia == null) ? ' chu-nho' : ''),
-    style: dat ? 'background:' + m : !den ? 'border-color:' + m + ';color:' + dam : '' }, chu);
-  let duoi;
-  if (den) duoi = [h('b', null, 'Đầu vào'), n.ngay ? h('span', { class: 'mo' }, ngayVN(n.ngay)) : null];
-  else if (n.loai === 'nen') duoi = [h('b', null, 'Mốc nền tảng'), h('span', { class: n.dat ? 'ht-dat' : 'mo' }, n.dat ? '✓ Đạt ngày ' + ngayVN(n.ngay) : 'mỗi mảng ≥ ' + n.moc + '/10')];
-  else duoi = [h('b', null, n.loai === 'muc-tieu' ? 'Mục tiêu ' + b1(n.gia) : n.nhan + ' ' + b1(n.gia)),
-    n.dat ? h('span', { class: 'ht-dat' }, '✓ Đạt ngày ' + ngayVN(n.ngay))
-      : n.chuaDat != null ? h('span', { class: 'ht-chua' }, 'Chưa đạt (' + b1(n.chuaDat) + ')')
-        : h('span', { class: 'mo' }, n.laMucTieu ? '= mục tiêu của em' : n.ghiChu || '')];
-  return [
-    h('div', { class: 'ht-o-nut', style: 'grid-column:' + (i * 2 + 1) }, dangO ? h('span', { class: 'ht-day' }, 'Em đang ở đây') : null, tron),
-    h('div', { class: 'ht-nhan', style: 'grid-column:' + (i * 2 + 1) }, duoi),
-  ];
+  const [m, , dam] = mau(n.khoa), den = n.loai === 'dau';
+  const chu = den ? (n.gia != null ? b1(n.gia) : '•') : n.loai === 'nen' ? (n.dat ? '✓' : n.moc) : b1(n.gia);
+  const phu = den ? (n.ngay ? ngayNgan(n.ngay) : '') : n.dat ? '✓ đã đạt' : n.chuaDat != null ? 'chưa đạt (' + b1(n.chuaDat) + ')' : n.loai === 'nen' ? 'mỗi mảng ≥ ' + n.moc + '/10' : n.laMucTieu ? '= mục tiêu' : n.ghiChu || '';
+  return h('li', { class: 'hd-nut', 'aria-current': i === ht.dangO ? 'step' : null },
+    h('span', { class: 'hd-tron', style: den ? 'background:var(--den);color:#fff' : n.dat ? 'background:' + m : 'border:2px dashed ' + m + ';color:' + dam }, chu),
+    h('span', null, h('b', null, den ? 'Đầu vào' : n.loai === 'muc-tieu' ? 'Mục tiêu' : n.khoa), phu ? h('small', null, phu) : null));
 }
-function oDoan(d, i, ht) {
-  const [m, nhat, dam] = mau(d.khoa);
-  const pt = Math.round((d.phan || 0) * 100);
-  const trangThai = d.them ? 'luyện tiếp' : d.qua || d.phan >= 1 ? 'đã qua' : d.dang ? 'đang học' : '';
-  return [
-    h('div', { class: 'ht-o-doan', style: 'grid-column:' + (i * 2 + 2) },
-      h('div', { class: 'ht-doan' + (pt >= 100 ? '' : ' net-dut'), style: '--m:' + m },
-        pt > 0 && pt < 100 ? h('div', { class: 'ht-doan-day', style: 'width:' + pt + '%;--pt:' + pt + '%;background:' + m }) : null)),
-    h('div', { class: 'ht-nhan', style: 'grid-column:' + (i * 2 + 2) },
-      h('span', { class: 'ht-chip', style: 'background:' + nhat + ';color:' + dam }, 'Chặng ' + d.khoa + (trangThai ? ' · ' + trangThai : '')),
-      d.nen && d.dang ? h('span', { class: 'mo' }, d.soDat + '/3 mảng đạt') : null),
-  ];
+function oDoan(d) {
+  const [m] = mau(d.khoa), pt = Math.round((d.phan || 0) * 100);
+  return h('li', { class: 'hd-doan', style: '--m:' + m, 'aria-label': 'Chặng ' + d.khoa + (pt >= 100 ? ', đã qua' : d.dang ? ', đang học' : '') }, pt > 0 ? h('span', { style: 'width:' + pt + '%' }) : null);
 }
-
-/** Thẻ hành trình. tuyChon.goiEm: 'em' (học viên) hoặc tên (thầy xem) */
-export function theHanhTrinh(ht, hs, { gon = false } = {}) {
-  const n = ht.nut.length;
-  const cot = Array.from({ length: n }, (_, i) => (i ? 'minmax(70px, 1fr) ' : '') + (gon ? '110px' : '150px')).join(' ');
-  const tu = ht.dauVao && ht.dauVao.overall != null ? b1(ht.dauVao.overall) : ht.khoaNen && ht.batDau === ht.khoaNen.ten ? 'Nền tảng' : '?';
-  const den = ht.mucTieu != null ? b1(ht.mucTieu) : ht.dich.gia != null ? b1(ht.dich.gia) : '?';
-  const conLai = ht.mucTieu != null && ht.hienTai ? Math.max(0, ht.mucTieu - ht.hienTai.overall) : null;
-  const dangDoan = ht.doan[ht.dangO];
-  let cau;
-  if (!ht.dauVao && !ht.hienTai && !(dangDoan && dangDoan.nen && dangDoan.soDat)) cau = 'Thầy sẽ nhập điểm đầu vào và các lần đánh giá, hành trình của em hiện ở đây.';
-  else if (dangDoan && dangDoan.nen) cau = ['Em đang xây nền ở chặng ', h('b', null, dangDoan.khoa), '. Đạt cả 3 mảng là em lên ', h('b', null, 'Thắp lửa'), '.'];
-  else if (conLai === 0) cau = ['Em đã chạm mục tiêu ', h('b', null, b1(ht.mucTieu)), '. Giữ vững phong độ nhé!'];
-  else {
-    const qua = ht.doan.filter((d, i) => i < ht.dangO).map((d) => d.khoa).pop();
-    cau = [qua ? ['Em đã qua chặng ', h('b', null, qua), '. '] : null, conLai != null ? ['Còn ', h('b', null, b1(conLai) + ' band'), ' nữa là tới mục tiêu.'] : 'Thầy chưa đặt mục tiêu cho em.'];
-  }
-  let thi = null;
-  if (hs.ngayThi) {
-    const tuan = Math.ceil((new Date(hs.ngayThi) - Date.now()) / (7 * 864e5));
-    thi = h('span', { class: 'ht-chip-vien' }, 'Thi dự kiến ' + ngayVN(hs.ngayThi) + (tuan > 0 ? ' · còn ' + tuan + ' tuần' : ''));
-  }
-  return h('section', { class: 'ht-the' + (gon ? ' gon' : ''), 'aria-labelledby': 'h-ht' },
-    h('div', { class: 'ht-dau' },
-      h('div', { style: 'flex:1 1 320px' },
-        h('h2', { id: 'h-ht', class: 'ht-lon' }, tu, ' ', h('span', { class: 'ht-mui' }, '→'), ' ', den),
-        h('p', { class: 'ht-cau' }, cau)),
-      h('div', { class: 'ht-chip-hang' }, ht.mucTieu != null ? h('span', { class: 'ht-chip-den' }, 'Mục tiêu ' + b1(ht.mucTieu)) : null, thi)),
-    h('div', { class: 'ht-cuon' }, h('ol', { class: 'ht-duong', 'aria-label': 'Các chặng', style: 'grid-template-columns:' + cot },
-      ht.nut.map((x, i) => h('li', { style: 'display:contents' }, oNut(x, i, ht), i < ht.doan.length ? oDoan(ht.doan[i], i, ht) : null)))),
-    gon ? null : h('p', { class: 'ht-ghi' }, 'Điểm hiện tại được lấy từ các đánh giá trực tiếp do thầy thực hiện, không tính dựa trên bài về nhà. Nếu muốn quan sát điểm bài về nhà, em mở thẻ ', h('a', { href: '#/tien-trinh/bai-ve-nha' }, 'Homework summary'), '.'));
-}
-
-/** Thanh kỹ năng: dau (đầu vào), nay (gần nhất), vạch (mục tiêu / mốc), thang [min, max] */
-function theKyNang(ten, dau, nay, vach, [lo, hi], yeuNhat, donVi) {
-  const pt = (x) => Math.max(0, Math.min(100, (x - lo) / (hi - lo) * 100));
-  const chenh = dau != null && nay != null ? Math.round((nay - dau) * 10) / 10 : null;
-  const con = vach != null && nay != null ? Math.round((vach - nay) * 10) / 10 : null;
-  return h('div', { class: 'ht-kn' + (yeuNhat ? ' yeu' : '') + (con != null && con <= 0 ? ' dat' : '') },
-    h('div', { class: 'ht-kn-dau' },
-      h('b', null, ten, yeuNhat ? h('span', { class: 'ht-nhan-yeu' }, 'cần cải thiện nhất') : con != null && con <= 0 ? h('span', { class: 'ht-nhan-dat' }, '✓ đạt') : null),
-      h('span', null, h('span', { class: 'so', style: 'font-size:36px' }, nay != null ? b1(nay) : '—'), donVi ? h('span', { class: 'mo' }, donVi) : null)),
-    h('div', { class: 'ht-kn-thanh', role: 'img', 'aria-label': ten + ': ' + (nay != null ? b1(nay) : 'chưa có') + (vach != null ? ', mục tiêu ' + b1(vach) : '') },
-      nay != null ? h('div', { style: 'width:' + pt(nay) + '%' }) : null,
-      dau != null ? h('span', { class: 'ht-kn-dauvao', style: 'left:' + pt(dau) + '%' }) : null,
-      vach != null ? h('span', { class: 'ht-kn-vach', style: 'left:' + pt(vach) + '%' }) : null),
-    h('span', { class: 'ht-kn-chu' },
-      chenh != null ? h('b', { class: chenh >= 0 ? 'tang' : 'giam' }, (chenh >= 0 ? '▲ +' : '▼ −') + Math.abs(chenh).toFixed(1)) : null,
-      chenh != null ? ' từ đầu vào' : nay != null ? 'lần đánh giá gần nhất' : 'chưa có điểm',
-      con != null && con > 0 ? ' · còn ' + b1(con) + ' tới ' + (donVi ? 'mốc' : 'mục tiêu') : ''));
-}
-
-/** 4 kỹ năng (band) hoặc 3 mảng nền tảng (Nhóm lửa) */
-export function phanKyNang(ht, dg) {
-  const dangDoan = ht.doan[ht.dangO];
-  if (dangDoan && dangDoan.nen && ht.khoaNen) {
-    const moc = ht.khoaNen.mocNenTang;
-    const ds = dg.filter((d) => d.khoa === ht.khoaNen.ten && coNen(d));
-    if (!ds.length) return null;
-    const dau = ds[0], nay = ds[ds.length - 1], mot = ds.length > 1;
-    const mang = [['Ngữ pháp', 'nguPhap'], ['Ngữ âm', 'nguAm'], ['Từ vựng', 'tuVung']];
-    const yeu = mang.filter(([, k]) => nay[k] != null && nay[k] < moc).sort((a, b) => nay[a[1]] - nay[b[1]])[0];
-    return h('section', { class: 'ht-phan', 'aria-labelledby': 'h-kn' },
-      h('div', { class: 'ht-phan-dau' }, h('h2', { id: 'h-kn' }, '3 mảng nền tảng'), chuGiai('Mốc ' + moc + '/10')),
-      h('div', { class: 'ht-kn-luoi' }, mang.map(([ten, k]) => theKyNang(ten, mot ? dau[k] : null, nay[k], moc, [0, 10], yeu && yeu[1] === k, '/10'))));
-  }
-  const ds = dg.filter((d) => [d.l, d.r, d.w, d.s].some((x) => x != null));
-  if (!ds.length) return null;
-  const nay = ds[ds.length - 1], dau = ht.dauVao && ht.dauVao !== nay && [ht.dauVao.l, ht.dauVao.r].some((x) => x != null) ? ht.dauVao : null;
-  const vach = ht.mucTieu != null ? ht.mucTieu : ht.dich.gia;
-  const kn = [['Listening', 'l'], ['Reading', 'r'], ['Writing', 'w'], ['Speaking', 's']];
-  const yeu = vach != null ? kn.filter(([, k]) => nay[k] != null && nay[k] < vach).sort((a, b) => nay[a[1]] - nay[b[1]])[0] : null;
-  return h('section', { class: 'ht-phan', 'aria-labelledby': 'h-kn' },
-    h('div', { class: 'ht-phan-dau' }, h('h2', { id: 'h-kn' }, '4 kỹ năng so với mục tiêu của em'), chuGiai(vach != null ? 'Mục tiêu ' + b1(vach) : null)),
-    h('div', { class: 'ht-kn-luoi' }, kn.map(([ten, k]) => theKyNang(ten, dau ? dau[k] : null, nay[k], vach, [3, 9], yeu && yeu[1] === k))),
-    h('p', { class: 'mo', style: 'margin:0' }, 'Thanh tính từ 3.0 đến 9.0. Vạch đứt là mục tiêu của em.'));
-}
-function chuGiai(vach) {
-  return h('span', { class: 'ht-chu-giai' },
-    h('span', null, h('i', { class: 'cg-dau' }), 'Đầu vào'), h('span', null, h('i', { class: 'cg-nay' }), 'Lần gần nhất'),
-    vach ? h('span', null, h('i', { class: 'cg-vach' }), vach) : null);
+/** Dải hành trình + mục tiêu (một hàng). nut: nút Sửa mục tiêu của thầy */
+export function daiHanhTrinh(ht, hs, nut) {
+  const dang = ht.doan[ht.dangO], con = ht.mucTieu != null && ht.hienTai ? Math.max(0, ht.mucTieu - ht.hienTai.overall) : null;
+  const cau = dang && dang.nen ? [h('b', null, dang.soDat + '/3 mảng'), ' nền tảng đã đạt'] : con === 0 ? 'Đã chạm mục tiêu' : con != null ? ['Còn ', h('b', null, b1(con) + ' band')] : ht.mucTieu == null ? 'Chưa đặt mục tiêu' : '';
+  const tuan = hs.ngayThi ? Math.ceil((new Date(hs.ngayThi) - Date.now()) / (7 * 864e5)) : 0;
+  return h('section', { class: 'bh-the hd', 'aria-label': 'Hành trình và mục tiêu' },
+    h('ol', null, ht.nut.map((n, i) => [oNut(n, i, ht), i < ht.doan.length ? oDoan(ht.doan[i]) : null])),
+    h('span', { class: 'phu', style: 'font-size:14px' }, cau, hs.ngayThi ? (cau ? ' · ' : '') + 'thi dự kiến ' + ngayVN(hs.ngayThi) + (tuan > 0 ? ', còn ' + tuan + ' tuần' : '') : ''), nut);
 }
 
 /** Bảng các lần đánh giá (mới nhất trên cùng). suaXoa: { sua(d), xoa(d) } cho Trang thầy */
-export function bangDanhGia(dg, dsKhoa, { suaXoa, tieuDe = 'Đánh giá của thầy' } = {}) {
+export function bangDanhGia(dg, dsKhoa, { suaXoa, nut, tieuDe = 'Đánh giá của thầy' } = {}) {
   const nen = (t) => { const k = dsKhoa.find((x) => x.ten === t); return k ? laNenTang({ ...MOC_MAC_DINH[t], ...k }) : t === 'Nhóm lửa'; };
   const coNenTang = dg.some((d) => nen(d.khoa) || coNen(d)), coBandIELTS = dg.some((d) => [d.l, d.r, d.w, d.s].some((x) => x != null));
   const mocCua = (t) => { const k = { ...MOC_MAC_DINH[t], ...(dsKhoa.find((x) => x.ten === t) || {}) }; return k; };
@@ -228,7 +136,7 @@ export function bangDanhGia(dg, dsKhoa, { suaXoa, tieuDe = 'Đánh giá của th
     ];
   };
   return h('section', { class: 'ht-phan', 'aria-labelledby': 'h-dg' },
-    h('h2', { id: 'h-dg' }, tieuDe),
+    h('div', { class: 'ht-phan-dau' }, h('h2', { id: 'h-dg' }, tieuDe), nut),
     ds.length ? h('div', { class: 'bang-khung' }, h('table', { class: 'bang ht-bang' },
       h('thead', null, h('tr', null, cot.map((c) => h('th', { scope: 'col', class: ['L', 'R', 'W', 'S', 'Overall', 'Ngữ pháp', 'Ngữ âm', 'Từ vựng'].includes(c) ? 'giua' : null }, c)))),
       h('tbody', null, ds.map(dong)))) : h('p', { class: 'trong' }, suaXoa ? 'Chưa có lần đánh giá nào. Bấm "+ Thêm lần đánh giá".' : 'Thầy chưa nhập lần đánh giá nào.'));

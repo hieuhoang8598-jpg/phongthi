@@ -1,5 +1,5 @@
 // Trang thầy · Practice test và Extra practice của lớp (#/thay/lop/<lớp>/practice, #/thay/lop/<lớp>/extra)
-// và hai thẻ tương ứng trong hồ sơ học viên. Chỉ đọc: thầy xem em nào tự luyện, luyện gì, kết quả ra sao.
+// (hồ sơ một em: bang-hoc-tap.js). Chỉ đọc: thầy xem em nào tự luyện, luyện gì, kết quả ra sao.
 import { h, bao, tenGoi } from './giao-dien.js';
 import { layLuyenThem, layCauLuot, taiDeBT } from './sb.js';
 import { gioHan, ngayHan } from './han.js';
@@ -34,7 +34,8 @@ async function chep(chu) {
 
 
 /* ===================== Điểm yếu ===================== */
-const NGUONG_YEU = 0.7, IT_NHAT = 5; // dưới 70% đúng, tính trên ít nhất 5 câu
+export const NGUONG_YEU = 0.7;
+const IT_NHAT = 5; // dưới 70% đúng, tính trên ít nhất 5 câu
 const mauPT = (x) => (x < 0.6 ? 'var(--sai)' : x < 0.8 ? 'var(--do-dang)' : 'var(--ok)');
 /** Cộng dồn [đúng, tổng] theo khóa */
 function gop(ds, khoa, dung, tong) {
@@ -43,15 +44,15 @@ function gop(ds, khoa, dung, tong) {
   return o;
 }
 /** Dạng câu Nghe / Đọc: { 'Listening|Multiple choice': [đúng, tổng] } */
-function gopDang(bai) {
+export function gopDang(bai) {
   const o = {};
   bai.filter((b) => (b.loai === 'Listening' || b.loai === 'Reading') && b.dangCau).forEach((b) => Object.entries(b.dangCau).forEach(([dang, v]) => {
     if (!Array.isArray(v)) return; const k = b.loai + '|' + dang, x = o[k] || (o[k] = [0, 0]); x[0] += Number(v[0]) || 0; x[1] += Number(v[1]) || 0; }));
   return o;
 }
 /** Danh sách yếu nhất trước: [{ ten, pt, d, t }] */
-const xepYeu = (o, it = IT_NHAT) => Object.entries(o).filter(([, [, t]]) => t >= it).map(([ten, [d, t]]) => ({ ten, pt: d / t, d, t })).sort((a, b) => a.pt - b.pt);
-const tenDang = (k) => { const [loai, dang] = k.split('|'); return (loai === 'Listening' ? 'L · ' : 'R · ') + dang; };
+export const xepYeu = (o, it = IT_NHAT) => Object.entries(o).filter(([, [, t]]) => t >= it).map(([ten, [d, t]]) => ({ ten, pt: d / t, d, t })).sort((a, b) => a.pt - b.pt);
+export const tenDang = (k) => { const [loai, dang] = k.split('|'); return (loai === 'Listening' ? 'L · ' : 'R · ') + dang; };
 
 /** Một dòng thanh % đúng */
 function thanhPT(ten, x, phu) {
@@ -160,10 +161,11 @@ const loaiLuot = (l) => (/^V:/.test(l.chuDe) ? 'V' : /^R:/.test(l.chuDe) ? 'R' :
 const tenChuDe = (ma) => (CHU_DE.find((c) => c.ma === ma) || { ten: ma }).ten;
 const deNguPhap = (ep) => ep.filter((d) => d.tt && d.tt.chuDe && !['Vocabulary', 'Reading', 'Understanding'].includes(d.tt.mon));
 const TEN_U = {}; // mã chủ điểm IELTS understanding → tên (lấy khi tải dữ liệu lớp)
+export const napTenU = (ep) => dsChuDeU(ep.filter((d) => d.tt && d.tt.mon === 'Understanding')).forEach((c) => { TEN_U[c.ma] = c.ten; });
 const tenChuDeU = (ma) => TEN_U[ma] || ma;
 
 /** Tóm tắt Extra practice của một em: lượt trong khoảng đang xem + tiến độ ngữ pháp (tính trên mọi lượt) */
-function tomExtra(luotEm, ep, moc) {
+export function tomExtra(luotEm, ep, moc) {
   const trong = luotEm.filter((l) => !moc || l.luc >= moc);
   const nhom = (k) => { const ds = trong.filter((l) => loaiLuot(l) === k); return { so: ds.length, dung: ds.reduce((s, l) => s + l.dung, 0), tong: ds.reduce((s, l) => s + l.tong, 0) }; };
   const g = luotEm.filter((l) => loaiLuot(l) === 'G');
@@ -179,7 +181,7 @@ export async function veExtraLop(noi, lop, dau) {
   let D;
   try { D = await layLuyenThem(lop.ma); } catch (e) { dat(noi, dau, h('p', { class: 'loi' }, e.message)); return; }
   const deTheoId = Object.fromEntries(D.ep.map((d) => [d.id, d]));
-  dsChuDeU(D.ep.filter((d) => d.tt && d.tt.mon === 'Understanding')).forEach((c) => { TEN_U[c.ma] = c.ten; });
+  napTenU(D.ep);
   const ve = () => {
     const moc = tuMoc();
     const hang = D.hs.map((hs) => ({ hs, t: tomExtra(D.luot.filter((l) => l.maHS === hs.maHS), D.ep, moc) }))
@@ -246,7 +248,7 @@ export async function veExtraLop(noi, lop, dau) {
 }
 
 const TEN_LOAI = { G: 'Ngữ pháp', V: 'Từ vựng', R: 'Reading', U: 'IELTS understanding' };
-function bangLuot(ds, deTheoId, tenEm) {
+export function bangLuot(ds, deTheoId, tenEm) {
   return h('div', { class: 'bang-khung' }, h('table', { class: 'bang' },
     h('thead', null, h('tr', null, ['Lúc', tenEm ? 'Học viên' : null, 'Hạng mục', 'Bài', 'Kết quả', 'Bài làm'].filter(Boolean).map((t) => h('th', { scope: 'col' }, t)))),
     h('tbody', null, ds.map((l) => { const d = deTheoId[l.deId] || {}, k = loaiLuot(l); return h('tr', null,
@@ -256,39 +258,6 @@ function bangLuot(ds, deTheoId, tenEm) {
       h('td', null, h('b', null, d.ma || ''), d.ten && d.ten !== d.ma ? h('span', { class: 'mo', style: 'display:block' }, d.ten) : null, (k === 'G' || k === 'U') && l.muc ? h('span', { class: 'mo', style: 'display:block' }, 'Mức ' + l.muc) : null),
       h('td', null, h('b', { class: l.dung / l.tong >= 0.8 ? 'tang' : '' }, l.dung + '/' + l.tong), ' ', h('span', { class: 'mo' }, pt(l.dung, l.tong))),
       h('td', null, l.luot ? h('button', { type: 'button', class: 'nut nho', onclick: () => moBaiLuot(l, d, tenEm ? tenEm(l) : '') }, 'Xem bài') : null)); }))));
-}
-
-/* ===================== Hồ sơ học viên ===================== */
-/** Hai thẻ Practice test + Extra practice của một em (null nếu em chưa luyện gì) */
-export async function theLuyenThem(lop, maHS) {
-  let D; try { D = await layLuyenThem(lop, maHS); } catch (e) { return null; }
-  const the = [];
-  if (D.bai.length) {
-    const deTheoId = Object.fromEntries(D.de.map((d) => [d.id, d]));
-    const ky = KY.map(([k]) => [k, tomKyNang(D.bai.filter((b) => b.loai === k))]).filter(([, t]) => t);
-    the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-pr' },
-      h('div', { class: 'tieu' }, h('h2', { id: 'h-pr', class: 'tieu-the' }, 'Practice test'),
-        h('span', { class: 'phu' }, D.bai.length + ' bài' + (ky.length ? ' · ' + ky.map(([k, t]) => k + ' ' + t.so + (t.cao != null ? ' (cao nhất ' + t.cao + ')' : '')).join(' · ') : ''))),
-      (() => { const y = xepYeu(gopDang(D.bai)).filter((x) => x.pt < NGUONG_YEU).slice(0, 5); return y.length ? h('p', { style: 'margin:8px 0 0' }, 'Dạng câu hay sai: ', y.map((x) => chipYeu(tenDang(x.ten), x.pt))) : null; })(),
-      h('div', { style: 'overflow-x:auto;margin-top:8px' }, bangBai(D.bai.slice(0, 15), deTheoId, lop, null)),
-      D.bai.length > 15 ? h('p', { class: 'mo', style: 'margin:6px 0 0;font-size:13px' }, 'Đang hiện 15 bài gần nhất. Xem đủ ở My classes → lớp ' + (lop || '') + ' → Practice test.') : null));
-  }
-  const loiW = xepLoi(congLoi(D.loiW.map((x) => x.loi)));
-  if (loiW.length) the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-lw' },
-    h('div', { class: 'tieu' }, h('h2', { id: 'h-lw', class: 'tieu-the' }, 'Lỗi khi thầy chữa Writing'), h('span', { class: 'phu' }, 'từ ' + D.loiW.length + ' bài đã chấm')),
-    h('p', { style: 'margin:8px 0 0' }, loiW.map((x) => h('span', { class: 'chip chua', style: 'display:inline-block;margin:2px 4px 2px 0' }, x.ten + ' ×' + x.so)))));
-  if (D.luot.length) {
-    const deTheoId = Object.fromEntries(D.ep.map((d) => [d.id, d]));
-    dsChuDeU(D.ep.filter((d) => d.tt && d.tt.mon === 'Understanding')).forEach((c) => { TEN_U[c.ma] = c.ten; });
-    const t = tomExtra(D.luot, D.ep, null);
-    const phan = [['Ngữ pháp', t.G], ['Từ vựng', t.V], ['Reading', t.R], ['IELTS understanding', t.U]].filter(([, x]) => x.so).map(([ten, x]) => ten + ' ' + x.so + ' lượt (đúng ' + pt(x.dung, x.tong) + ')');
-    the.push(h('section', { class: 'the-phu', 'aria-labelledby': 'h-ep' },
-      h('div', { class: 'tieu' }, h('h2', { id: 'h-ep', class: 'tieu-the' }, 'Extra practice'),
-        h('span', { class: 'phu' }, phan.join(' · ') + (t.mucCo ? ' · mức ngữ pháp đã xong ' + t.mucXong + '/' + t.mucCo : ''))),
-      t.yeu.length ? h('p', { style: 'margin:8px 0 0' }, 'Ngữ pháp đang yếu: ', t.yeu.map((y) => h('span', { class: 'chip sai', style: 'margin-right:4px' }, y.ten + ' · mức ' + y.muc + ' ' + Math.round(y.pt * 100) + '%'))) : null,
-      h('div', { style: 'overflow-x:auto;margin-top:8px' }, bangLuot(D.luot.slice().reverse().slice(0, 15), deTheoId, null))));
-  }
-  return the.length ? the : null;
 }
 
 /* ===================== Xem bài một lượt Extra practice ===================== */
