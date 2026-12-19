@@ -641,13 +641,13 @@ export async function layLuyenThem(lop, maHS) {
   const [de, ep, bai, luot] = await Promise.all([
     docHet(() => sb.from('de').select('id, ma_de, ten, loai, khoa').eq('nhom', 'Practice').order('ma_de')),
     docHet(() => sb.from('de').select('id, ma_de, ten, khoa, so_cau, tt:noi_dung->tomTat').eq('nhom', 'Extra practice').order('ma_de')),
-    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau, tl:tra_loi->trenLop->so').in('ma_hs', ma).order('nop_luc', { ascending: false })),
+    docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau, tl:tra_loi->trenLop->so, ct:chi_tiet_diem->de').in('ma_hs', ma).order('nop_luc', { ascending: false })),
     docHet(() => sb.from('luyen_muc').select('ma_hs, de_id, chu_de, muc, dung, tong, luc, luot').in('ma_hs', ma).order('luc'), 50000).catch(() => []), // chưa chạy SQL Extra practice
   ]);
   // Lỗi thầy gắn nhãn khi chữa Writing (bài chấm từ 14/12/2026): chi_tiet_diem.loi
   const loiW = await docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, cham_luc, loi:chi_tiet_diem->loi').in('ma_hs', ma).eq('loai', 'Writing').eq('trang_thai', 'Đã chấm').not('chi_tiet_diem->loi', 'is', null).order('cham_luc', { ascending: false })).catch(() => []);
   const laPr = new Set(de.map((d) => d.id));
-  const docB = (b) => ({ maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, maDe: b.ma_de, loai: b.loai, phan: b.phan,
+  const docB = (b) => ({ ctDe: Array.isArray(b.ct) ? b.ct : [], maBai: b.ma_bai, maHS: b.ma_hs, deId: b.de_id, maDe: b.ma_de, loai: b.loai, phan: b.phan,
       ketQua: b.ket_qua, trangThai: b.trang_thai, diem: b.diem, nopLuc: new Date(b.nop_luc), dangCau: b.dang_cau || null });
   return {
     hs: hs.map((x) => ({ maHS: x.ma_hs, hoTen: x.ho_ten })),

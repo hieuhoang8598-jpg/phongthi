@@ -69,12 +69,17 @@ export function bangHoc(hs, dg, khoa, D, tc = {}) {
 
 /* ---------- Hai khu vực điểm ---------- */
 const CHU = { Listening: 'L', Reading: 'R', Writing: 'W', Speaking: 'S' };
-/** cot: [[tên, diemGan | null, chữ khi chưa có điểm]] */
+/** Writing chia Task 1 / Task 2: trung bình 5 bài gần nhất của từng Task. ds: [{ de: [{ phan, band }], ngay }] mới nhất trước */
+function chiaTask(ds) {
+  const tb = (task) => diemGan(ds.flatMap((b) => b.de.filter((d) => d.phan === task).map((d) => ({ v: soBand(d.band), ngay: b.ngay }))));
+  return h('span', { class: 'bh-task' }, ['Task 1', 'Task 2'].map((t) => { const x = tb(t); return h('span', null, t + ' ', h('strong', null, x ? b1(x.tb) : '—')); }));
+}
+/** cot: [[tên, diemGan | null, chữ khi chưa có điểm, dòng thêm]] */
 function hangDiem(cot) {
-  return h('ul', { class: 'bh-diem' }, cot.map(([ten, x, chua]) => h('li', null,
+  return h('ul', { class: 'bh-diem' }, cot.map(([ten, x, chua, them]) => h('li', null,
     h('span', { class: 'bh-kn' }, CHU[ten] ? h('span', { class: 'ky-nang-nho ' + CHU[ten], 'aria-hidden': 'true' }, CHU[ten]) : null, ten),
     x ? [h('b', null, b1(x.tb)), h('small', null, x.n > 1 ? 'gần nhất ' + b1(x.gan) : '1 bài'), h('small', null, ngayVN(x.ngay).slice(0, 5))]
-      : [h('b', { class: 'bh-ko' }, '—'), h('small', null, chua || 'chưa có')])));
+      : [h('b', { class: 'bh-ko' }, '—'), h('small', null, chua || 'chưa có')], them)));
 }
 const khuVuc = (id, ten, phu, than, dam) => h('section', { class: 'bh-the' + (dam ? ' dam' : ''), 'aria-labelledby': id }, h('h2', { id }, ten), h('p', { class: 'phu bh-phu' }, phu), than);
 const dangNen = (ht) => { const d = ht.doan[ht.dangO]; return !!(d && d.nen); };
@@ -84,7 +89,8 @@ function oPractice(D) {
   return khuVuc('h-ps', 'Practice scores', 'Full test làm ở nhà, trung bình ' + SO_DIEM + ' bài gần nhất',
     hangDiem(Object.keys(CHU).map((k) => {
       const cua = ds.filter((b) => b.loai === k), cho = cua.filter((b) => laWS(b) && b.trangThai !== 'Đã chấm').length;
-      return [k, diemGan(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ v: soBand(b.diem), ngay: ngayMay(b.nopLuc) }))), hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : ''];
+      return [k, diemGan(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ v: soBand(b.diem), ngay: ngayMay(b.nopLuc) }))), hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : '',
+        k === 'Writing' ? chiaTask(cua.filter((b) => b.trangThai === 'Đã chấm').map((b) => ({ de: b.ctDe, ngay: ngayMay(b.nopLuc) }))) : null];
     })));
 }
 
@@ -97,7 +103,8 @@ function oClassroom(ht, dg, D) {
   const moiTruoc = (ds) => ds.sort((a, b) => (a.ngay < b.ngay ? 1 : a.ngay > b.ngay ? -1 : 0));
   const bandViet = nen ? diemGan(viet) : null;
   return khuVuc('h-cs', 'Classroom scores', 'Revision test và các phần chấm trực tiếp trên lớp, trung bình ' + SO_DIEM + ' bài gần nhất' + (nen ? ' (thang 10)' : ''),
-    [hangDiem(cot.map(([ten, k]) => [ten, diemGan(moiTruoc(test.map((d) => ({ v: d[k], ngay: String(d.ngay).slice(0, 10) })).concat(k === 'w' ? viet : [])), nen), k === 'w' ? (hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : '') : ''])),
+    [hangDiem(cot.map(([ten, k]) => [ten, diemGan(moiTruoc(test.map((d) => ({ v: d[k], ngay: String(d.ngay).slice(0, 10) })).concat(k === 'w' ? viet : [])), nen), k === 'w' ? (hong ? 'chưa tải được' : cho ? cho + ' bài chờ chấm' : '') : '',
+      k === 'w' ? chiaTask(tl.filter((b) => b.daCham).map((b) => ({ de: b.ct.de || [], ngay: b.xep }))) : null])),
       bandViet ? h('p', { class: 'phu', style: 'margin:8px 0 0;font-size:14px' }, 'Bài viết trên lớp: band ' + b1(bandViet.tb) + '.') : null], true);
 }
 

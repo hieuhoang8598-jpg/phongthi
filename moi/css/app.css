@@ -1149,6 +1149,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .bh-kn { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--chu-phu); }
 .bh-diem b { font-family: var(--f-tieu-de); font-weight: 900; font-size: 52px; line-height: 1; margin: 8px 0 4px; }
 .bh-diem b.bh-ko { color: var(--chu-mo); }
+.bh-task { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--ke-2); font-size: 13px; color: var(--chu-phu); white-space: nowrap; }
+.bh-task strong { font-size: 15px; color: var(--den); }
 .bh-diem small { font-size: 13px; line-height: 1.4; color: var(--chu-phu); }
 .bh-xem { border: 0; background: none; padding: 8px 0 0; font: inherit; font-size: 14px; color: var(--cam-dam); text-decoration: underline; cursor: pointer; }
 .bh-the .bang th:first-child, .bh-the .bang td:first-child { padding-left: 0; }
