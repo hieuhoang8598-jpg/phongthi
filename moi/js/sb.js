@@ -2,8 +2,10 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { bangHan } from './han.js';
 import { SB_URL, SB_KHOA, MIEN_EMAIL, TIEN_TO_MK, KHOA, R2_URL, APPS_SCRIPT_URL } from './cau-hinh.js';
+import { dangXemNhu, emThayDe, emThayHocLieu, fetchChiXem, chanGhi } from './xem-nhu.js';
 
 export const sb = createClient(SB_URL, SB_KHOA, {
+  global: { fetch: fetchChiXem },
   auth: { persistSession: true, autoRefreshToken: true, storageKey: 'plb-moi-phien' },
 });
 
@@ -35,6 +37,9 @@ export async function phienHienTai() {
 
 export async function dangXuat() { await sb.auth.signOut(); }
 
+/** Thầy đọc được dữ liệu mọi em: khi xem như học viên thì chỉ lấy dòng của em đó */
+const cuaEm = (q) => (dangXemNhu() ? q.eq('ma_hs', dangXemNhu().ma) : q);
+
 async function chay(q) {
   let r;
   try { r = await q; } catch (e) { throw loiMang(e); }
@@ -47,9 +52,9 @@ async function chay(q) {
 
 export async function layHocSinh() {
   // chưa chạy SQL hành trình (cột mới chưa có) → đọc như cũ, web vẫn chạy
-  const ds = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu').limit(1))
-    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh').limit(1)))
-    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa').limit(1)));
+  const ds = await chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu')).limit(1))
+    .catch(() => chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh')).limit(1)))
+    .catch(() => chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa')).limit(1)));
   if (!ds.length) throw new Error('Tài khoản này chưa gắn với học viên nào. Em nhắn thầy nhé.');
   const h = ds[0];
   return { maHS: h.ma_hs, hoTen: h.ho_ten, lop: h.lop || '', khoa: h.khoa && h.khoa.length ? h.khoa : KHOA.slice(), khoaGoc: h.khoa || [],
@@ -84,6 +89,7 @@ export async function doiAnh(kieu) {
 }
 /** Tải ảnh (đã thu nhỏ) lên máy chủ tệp → khóa R2 */
 export async function taiAnh(blob) {
+  chanGhi();
   if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
   let r;
   try {
@@ -114,16 +120,16 @@ export async function anhGoogle() {
 /** Danh sách đề (chỉ phần tóm tắt, không tải nội dung đề) */
 export async function layDe() {
   const ds = await chay(sb.from('de')
-    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, tt:noi_dung->tomTat')
+    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, mo, lop, tt:noi_dung->tomTat')
     .order('ma_de'));
-  return ds.map((d) => ({
+  return ds.filter((d) => !dangXemNhu() || emThayDe(d)).map((d) => ({
     id: d.id, ma: d.ma_de, maCu: d.ma_cu || [], khoa: d.khoa, loai: d.loai, nhom: d.nhom, ten: d.ten || d.ma_de,
     soCau: d.so_cau, thoiGian: d.thoi_gian, capNhat: d.cap_nhat, tt: d.tt || null,
   }));
 }
 
 export async function layBaiNop() {
-  const doc = (cot) => chay(sb.from('bai_nop').select(cot).order('nop_luc', { ascending: false }));
+  const doc = (cot) => chay(cuaEm(sb.from('bai_nop').select(cot)).order('nop_luc', { ascending: false }));
   const cot = 'ma_bai, ma_de, de_id, loai, phan, khoa, ket_qua, diem, trang_thai, nop_luc, cham_luc, da_xem, dang_cau, tl:tra_loi->trenLop->so';
   const ds = await doc(cot + ', han, loi:chi_tiet_diem->loi').catch(() => doc(cot + ', han')).catch(() => doc(cot)); // chưa chạy SQL hạn bài: đọc như cũ
   return ds.map((b) => ({
@@ -136,11 +142,13 @@ export async function layBaiNop() {
 }
 /** Hạn bài về nhà của một lớp (trống = lớp của em đang đăng nhập) → { [de_id]: { han, moLuc, buoi, suaTay, ma } }. Chưa chạy SQL hoặc lỗi → {} (web chạy như chưa có hạn). */
 export async function layHan(lop) {
+  if (dangXemNhu()) { lop = lop || dangXemNhu().lop; if (!lop) return {}; }
   try { return bangHan(await chay(sb.rpc('han_bai', lop ? { p_lop: lop } : {}))); } catch (e) { console.warn('han_bai', e); return {}; }
 }
 
 /** Lửa trại lớp: số bài tuần này của từng bạn cùng lớp (máy chủ chỉ trả tên + số bài) */
 export async function layLuaTraiLop() {
+  if (dangXemNhu()) return null; // máy chủ chỉ trả lửa trại cho chính học viên
   try { return await chay(sb.rpc('lua_trai_lop')); }
   catch (e) { console.warn('lua_trai_lop', e); return null; }
 }
@@ -183,21 +191,21 @@ export const xongKT = (deId, luot) => goiChamBai({ hanh_dong: 'xong_kt', de_id: 
 export async function layLuyenCau(dsDeId) {
   if (!dsDeId.length) return [];
   try {
-    const ds = await chay(sb.from('luyen_cau').select('de_id, muc, cau, dung, luc').in('de_id', dsDeId).order('luc'));
+    const ds = await chay(cuaEm(sb.from('luyen_cau').select('de_id, muc, cau, dung, luc')).in('de_id', dsDeId).order('luc'));
     return ds.map((x) => ({ deId: x.de_id, muc: x.muc, cau: x.cau, dung: x.dung, luc: new Date(x.luc) }));
   } catch (e) { return []; }
 }
 /** Các lần xong một mức của em (chưa chạy SQL Extra practice thì trả rỗng) */
 export async function layLuyenMuc() {
   try {
-    const ds = await chay(sb.from('luyen_muc').select('de_id, chu_de, muc, dung, tong, luc').order('luc'));
+    const ds = await chay(cuaEm(sb.from('luyen_muc').select('de_id, chu_de, muc, dung, tong, luc')).order('luc'));
     return ds.map((l) => ({ deId: l.de_id, chuDe: l.chu_de, muc: l.muc, dung: l.dung, tong: l.tong, luc: new Date(l.luc) }));
   } catch (e) { return []; }
 }
 /** Sổ câu sai của em: [{ deId, muc, cau, lan, han: 'YYYY-MM-DD' }] */
 export async function laySoCauSai() {
   try {
-    const ds = await chay(sb.from('so_cau_sai').select('de_id, muc, cau, lan, han').order('han'));
+    const ds = await chay(cuaEm(sb.from('so_cau_sai').select('de_id, muc, cau, lan, han')).order('han'));
     return ds.map((x) => ({ deId: x.de_id, muc: x.muc, cau: x.cau, lan: x.lan, han: x.han }));
   } catch (e) { return []; }
 }
@@ -229,6 +237,7 @@ async function phienToken() {
 }
 /** Tải 1 bản ghi Speaking lên máy chủ tệp → khóa file */
 export async function taiGhiAm(blob) {
+  chanGhi();
   if (!R2_URL) throw new Error('Máy chủ tệp chưa cài xong. Em báo thầy nhé.');
   let r;
   try {
@@ -455,9 +464,9 @@ const COT_HL = 'id, ma_buoi, loai, khoa, ky_nang, so_buoi, ten, so_trang, kich_t
 export async function layHocLieu() {
   const [ds, xem] = await Promise.all([
     chay(sb.from('hoc_lieu').select(COT_HL).order('so_buoi')),
-    chay(sb.from('hoc_lieu_xem').select('hoc_lieu_id')).catch(() => []),
+    chay(cuaEm(sb.from('hoc_lieu_xem').select('hoc_lieu_id'))).catch(() => []),
   ]);
-  return { ds, daXem: new Set(xem.map((x) => x.hoc_lieu_id)) };
+  return { ds: ds.filter((x) => !dangXemNhu() || emThayHocLieu(x)), daXem: new Set(xem.map((x) => x.hoc_lieu_id)) };
 }
 /** Link xem (mở trong trình duyệt) và link tải về, có hạn 3 giờ */
 export async function linkHocLieu(id) {
