@@ -1,5 +1,4 @@
-// Mục Chuyên cần (dùng chung): học viên xem ở Learning progress → Personal Growth,
-// thầy xem ở My students (cột tóm tắt) và hồ sơ từng em.
+// Chuyên cần (dùng chung): cạnh tên học viên ở Personal Growth và hồ sơ từng em; cột tóm tắt ở My students.
 // Dữ liệu: các buổi của lớp (hàm buoi_lop) + điểm danh của em (bảng diem_danh). Đi muộn vẫn tính là có mặt.
 import { h, THU } from './giao-dien.js';
 
@@ -32,34 +31,21 @@ export function tomTatChuyenCan(dd) {
   return { co, tong: dd.length, pt: Math.round((co / dd.length) * 100), vang, canh: vang >= 2 };
 }
 
-/** Mục Chuyên cần. laThay: hiện ghi chú của thầy và chữ xưng "em" theo góc nhìn thầy */
-export function theChuyenCan(cc, { lop, laThay = false } = {}) {
-  const tieu = h('div', { class: 'ht-phan-dau' }, h('h2', { id: 'h-cc' }, 'Chuyên cần'),
-    lop ? h('span', { class: 'ht-chu-giai' }, 'Lớp ' + lop + (cc && cc.tong ? ' · ' + cc.tong + ' buổi' : '')) : null);
-  const khung = (...con) => h('section', { class: 'ht-phan', 'aria-labelledby': 'h-cc' }, tieu, ...con);
-  if (!lop) return khung(h('p', { class: 'trong' }, laThay ? 'Em chưa được xếp lớp.' : 'Em chưa được xếp lớp nên chưa có chuyên cần.'));
-  if (!cc || !cc.tong) return khung(h('p', { class: 'trong' }, laThay ? 'Lớp ' + lop + ' chưa có lịch học. Thầy nhập lịch ở My classes.' : 'Lớp em chưa có lịch học trên web.'));
-  if (!cc.daDD) return khung(h('p', { class: 'trong' }, laThay ? 'Chưa có buổi nào được điểm danh.' : 'Chưa có buổi nào được điểm danh. Sau mỗi buổi học, thầy điểm danh là chuyên cần của em hiện ở đây.'));
-
-  const pt = Math.round((cc.co / cc.daDD) * 100);
-  const mau = cc.vang >= 2 ? 'var(--sai)' : pt >= 90 ? 'var(--ok)' : 'var(--do-dang)';
+/** Chuyên cần gọn (cạnh tên học viên): số buổi, muộn / phép / vắng, dải từng buổi, mở ra xem các buổi muộn / vắng */
+export function gonChuyenCan(cc, { lop, laThay = false } = {}) {
+  const khung = (...con) => h('div', { class: 'bh-cc' }, con);
+  const tieu = h('h2', null, 'Chuyên cần');
+  const link = laThay && lop ? h('a', { href: '#/thay/lop/' + encodeURIComponent(lop) }, 'Điểm danh lớp ' + lop) : null;
+  if (!lop || !cc || !cc.tong || !cc.daDD) return khung(h('div', { class: 'bh-hang' }, tieu, h('span', { class: 'phu', style: 'font-size:14px' },
+    !lop ? 'Chưa xếp lớp.' : !cc ? 'Chưa tải được.' : !cc.tong ? 'Lớp ' + lop + ' chưa có lịch học trên web.' : 'Chưa buổi nào được điểm danh.'), link));
+  const pt = Math.round((cc.co / cc.daDD) * 100), mau = cc.vang >= 2 ? 'var(--sai)' : pt >= 90 ? 'var(--ok)' : 'var(--do-dang)';
   const vang = cc.ds.filter((b) => b.tt && b.tt !== 'Có mặt');
-  const cau = cc.vang >= 2 ? (laThay ? 'Em đã vắng không phép ' + cc.vang + ' buổi.' : 'Em đã vắng không phép ' + cc.vang + ' buổi. Có việc bận em nhắn thầy trước nhé.')
-    : pt === 100 && !cc.muon ? (laThay ? 'Đi học đầy đủ, đúng giờ.' : 'Em đi học đầy đủ, đúng giờ. Giữ vững nhé!')
-      : pt >= 90 ? (laThay ? 'Đi học đều.' : 'Em đi học đều. Cố gắng giữ nhé!') : (laThay ? 'Cần nhắc em đi học đều hơn.' : 'Em cố gắng đi học đều hơn nhé, mỗi buổi đều có phần quan trọng.');
+  const chu = (b) => 'Buổi ' + b.so + ' · ' + tenNgay(b.ngay) + ' · ' + (b.tt || (b.daQua ? 'chưa điểm danh' : 'chưa học'));
   return khung(
-    h('div', { class: 'cc-dau' },
-      h('div', { class: 'cc-so' }, h('b', { style: 'color:' + mau }, cc.co + '/' + cc.daDD), h('span', null, 'buổi có mặt', h('br'), '(' + pt + '%, tính cả đi muộn)')),
-      h('div', { class: 'cc-chip' },
-        h('span', { class: 'chip-tt muon' }, cc.muon + ' lần đi muộn'),
-        h('span', { class: 'chip-tt phep' }, cc.phep + ' buổi có phép'),
-        h('span', { class: 'chip-tt vang' }, cc.vang + ' buổi không phép')),
-      h('p', { class: 'cc-cau' }, cau)),
-    h('div', { class: 'cc-dai', role: 'img', 'aria-label': 'Chuyên cần từng buổi: ' + cc.ds.map((b) => 'buổi ' + b.so + ' ' + (b.tt || (b.daQua ? 'chưa điểm danh' : 'chưa học'))).join(', ') },
-      cc.ds.map((b) => h('span', { class: 'cham ' + (b.tt ? LOP_TT[b.tt] : b.daQua ? 'chua' : 'sap'), title: 'Buổi ' + b.so + ' · ' + tenNgay(b.ngay) + ' · ' + (b.tt || (b.daQua ? 'chưa điểm danh' : 'chưa học')) }, b.tt ? CHU_TT[b.tt] : ''))),
-    h('div', { class: 'chu-giai' }, TRANG_THAI.map(([t, c]) => h('span', null, h('span', { class: 'cham ' + c, 'aria-hidden': 'true' }, CHU_TT[t]), t)),
-      h('span', null, h('span', { class: 'cham sap', 'aria-hidden': 'true' }), 'Chưa học' + (cc.conLai ? ' (' + cc.conLai + ' buổi)' : ''))),
-    vang.length ? h('div', { class: 'cc-vang' }, h('b', null, laThay ? 'Các buổi muộn / vắng' : 'Các buổi em đi muộn / vắng'),
-      h('ul', null, vang.map((b) => h('li', null, h('span', { class: 'cham ' + LOP_TT[b.tt], 'aria-hidden': 'true' }, CHU_TT[b.tt]),
-        'Buổi ' + b.so + ' · ' + tenNgay(b.ngay) + ' · ' + b.tt + (laThay && b.ghiChu ? ' · ' + b.ghiChu : ''))))) : null);
+    h('div', { class: 'bh-hang' }, tieu, h('b', { class: 'bh-cc-so', style: 'color:' + mau }, cc.co + '/' + cc.daDD), h('span', { class: 'phu', style: 'font-size:14px' }, 'buổi · ' + pt + '%'),
+      h('span', { class: 'chip-tt muon' }, cc.muon + ' muộn'), h('span', { class: 'chip-tt phep' }, cc.phep + ' có phép'), h('span', { class: 'chip-tt' + (cc.vang ? ' vang' : ''), style: cc.vang ? null : 'background:var(--nen-phu)' }, cc.vang + ' không phép')),
+    h('div', { class: 'cc-dai', role: 'img', 'aria-label': 'Chuyên cần từng buổi: ' + cc.ds.map(chu).join(', ') },
+      cc.ds.map((b) => h('span', { class: 'cham ' + (b.tt ? LOP_TT[b.tt] : b.daQua ? 'chua' : 'sap'), title: chu(b) }, b.tt ? CHU_TT[b.tt] : ''))),
+    vang.length || link ? h('div', { class: 'bh-hang', style: 'align-items:flex-start' },
+      vang.length ? h('details', { class: 'bh-mo' }, h('summary', null, 'Các buổi muộn / vắng (' + vang.length + ')'), h('ul', null, vang.map((b) => h('li', null, chu(b) + (laThay && b.ghiChu ? ' · ' + b.ghiChu : ''))))) : null, link) : null);
 }
