@@ -9,6 +9,7 @@ import { tinhHanhTrinh, daiHanhTrinh, bangDanhGia } from './hanh-trinh.js';
 import { xetHan, lanDau, ngayHan, gioHan } from './han.js';
 import { laFull } from './lua.js';
 import { xepLoi, congLoi } from './loi-viet.js';
+import { CHU_DE } from './ngu-phap.js';
 import { napTenU, tomExtra, gopDang, xepYeu, tenDang, bangLuot, NGUONG_YEU } from './thay-luyen-them.js';
 
 const SO_DIEM = 5; // điểm hiện tại = trung bình 5 bài gần nhất (thầy chốt 19/12/2026)
@@ -32,8 +33,9 @@ export function diemGan(ds, thang10) {
   const tb = x.reduce((a, y) => a + y.v, 0) / x.length;
   return { tb: thang10 ? Math.round(tb * 10) / 10 : tron(tb), gan: x[0].v, ngay: x[0].ngay, n: x.length };
 }
-/** Full test: Nghe / Đọc cả đề; Writing đủ Task 1 + 2; Speaking đủ Part 1 + 2 + 3 (hoặc đề ghi Full) */
+/** Full test: Nghe / Đọc cả đề VÀ đủ 40 câu (đề 1 passage bấm "Làm cả đề" không tính, thầy chốt 19/12/2026); Writing đủ Task 1 + 2; Speaking đủ Part 1 + 2 + 3 (hoặc đề ghi Full) */
 export function laFullTest(b) {
+  if (b.loai === 'Listening' || b.loai === 'Reading') { const c = soCau(b); return laFull(b) && !!c && c[1] >= 40; }
   if (laFull(b)) return true;
   const p = String(b.phan || ''), co = (...ds) => ds.every((x) => p.includes(x));
   return b.loai === 'Writing' ? co('Task 1', 'Task 2') : b.loai === 'Speaking' ? co('Part 1', 'Part 2', 'Part 3') : false;
@@ -195,15 +197,24 @@ function theExtra(D, laThay) {
     h('details', { class: 'bh-mo' }, h('summary', null, 'Xem từng lượt'), bangLuot(D.luot.slice().reverse().slice(0, 15), Object.fromEntries(D.ep.map((d) => [d.id, d])), null)), link);
 }
 
+const SAI_YEU = 0.1; // chủ điểm ngữ pháp sai trên 10% số câu là đang yếu (thầy chốt 19/12/2026)
+/** Ngữ pháp Extra practice: gộp lượt gần nhất của từng bài, từng mức theo chủ điểm → [{ ten, sai, tong }] sai nhiều nhất trước */
+export function nguPhapYeu(luot) {
+  const gan = {}, o = {};
+  luot.filter((l) => l.tong && CHU_DE.some((c) => c.ma === l.chuDe)).forEach((l) => { const k = l.deId + '|' + l.muc; if (!gan[k] || l.luc >= gan[k].luc) gan[k] = l; });
+  Object.values(gan).forEach((l) => { const x = o[l.chuDe] || (o[l.chuDe] = { sai: 0, tong: 0 }); x.sai += l.tong - l.dung; x.tong += l.tong; });
+  return Object.entries(o).map(([ma, x]) => ({ ten: CHU_DE.find((c) => c.ma === ma).ten, ...x })).filter((x) => x.sai / x.tong > SAI_YEU).sort((a, b) => b.sai / b.tong - a.sai / a.tong);
+}
+
 function theLoi(D) {
   if (!D || D.loi) return null;
   napTenU(D.ep);
   const w = xepLoi(congLoi(D.loiW.map((x) => x.loi))).slice(0, 8);
   const dang = xepYeu(gopDang(D.bai)).filter((x) => x.pt < NGUONG_YEU).slice(0, 6);
-  const np = tomExtra(D.luot, D.ep, null).yeu;
+  const np = nguPhapYeu(D.luot), daLuyen = D.luot.some((l) => CHU_DE.some((c) => c.ma === l.chuDe));
   const cot = (ten, ds, chua) => h('div', null, h('h3', null, ten), ds.length ? h('div', { class: 'bh-chip' }, ds) : h('p', { class: 'phu', style: 'margin:0;font-size:14px' }, chua));
   return the('h-loi', 'Các lỗi hay gặp', '', h('div', { class: 'bh-ba' },
     cot('Lỗi thầy chữa trong bài Writing', w.map((x) => chip('chua', x.ten + ' ×' + x.so)), 'Chưa có bài Writing nào được chữa lỗi.'),
     cot('Dạng câu Nghe / Đọc hay sai', dang.map((x) => chip('sai', tenDang(x.ten) + ' ' + Math.round(x.pt * 100) + '%')), 'Chưa thấy dạng nào đúng dưới 70%.'),
-    cot('Ngữ pháp đang yếu ở Extra practice', np.map((y) => chip('sai', y.ten + ' · mức ' + y.muc + ' · ' + Math.round(y.pt * 100) + '%')), 'Chưa thấy chủ điểm nào yếu.')));
+    cot('Ngữ pháp đang yếu ở Extra practice', np.map((y) => chip('sai', y.ten + ' · sai ' + y.sai + '/' + y.tong + ' câu')), daLuyen ? 'Không chủ điểm nào sai trên 10% số câu.' : 'Em chưa luyện Ngữ pháp.')));
 }
