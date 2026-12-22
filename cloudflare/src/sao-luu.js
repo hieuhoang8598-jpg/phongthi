@@ -1,5 +1,5 @@
 // Sao lưu dữ liệu Supabase vào kho R2 riêng tư: sao-luu/<ngày giờ VN>.jsonl.gz
-//   Mỗi bản là một file gzip, mỗi bảng một dòng {"bang":"…","dong":[…]}. Khôi phục: supabase/khoi-phuc.py.
+//   Mỗi bản là một file gzip, mỗi dòng là một bảng (bảng nặng: nhiều dòng) {"bang":"…","dong":[…]}. Khôi phục: supabase/khoi-phuc.py.
 //   Tự chạy 2 lần mỗi tuần (wrangler.toml → crons), thầy bấm "Sao lưu ngay" cũng được.
 //   Giữ 12 bản gần nhất + bản đầu tiên của mỗi tháng trong 12 tháng.
 const DAU = 'sao-luu/', LOI = 'sao-luu/_loi.json';
@@ -39,11 +39,19 @@ export async function chaySaoLuu(env, khoa, kieu) {
     let dong = 0;
     for (let i = 0; i < bang.length; i += 3) { // 3 bảng một lượt
       const lo = await Promise.all(bang.slice(i, i + 3).map(async (b) => {
-        const x = await goi('?bang=' + b);
-        if (!x.ok) throw new Error((await x.json().catch(() => ({}))).loi || 'bảng ' + b + ' lỗi ' + x.status);
-        return { so: Number(x.headers.get('x-so-dong')), du: await x.arrayBuffer() };
+        const ra = { so: 0, du: [] };
+        for (let tu = '0'; tu;) { // bảng nặng trả về nhiều phần
+          const x = await goi('?bang=' + b + '&tu=' + tu);
+          if (!x.ok) throw new Error((await x.json().catch(() => ({}))).loi || 'bảng ' + b + ' lỗi ' + x.status);
+          const n = Number(x.headers.get('x-so-dong')), tong = Number(x.headers.get('x-tong') ?? NaN), tiep = x.headers.get('x-tiep');
+          ra.so += n; ra.du.push(await x.arrayBuffer());
+          if (tiep && !n) throw new Error('bảng ' + b + ' không đọc tiếp được');
+          if (!tiep && ra.so !== tong) throw new Error('bảng ' + b + ' chỉ được ' + ra.so + '/' + tong + ' dòng');
+          tu = tiep;
+        }
+        return ra;
       }));
-      lo.forEach((x) => { dong += x.so; phan.push(x.du); });
+      lo.forEach((x) => { dong += x.so; phan.push(...x.du); });
     }
     if (!dong) throw new Error('không đọc được dòng dữ liệu nào');
     const ten = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 19).replace('T', '_').replace(/:/g, '');
