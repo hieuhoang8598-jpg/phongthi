@@ -188,7 +188,9 @@ export function khungDangKy(K, d, maHS) {
     (() => { const e = o('dk-sb', 'Số buổi', sb); e.append(goiSB); return e; })(), o('dk-dg', 'Đơn giá một buổi', dg), o('dk-ud', 'Ưu đãi (số tiền giảm)', ud), d ? h('span') : o('dk-ma', 'Mã đăng ký', ma)),
     tongE, h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('h3', null, 'Các đợt đóng'), hopDot),
     h('div', { class: 'hp-luoi' }, (() => { const e = o('dk-bd', 'Ngày bắt đầu khóa', bd); e.append(goiBD); return e; })(), K.chot ? null : o('dk-bt', 'Buổi học trước đó', bt, 'Đã học mà web không có điểm danh.'),
-      K.chot ? null : o('dk-ph', 'Phụ huynh', ph), K.chot ? null : o('dk-sdt', 'Số điện thoại', sdt), o('dk-gc', 'Ghi chú', gc, null, true))], nguon, datLop: (ma) => { lop.value = ma; chonLop(); }, datKhoa: (k) => { khoa.value = k; khoa.onchange(); } };
+      K.chot ? null : o('dk-ph', 'Phụ huynh', ph), K.chot ? null : o('dk-sdt', 'Số điện thoại', sdt), o('dk-gc', 'Ghi chú', gc, null, true))], nguon, datLop: (ma) => { lop.value = ma; chonLop(); }, datKhoa: (k) => { khoa.value = k; khoa.onchange(); },
+    /** Điền theo chặng đã tư vấn ở Leads: gói, số buổi, đơn giá đã báo khách */
+    datChang: (c) => { const g = K.goi.find((x) => x.mo && x.khoa === c.khoa && x.hinh_thuc === c.hinh_thuc); khoa.value = c.khoa; if (g) { goi.value = g.ma; goi.onchange(); } else khoa.onchange(); if (c.don_gia) dg.value = tienGon(c.don_gia); if (c.buoi) sb.value = c.buoi; doiSo(); } };
 }
 function moDangKy(d, maHS) {
   D.mo = d ? d.ma : null; veBang();

@@ -755,6 +755,7 @@ async function layHet(taoQ) {
 const baoDem = (r) => { window.dispatchEvent(new Event('plb:dem')); return r; };
 const vh = async (viec) => { try { return await viec(); } catch (e) {
   const m = String((e && e.message) || e || '');
+  if (/nhan_xet|lo_trinh/.test(m) && /schema cache|does not exist/i.test(m)) throw new Error('Cần chạy file SQL mới trước: supabase/migrations/20261222000003_lead_test.sql (Supabase → SQL Editor).');
   if (/schema cache|does not exist|PGRST20/i.test(m)) throw Object.assign(new Error('Cần chạy file SQL mới trước: supabase/migrations/20261222000002_van_hanh.sql (Supabase → SQL Editor).'), { chuaSQL: true });
   if (/check constraint|out of range|invalid input/i.test(m)) throw new Error('Có ô chưa hợp lệ hoặc quá dài. Thầy kiểm tra lại nhé.');
   throw e instanceof Error ? e : new Error(m);
