@@ -342,7 +342,7 @@ export async function layHocVienThay() {
       .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id, muc_tieu, ngay_thi, anh').order('ma_hs')))
       .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa, dang_hoc, user_id').order('ma_hs'))),
     chay(sb.from('lop').select('ma, khoa, dang_hoc').order('ma')),
-    chay(sb.from('bai_nop').select('ma_hs, de_id').limit(50000)),
+    layHet(() => sb.from('bai_nop').select('ma_hs, de_id').order('id')),
     chay(sb.rpc('lan_dang_nhap_cuoi')).catch(() => []),
   ]);
   const dem = {}, demDe = {};
@@ -742,5 +742,38 @@ export async function layChuyenCan(lop, maHS) {
 }
 /** Mọi dòng điểm danh (thầy) để tóm tắt chuyên cần ở danh sách học viên */
 export async function layDiemDanhTatCa() {
-  try { return await chay(sb.from('diem_danh').select('ma_hs, lop, trang_thai').limit(50000)); } catch (e) { return []; }
+  try { return await layHet(() => sb.from('diem_danh').select('ma_hs, lop, ngay_goc, trang_thai').order('lop').order('ngay_goc').order('ma_hs')); } catch (e) { return []; }
 }
+/** Máy chủ chỉ trả tối đa 1.000 dòng mỗi lần hỏi → hỏi tiếp tới khi hết. taoQ phải có thứ tự cố định. */
+async function layHet(taoQ) {
+  const ra = [];
+  for (;;) { const r = await chay(taoQ().range(ra.length, ra.length + 999)); ra.push(...r); if (r.length < 1000) return ra; }
+}
+
+/* ---------- Thầy: đăng ký khóa + học phí (chỉ thầy đọc được, máy chủ chặn học viên) ---------- */
+const loiHP = (e) => {
+  const m = String((e && e.message) || e || '');
+  if (/schema cache|does not exist|PGRST20/i.test(m)) return Object.assign(new Error('Cần chạy file SQL mới trước: supabase/migrations/20261222000001_hoc_phi.sql (Supabase → SQL Editor).'), { chuaSQL: true });
+  if (/phieu_thu_dang_ky_fkey/.test(m)) return new Error('Đăng ký này đã có phiếu thu nên không xóa được. Thầy dùng "Hủy đăng ký" nhé.');
+  if (/uu_dai_hop_le/.test(m)) return new Error('Ưu đãi không được lớn hơn học phí.');
+  if (/check constraint|out of range/i.test(m)) return new Error('Có ô chưa hợp lệ. Thầy kiểm tra lại số buổi, số tiền, mã đăng ký (vd ĐK012).');
+  return e instanceof Error ? e : new Error(m);
+};
+const hp = async (viec) => { try { return await viec(); } catch (e) { throw loiHP(e); } };
+export const layHocPhi = () => hp(async () => {
+  const [dk, dot, thu, dd] = await Promise.all([
+    layHet(() => sb.from('dang_ky').select('*').order('ma')), layHet(() => sb.from('dot_dong').select('*').order('dang_ky').order('so')),
+    layHet(() => sb.from('phieu_thu').select('*').order('ma')),
+    // điểm danh hỏng thì báo lỗi, không âm thầm coi như chưa học buổi nào
+    layHet(() => sb.from('diem_danh').select('ma_hs, lop, ngay_goc, trang_thai').order('lop').order('ngay_goc').order('ma_hs'))]);
+  return { dk, dot, thu, dd };
+});
+export const layGoiHoc = () => hp(() => chay(sb.from('goi_hoc').select('*').order('thu_tu').order('ma')));
+export const luuGoiHoc = (ds) => hp(() => chay(sb.from('goi_hoc').upsert(ds)));
+export const layCaiDat = (khoa) => hp(async () => { const r = await chay(sb.from('cai_dat').select('gia_tri').eq('khoa', khoa)); return (r[0] && r[0].gia_tri) || null; });
+export const luuCaiDat = (khoa, gia_tri) => hp(() => chay(sb.from('cai_dat').upsert({ khoa, gia_tri, cap_nhat: new Date().toISOString() })));
+export const luuDangKy = (p) => hp(() => chay(sb.rpc('luu_dang_ky', { p })));
+export const doiTrangThaiDK = (ma, trang_thai) => hp(() => chay(sb.from('dang_ky').update({ trang_thai }).eq('ma', ma).select('ma')));
+export const xoaDangKy = (ma) => hp(() => chay(sb.from('dang_ky').delete().eq('ma', ma)));
+export const ghiPhieuThu = (p) => hp(() => chay(sb.rpc('ghi_phieu_thu', { p })));
+export const huyPhieuThu = (ma, ly_do_huy) => hp(() => chay(sb.from('phieu_thu').update({ huy: true, ly_do_huy }).eq('ma', ma).select('ma')));

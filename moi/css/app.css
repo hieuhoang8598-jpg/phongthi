@@ -1210,3 +1210,67 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 /* Thầy xem như học viên */
 .thanh-xem-nhu { position: fixed; left: 16px; bottom: 16px; z-index: 90; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 8px 8px 8px 18px; border-radius: 999px; background: var(--den); color: #fff; font-size: 14px; box-shadow: var(--bong); }
 @media print { .thanh-xem-nhu { display: none; } }
+
+/* ---------- Học phí ---------- */
+.hp-dau { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hp-dau h1 { flex: 1; margin: 0; }
+.hp-so { display: flex; gap: 12px; flex-wrap: wrap; }
+.hp-so > div { flex: 1 1 200px; background: var(--trang); border: 1px solid var(--ke); border-radius: 20px; padding: 16px 20px; font-size: 14px; color: var(--chu-phu); }
+.hp-so b { display: block; font-family: var(--f-tieu-de); font-weight: 900; font-size: 38px; line-height: 1.1; color: var(--den); }
+.hp-so b.no { color: var(--sai); } .hp-so small { font-size: 13px; }
+.hp-bang { font-variant-numeric: tabular-nums; min-width: 820px; }
+.hp-bang th, .hp-bang td { padding: 12px; } .hp-bang th:first-child, .hp-bang td:first-child { padding-left: 20px; }
+.hp-bang small { display: block; font-size: 13px; color: var(--chu-phu); }
+.hp-bang td:first-child button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: var(--den); cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--ke); text-underline-offset: 3px; min-height: 28px; }
+.hp-bang tbody tr { cursor: pointer; } .hp-bang tbody tr:hover td, .hp-bang tr.dang-mo td { background: var(--nen); }
+.hp-bang .chip { margin-right: 4px; }
+.hp-vach { height: 6px; border-radius: 999px; background: var(--ke-2); margin-top: 6px; overflow: hidden; max-width: 170px; }
+.hp-vach span { display: block; height: 6px; background: #1F8A5B; }
+.hp-canh { flex: 1 1 400px; max-width: 480px; position: static; display: flex; flex-direction: column; gap: 14px; }
+.hp-canh h2 { margin: 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 30px; line-height: 1.1; }
+.hp-canh h3 { margin: 4px 0 0; font-size: 15px; } .hp-canh p { margin: 0; font-size: 14px; }
+.hp-canh form { display: flex; flex-direction: column; gap: 14px; }
+.hp-dong { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 14px; }
+.hp-khung { background: var(--nen-phu); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.hp-khung .hp-dong.tong { border-top: 1px solid var(--ke); padding-top: 8px; font-weight: 700; }
+.hp-luoi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.hp-luoi .ca { grid-column: 1 / -1; }
+.hp-dot { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 14px; }
+.hp-huy { text-decoration: line-through; color: var(--chu-phu); }
+.hp-goi { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px 12px; align-items: center; font-size: 14px; }
+.hp-chua { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.bang-hv .o-lop { display: block; margin-top: 2px; }
+@media (max-width: 480px) { .hp-canh { min-width: 0; flex-basis: 100%; padding: 18px 16px; } }
+
+/* ---------- Phiếu báo học phí / phiếu thu, khổ A5 ---------- */
+@page phieu { size: A5 portrait; margin: 0; }
+.phieu-khung { overflow-x: auto; padding-bottom: 8px; }
+.phieu { page: phieu; width: 148mm; min-height: 209mm; box-sizing: border-box; padding: 10mm 11.5mm; background: #fff; color: #141414; font-size: 13px; line-height: 1.5; display: flex; flex-direction: column; gap: 13px; border: 1px solid var(--ke); margin: 0 auto; }
+.phieu .dau { display: flex; justify-content: space-between; align-items: flex-start; font-size: 12px; color: #4A4038; text-align: right; }
+.phieu .dau img { width: 158px; height: 44px; object-fit: contain; object-position: left; }
+.phieu h1 { margin: 2px 0 0; font-family: var(--f-tieu-de); font-weight: 900; font-size: 34px; line-height: 1; }
+.phieu dl { margin: 0; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 12px; }
+.phieu dt { color: #4A4038; } .phieu dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.phieu table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.phieu th, .phieu td { padding: 6px 0; border-bottom: 1px solid #E3D7CB; text-align: right; font-weight: 500; }
+.phieu th:first-child { text-align: left; } .phieu thead th { font-size: 12px; font-weight: 600; color: #4A4038; }
+.phieu .tien { display: flex; justify-content: space-between; align-items: center; background: #FFF0E2; border-radius: 12px; padding: 10px 16px; font-weight: 700; }
+.phieu .tien span { font-family: var(--f-tieu-de); font-weight: 900; font-size: 28px; line-height: 1; }
+.phieu .ck { display: flex; gap: 16px; align-items: center; } .phieu .ck svg { width: 124px; height: 124px; flex: none; } .phieu .ck > div { min-width: 0; overflow-wrap: anywhere; }
+.phieu .ky { display: flex; gap: 20px; text-align: center; } .phieu .ky > div { flex: 1; } .phieu .ky i { display: block; height: 58px; font-style: normal; font-size: 12px; color: #4A4038; }
+.phieu .nho { margin: 0; font-size: 12px; color: #4A4038; } .phieu .chan { margin-top: auto; border-top: 1px solid #E3D7CB; padding-top: 8px; font-size: 12px; color: #4A4038; text-align: center; }
+.phieu .da-huy { border: 2px solid var(--sai); color: var(--sai); border-radius: 8px; padding: 4px 12px; font-weight: 700; align-self: flex-start; }
+@media print {
+  body:has(.phieu) { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(.phieu) .thanh-thay, body:has(.phieu) .bao, body:has(.phieu) .phieu-nut { display: none !important; }
+  body:has(.phieu) #noi-dung { padding: 0 !important; max-width: none; margin: 0; }
+  .phieu-khung { overflow: visible; padding: 0; } .phieu { border: 0; margin: 0; }
+}
+.hv-chinh > .o-tim { flex: none; width: 100%; box-sizing: border-box; }
+.hp-canh .o select, .hp-canh .o input { min-height: 44px; font-size: 15px; }
+.bang-hv .o-hp { text-decoration: none; color: inherit; } .bang-hv .o-hp:hover { text-decoration: underline; }
+@media (max-width: 1400px) { .thanh-thay .tt-email { display: none; } }
+.hp-bang .chip-khoa, .hp-bang small { white-space: nowrap; } .hp-bang td:last-child .chip { display: block; width: fit-content; margin: 3px 0; }
+.hp-canh h2:focus { outline: none; }
+.phieu.day { gap: 9px; } .phieu.day th, .phieu.day td { padding: 2.5px 0; } .phieu.day .ck svg { width: 112px; height: 112px; } .phieu.day .tien { padding: 7px 16px; }
+@media (max-width: 480px) { .hp-dot { grid-template-columns: minmax(0, 1fr) 40px; } .hp-dot > :first-child { grid-column: 1; font-weight: 600; } .hp-dot > :nth-child(2), .hp-dot > :nth-child(3) { grid-column: 1 / -1; } .hp-dot > :nth-child(4) { grid-area: 1 / 2; } }

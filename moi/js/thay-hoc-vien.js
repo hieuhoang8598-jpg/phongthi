@@ -1,10 +1,11 @@
 // Trang thầy · Học viên: danh sách, tìm / lọc, thêm học viên (tạo tài khoản theo email Google), sửa, cho nghỉ.
 import { h, bao, hoi, luc } from './giao-dien.js';
-import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa, layTrenLopCua, layDanhGia, layKhoaHoc } from './sb.js';
+import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa, layTrenLopCua, layDanhGia, layKhoaHoc, layHocPhi } from './sb.js';
 import { tomTatChuyenCan } from './chuyen-can.js';
 import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
+import { tinhTatCa, trieu } from './hoc-phi.js';
 import { trangThaiHV, TRANG_THAI, nhanTrangThai } from './trang-thai-hv.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
@@ -13,10 +14,10 @@ let D = null; // { hs, lop, demDe, tim, khoa, tt, nghi, mo }
 
 export async function veHocVien(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải học viên…'));
-  try { const [d, dd, tl, dg, dsKhoa] = await Promise.all([layHocVienThay(), layDiemDanhTatCa(), layTrenLopCua().catch(() => null), layDanhGia().catch(() => null), layKhoaHoc().catch(() => [])]);
+  try { const [d, dd, tl, dg, dsKhoa, hp] = await Promise.all([layHocVienThay(), layDiemDanhTatCa(), layTrenLopCua().catch(() => null), layDanhGia().catch(() => null), layKhoaHoc().catch(() => []), layHocPhi().catch((e) => (e.chuaSQL ? undefined : null))]);
     const homNay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
     if (dg) d.hs.forEach((x) => { x.tt = trangThaiHV(x, dg.filter((g) => g.maHS === x.ma_hs), dsKhoa, homNay); });
-    D = { ...d, dd, tl, tim: '', khoa: '', tt: '', nghi: false, mo: D && D.mo }; }
+    D = { ...d, dd, tl, hp: hp && tinhTatCa(hp, homNay).filter((x) => x.trang_thai !== 'Đã hủy'), tim: '', khoa: '', tt: '', nghi: false, mo: D && D.mo }; }
   catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
@@ -40,15 +41,15 @@ function ve(noi) {
     veLocTT(truoc);
     const ds = truoc.filter((x) => !D.tt || (x.tt && x.tt.ma === D.tt));
     dat(bang, ds.length ? h('table', { class: 'bang bang-hv' },
-      h('thead', null, h('tr', null, ['Học viên', 'Trạng thái', 'Lớp', 'Khóa', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', null, h('tr', null, ['Học viên', 'Trạng thái', 'Khóa', 'Bài nộp', 'In-class writing', 'Chuyên cần', D.hp === undefined ? null : 'Học phí (triệu)', 'Vào web', ''].filter((t) => t != null).map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
         h('td', null, oHocVien(x)),
         h('td', null, oTrangThai(x)),
-        h('td', null, x.lop || '—'),
-        h('td', null, h('div', { class: 'o-khoa' }, (x.khoa || []).length ? KHOA.filter((k) => x.khoa.includes(k)).map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả'))),
+        h('td', null, h('div', { class: 'o-khoa' }, (x.khoa || []).length ? KHOA.filter((k) => x.khoa.includes(k)).map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')), h('small', { class: 'o-lop' }, x.lop || 'chưa xếp lớp')),
         h('td', null, x.soBai ? oHai(x.soBai, 'bài') : TRONG()),
         h('td', null, oTrenLop(x)),
         h('td', null, oChuyenCan(x)),
+        D.hp === undefined ? null : h('td', null, oHocPhi(x)),
         h('td', { class: 'phu' }, x.vaoLuc ? luc(new Date(x.vaoLuc)) : '—'),
         h('td', { style: 'text-align:right' }, h('button', { class: 'nut nho', type: 'button', onclick: () => moForm(noi, x) }, 'Sửa')))))) : h('p', { class: 'trong' }, 'Không có học viên nào khớp.'));
   };
@@ -99,6 +100,16 @@ function oTrenLop(x) {
   const gan = ds.find((b) => b.daCham && b.diem), cho = ds.filter((b) => !b.daCham).length;
   return h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'o-cc', title: ds.length + ' bài viết trên lớp' + (gan ? ', band gần nhất ' + gan.diem + ' (buổi ' + gan.so + ')' : '') + (cho ? ', ' + cho + ' bài chờ chấm' : '') },
     oHai(gan ? gan.diem : '—', ds.length + ' bài', cho ? h('span', { class: 'chip do' }, 'chờ chấm ' + cho) : null));
+}
+
+/** Ô học phí: đã đóng / phải đóng (triệu) của các khóa đang học, dòng dưới là tình trạng. Bấm vào mở trang Học phí. */
+function oHocPhi(x) {
+  if (!D.hp) return h('span', { class: 'phu', title: 'Chưa tải được, thầy tải lại trang nhé' }, '?');
+  const cua = D.hp.filter((d) => d.ma_hs === x.ma_hs), dang = cua.filter((d) => d.trang_thai === 'Đang học'), ds = dang.length ? dang : cua.slice(-1);
+  if (!ds.length) return h('a', { href: '#/thay/hoc-phi/moi/' + encodeURIComponent(x.ma_hs), class: 'phu o-hp', title: 'Bấm để thêm đăng ký khóa cho em' }, '+ thêm');
+  const gap = ds.find((d) => d.quaHan > 0) || ds.find((d) => d.conNo > 0) || ds[0], tong = (k) => ds.reduce((s, d) => s + d[k], 0);
+  return h('a', { href: '#/thay/hoc-phi/' + encodeURIComponent(gap.ma), class: 'o-hp' }, h('span', { class: 'o-hai' }, h('b', null, trieu(tong('daDong')) + ' / ' + trieu(tong('phai_dong'))),
+    h('small', { class: gap.quaHan > 0 ? 'canh-bao' : null }, gap.tt[1])));
 }
 
 /** Ô chuyên cần: có mặt / số buổi đã điểm danh ở lớp hiện tại */
