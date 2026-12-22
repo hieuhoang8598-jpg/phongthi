@@ -1081,6 +1081,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nut-nhan:hover { background: var(--nen-phu); }
 .nut-nhan.chon { background: #FFF0D6; border-color: #C9A36A; font-weight: 700; }
 .nut-nhan.chon.doan { border-style: dashed; }
+.nut-nhan.bo-cho { border-color: var(--sai); color: var(--sai); font-weight: 700; }
 
 /* ===== Extra practice · IELTS understanding (15/12/2026) ===== */
 .u-nhom { display: flex; flex-direction: column; gap: 12px; }

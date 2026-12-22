@@ -154,6 +154,7 @@ async function moCham(maBai) {
   C.diem = (nhap && nhap.diem) || (cu.de ? Object.fromEntries(cu.de.map((x) => [x.so, { band: x.band, cau: Object.fromEntries((x.cau || []).map((c) => [c.n, c.diem])), tc: (x.tieuChi || []).map((t) => t.diem) }])) : cu.tieuChi ? { S: { band: cu.band, tc: cu.tieuChi.map((t) => t.diem) } } : {});
   C.nhanXet = nhap ? nhap.nhanXet : dl.nhan_xet || '';
   C.gopY = (nhap && nhap.gopY) || cu.gopY || {};
+  C.lichSu = {}; // các bước hoàn tác của từng đề, chỉ giữ trong lần mở này
   veCham();
 }
 
@@ -200,30 +201,39 @@ function veBaiWriting() {
   const bai = h('div', { class: 'thi-chu ws-bai-chua', id: 'bai-chua', 'aria-label': 'Bài viết của học viên (sửa trực tiếp ở chế độ đề xuất)' });
   if (C.htmlBai[v.so]) bai.append(htmlAnToan(C.htmlBai[v.so])); else bai.append(...doanVanHtml(v.chu).childNodes);
   let hen = 0;
-  const bo = taoBoSua(bai, { khiDoi: () => { clearTimeout(hen); hen = setTimeout(() => { ganNhan(bai); luuNhapCham(); daLuu(); }, 800); } });
+  const bo = taoBoSua(bai, {
+    lichSu: C.lichSu[v.so] || (C.lichSu[v.so] = { lui: [], toi: [] }),
+    khiDoi: (ngay) => {
+      const luu = () => { ganNhan(bai); luuNhapCham(); daLuu(); };
+      clearTimeout(hen);
+      if (ngay) { anHopNhan(); luu(); } else hen = setTimeout(luu, 800);
+    },
+  });
   ganNhan(bai);
-  bai.addEventListener('click', (e) => { const el = e.target.closest && e.target.closest('ins, del'); if (el && bai.contains(el)) moHopNhan(bai, el); else anHopNhan(); });
+  bai.addEventListener('click', (e) => { const el = e.target.closest && e.target.closest('ins, del'); if (el && bai.contains(el)) moHopNhan(bai, el, bo); else anHopNhan(); });
   C.bo = { [v.so]: bo };
   const nutNx = h('button', { class: 'nut nut-nx', type: 'button', hidden: true, onmousedown: (e) => e.preventDefault(), onclick: () => themNhanXet(v.so) }, '💬 Nhận xét');
   T.nutNx = nutNx; T.bai = bai;
   if (!T.ngheChon) { T.ngheChon = true; document.addEventListener('selectionchange', hienNutNx); }
   dat(trai, 
     h('details', { class: 'de-goc' }, h('summary', null, 'Đề bài: ' + (x.phan || '') + (x.tieuDe ? ' · ' + x.tieuDe : '')), h('div', { class: 'thi-chu', style: 'font-size:15px' }, veNoiDungDe(dl.de, x.noiDung || []), laNgan(x) ? x.cau.map((c) => [h('b', null, 'Câu ' + c.n), veNoiDungDe(dl.de, c.khoi || [])]) : null)),
-    h('p', { class: 'phu', style: 'margin:0 0 6px;font-size:13px' }, 'Bấm vào chỗ đã sửa để gắn / đổi nhãn lỗi (hoặc Alt + số 1–9). Nhãn mờ có dấu ? là máy đoán: đúng thì để nguyên, sai thì bấm đổi.'),
+    h('p', { class: 'phu', style: 'margin:0 0 6px;font-size:13px' }, 'Bấm vào chỗ đã sửa để gắn / đổi nhãn lỗi (hoặc Alt + số 1–9). Nhãn mờ có dấu ? là máy đoán: đúng thì để nguyên, sai thì bấm đổi. Lỡ tay thì nhấn Ctrl + Z (Mac: Cmd + Z), hoặc bấm vào chỗ gạch rồi chọn ↺ Bỏ gạch.'),
     bai, nutNx, h('div', { id: 'ds-nx' }));
   veDsNx(v.so);
 }
 /* ---------- Nhãn lỗi cho chỗ sửa ---------- */
 function anHopNhan() { const o = document.getElementById('hop-nhan'); if (o) o.remove(); }
-function moHopNhan(bai, el) {
+function moHopNhan(bai, el, bo) {
   anHopNhan();
   const cum = cumSua(bai).find((c) => c.includes(el)); if (!cum) return;
   const n = nhanCua(cum);
-  const chon = (ma) => { datNhan(cum, ma, false); ganNhan(bai); anHopNhan(); luuNhapCham(); daLuu(); };
+  const chon = (ma) => { bo.ghi(); datNhan(cum, ma, false); ganNhan(bai); anHopNhan(); luuNhapCham(); daLuu(); };
   const nut = (ma, chu, i) => h('button', { type: 'button', class: 'nut-nhan' + (n && n.ma === ma ? ' chon' : '') + (n && n.ma === ma && n.doan ? ' doan' : ''), onmousedown: (e) => e.preventDefault(), onclick: () => chon(ma) },
     i != null ? h('span', { class: 'mo' }, String(i)) : null, chu);
+  const coGach = cum.some((x) => x.tagName === 'DEL'), coThem = cum.some((x) => x.tagName === 'INS');
   const hop = h('div', { id: 'hop-nhan', class: 'hop-nhan', role: 'group', 'aria-label': 'Nhãn lỗi' },
-    NHAN_LOI.map((x, i) => nut(x.ma, x.ten, i < 9 ? i + 1 : null)), nut('-', 'Bỏ nhãn'));
+    NHAN_LOI.map((x, i) => nut(x.ma, x.ten, i < 9 ? i + 1 : null)), nut('-', 'Bỏ nhãn'),
+    h('button', { type: 'button', class: 'nut-nhan bo-cho', onmousedown: (e) => e.preventDefault(), onclick: () => bo.boCho(cum) }, coGach && coThem ? '↺ Trả lại chữ gốc' : coGach ? '↺ Bỏ gạch' : '↺ Xóa chữ đã thêm'));
   document.body.append(hop);
   const r = cum.at(-1).getBoundingClientRect();
   hop.style.top = Math.min(window.innerHeight - hop.offsetHeight - 8, r.bottom + 6) + 'px';
