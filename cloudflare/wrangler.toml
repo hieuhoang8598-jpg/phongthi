@@ -12,3 +12,8 @@ bucket_name = "phong-lam-bai"
 [vars]
 SB_URL = "https://rpcdsvxtylijbsfdizxr.supabase.co"
 SB_KHOA_CONG_KHAI = "sb_publishable_5_FahRY_kBo2IcKVZwLNOA_rouw5FaP"
+
+# Sao lưu dữ liệu: 2 giờ sáng thứ Tư và Chủ nhật giờ Việt Nam (19:00 UTC thứ Ba, thứ Bảy).
+# Hai lần mỗi tuần để Supabase gói miễn phí không tạm dừng khi lớp nghỉ dài.
+[triggers]
+crons = ["0 19 * * TUE,SAT"]

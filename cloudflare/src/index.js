@@ -13,9 +13,12 @@
 //   POST /ky-thay {khoa}           Link tải file đề (tai/…) cho thầy (VD tải lại file Word gốc).
 //   POST /hl   (thân = PDF)        Thầy tải học liệu lên → hl/<uuid>.pdf.
 //   POST /ky-hl {id}               Link xem / tải học liệu: Supabase (bảo mật theo dòng) quyết định; học viên chưa tới ngày mở thì từ chối.
+//   POST /sao-luu {viec}           Thầy: 'ds' = danh sách bản sao lưu, 'chay' = sao lưu ngay, 'tai' + khoa = link tải.
 //   GET  /f/<khóa>?h=…&s=…         Phát file theo link có hạn (hỗ trợ tua: Range).
 //
 // Bí mật: KHOA_DAY (đặt bằng GitHub Secrets → wrangler secret). Không có trong mã nguồn.
+
+import { chaySaoLuu, dsSaoLuu, laBanSaoLuu } from './sao-luu.js';
 
 const NGUON_DUOC_PHEP = ['https://hieuhoang8598-jpg.github.io', 'http://127.0.0.1:8766', 'http://localhost:8766'];
 const HAN_LINK_GIAY = 3 * 3600;
@@ -80,7 +83,18 @@ const LOAI_DE = {
 };
 const khoaHopLe = (k) => /^[a-z0-9][a-z0-9/_.-]{2,200}$/i.test(k) && !k.includes('..');
 
+/** Khóa gọi hàm sao-luu trên Supabase, tính từ KHOA_DAY (Action day-supabase-functions tính y như vậy) */
+async function khoaSaoLuu(KHOA_DAY) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(KHOA_DAY), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('sao-luu')))].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 export default {
+  async scheduled(su, env) {
+    const kq = await chaySaoLuu(env, await khoaSaoLuu(String(env.KHOA_DAY || '').trim()), 'tu-dong');
+    if (!kq.ok) throw new Error('Sao lưu hỏng: ' + kq.loi); // để Cloudflare ghi nhận lần chạy lỗi
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
@@ -283,6 +297,21 @@ export default {
       const { url: link } = await linkKy(url, KHOA_DAY, ds[0].khoa_r2);
       const ten = (ds[0].ma_buoi + '-' + ds[0].loai + ' ' + (ds[0].ten || '')).trim().replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 120) + '.pdf';
       return json(req, { url: link, tai: link + '&ten=' + encodeURIComponent(ten) });
+    }
+
+    // ---- Sao lưu dữ liệu (chỉ thầy) ----
+    if (url.pathname === '/sao-luu' && req.method === 'POST') {
+      const auth = req.headers.get('authorization') || '';
+      if (!/^Bearer\s+\S+/.test(auth)) return json(req, { loi: 'Thầy cần đăng nhập.' }, 401);
+      let body; try { body = await req.json(); } catch (e) { return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400); }
+      const ai = await aiDangGoi(env, auth);
+      if (ai.hetPhien) return json(req, { loi: 'Phiên đăng nhập đã hết hạn. Thầy đăng nhập lại nhé.' }, 401);
+      if (ai.loi) return json(req, { loi: 'Chưa kiểm tra được tài khoản. Thầy thử lại nhé.' }, 502);
+      if (!ai.thay) return json(req, { loi: 'Chỉ thầy xem được phần sao lưu.' }, 403);
+      if (body.viec === 'ds') return json(req, await dsSaoLuu(env));
+      if (body.viec === 'chay') { const kq = await chaySaoLuu(env, await khoaSaoLuu(KHOA_DAY), 'bam-tay'); return json(req, kq.ok ? kq : { loi: 'Sao lưu chưa được: ' + kq.loi }, kq.ok ? 200 : 502); }
+      if (body.viec === 'tai' && laBanSaoLuu(String(body.khoa || ''))) return json(req, await linkKy(url, KHOA_DAY, body.khoa));
+      return json(req, { loi: 'Yêu cầu không hợp lệ.' }, 400);
     }
 
     // ---- Phát file theo link có hạn ----

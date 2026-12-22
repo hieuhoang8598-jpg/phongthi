@@ -1,6 +1,6 @@
 # Đẩy máy chủ chấm bài (supabase/functions/) lên Supabase Edge Functions.
 # Tự chạy khi Merge có sửa supabase/functions/ hoặc supabase/config.toml; hoặc chạy tay ở tab Actions.
-# Khóa trong GitHub Secrets: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens).
+# Khóa trong GitHub Secrets: SUPABASE_ACCESS_TOKEN (Supabase → Account → Access Tokens), R2_KHOA_DAY (để tính khóa sao lưu).
 name: Đẩy máy chủ chấm bài Supabase
 
 on:
@@ -28,6 +28,8 @@ jobs:
           cp supabase/functions/_shared/cham-nl.js /tmp/cu.js
           python3 supabase/functions/tao-cham-nl.py
           diff -q /tmp/cu.js supabase/functions/_shared/cham-nl.js || { echo "::error::cham-nl.js khác Apps Script — chạy tao-cham-nl.py rồi Merge lại"; exit 1; }
+      - name: Kiểm tra sao lưu đủ bảng
+        run: python3 supabase/kiem-tra-sao-luu.py
       - uses: supabase/setup-cli@v1
         with:
           version: latest
@@ -37,3 +39,13 @@ jobs:
         run: |
           supabase functions deploy nop-bai --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
           supabase functions deploy quan-ly --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
+          supabase functions deploy sao-luu --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
+      - name: Đặt khóa sao lưu
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          KHOA_DAY: ${{ secrets.R2_KHOA_DAY }}
+        run: |
+          # khóa riêng cho việc sao lưu, tính từ R2_KHOA_DAY giống cloudflare/src/index.js (bỏ dấu cách thừa hai đầu)
+          export KHOA_SL=$(python3 -c "import hmac,hashlib,os; k=os.environ['KHOA_DAY'].strip(); assert len(k)>=20, 'R2_KHOA_DAY thieu'; print(hmac.new(k.encode(),b'sao-luu',hashlib.sha256).hexdigest())")
+          echo "::add-mask::$KHOA_SL"
+          supabase secrets set SAO_LUU_KHOA="$KHOA_SL" --project-ref rpcdsvxtylijbsfdizxr

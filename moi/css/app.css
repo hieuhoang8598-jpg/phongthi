@@ -316,6 +316,7 @@ mark.vung-bc { background: #FFE08A; color: inherit; padding: 2px 0; border-radiu
 /* ===== Trang thầy ===== */
 .dn-thay { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--ke); }
 .thanh-thay { background: var(--den); color: var(--trang); display: flex; align-items: center; gap: 16px; padding: 10px 24px; flex-wrap: wrap; position: sticky; top: 0; z-index: 30; }
+.tt-sao-luu { color: #D8CCC2; font-size: 13px; min-height: 40px; display: inline-flex; align-items: center; }
 .menu-thay { display: flex; gap: 4px; flex-wrap: wrap; font-size: 14px; }
 .menu-thay a { min-height: 40px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border-radius: 999px; color: var(--trang); text-decoration: none; }
 .menu-thay a[aria-current="page"] { background: var(--trang); color: var(--den); font-weight: 600; }

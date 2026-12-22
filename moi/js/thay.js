@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, linkGhiAm, linkNghe, linkAnhLop } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
@@ -13,6 +13,7 @@ import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
 import { veLichDay } from './thay-lich.js';
 import { veLoTrinh } from './thay-lo-trinh.js';
+import { veSaoLuu, canNhac } from './thay-sao-luu.js';
 import { veKetQua } from './ket-qua.js';
 import { xetHan } from './han.js';
 
@@ -36,7 +37,13 @@ const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) 
 export async function moTrangThay(goc, thay) {
   T = { goc, thay, ds: [] };
   if (!/^#\/thay\//.test(location.hash)) location.hash = '#/thay/cho-cham';
+  goiSaoLuu('ds').then(ghiSaoLuu).catch(() => { }); // chạy nền, không làm chậm trang
   await veThay();
+}
+/** Dấu ⚠ ở chữ Sao lưu trên thanh đầu trang khi sao lưu có trục trặc */
+function ghiSaoLuu(d) {
+  T.nhacSL = canNhac(d);
+  const a = T.goc.querySelector('.tt-sao-luu'); if (a) a.textContent = (T.nhacSL ? '⚠ ' : '') + 'Sao lưu';
 }
 export function dungThay() { luuNhapCham(); C = null; }
 
@@ -56,6 +63,7 @@ export async function veThay() {
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
   if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
   if (trang === 'lo-trinh') { noi.classList.add('rong'); return veLoTrinh(noi, ma); }
+  if (trang === 'sao-luu') return veSaoLuu(noi, ghiSaoLuu);
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
   try {
@@ -91,6 +99,7 @@ function thanhThay(hien) {
     h('nav', { 'aria-label': 'My workplace', class: 'menu-thay' }, muc.map(([k, chu]) =>
       h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, k === 'cho-cham' && cho ? h('span', { class: 'dem' }, String(cho)) : null))),
     h('span', { style: 'flex:1' }),
+    h('a', { href: '#/thay/sao-luu', class: 'tt-sao-luu', 'aria-current': hien === 'sao-luu' ? 'page' : null }, (T.nhacSL ? '⚠ ' : '') + 'Sao lưu'),
     h('span', { style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
     h('button', { class: 'nut', type: 'button', style: 'min-height:36px', onclick: async () => { if (await hoi({ tieuDe: 'Đăng xuất?', co: 'Đăng xuất' })) { await dangXuat(); location.hash = ''; location.reload(); } } }, 'Đăng xuất'));
 }
