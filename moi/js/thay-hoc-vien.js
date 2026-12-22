@@ -75,10 +75,10 @@ function ve(noi) {
   if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
 }
 
-/** Ô trạng thái: nhãn + điểm đầu vào → mục tiêu. Rê chuột thấy lý do. */
+/** Ô trạng thái: nhãn + điểm đầu vào → mục tiêu. Rê chuột vào nhãn: điểm thi thật (đã đạt / chưa đạt) hoặc lý do. */
 function oTrangThai(x) {
   if (!x.tt) return h('span', { class: 'phu', title: 'Chưa tải được điểm đánh giá, thầy tải lại trang nhé' }, '?');
-  return h('div', { class: 'o-tt', title: x.tt.vi || null }, h('span', { class: 'chip ' + x.tt.lop }, x.tt.nhan), x.tt.phu ? h('small', null, x.tt.phu) : null);
+  return h('div', { class: 'o-tt' }, h('span', { class: 'chip ' + x.tt.lop, title: x.tt.vi || null }, x.tt.nhan), x.tt.phu ? h('small', null, x.tt.phu) : null);
 }
 
 /** Ô In-class writing: band bài gần nhất + số bài, nhắc bài chờ chấm. Bấm vào mở hồ sơ em. */
