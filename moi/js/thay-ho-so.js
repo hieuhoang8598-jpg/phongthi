@@ -6,6 +6,7 @@ import { taiBangHoc, bangHoc } from './bang-hoc-tap.js';
 import { overallIELTS, laNenTang, MOC_MAC_DINH } from './hanh-trinh.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
+import { trangThaiHV } from './trang-thai-hv.js';
 
 export const LAN = ['Đầu vào', 'Giữa chặng', 'Cuối chặng', 'Thi thật'];
 /** Danh sách mốc: 4 mốc có sẵn + các mốc thầy đã tự đặt (VD "Thi thử tháng 1") */
@@ -41,7 +42,9 @@ function ve(noi) {
   const { hs, dg, khoa } = HS;
   const mo = (k) => { HS.sua = k; veForm(noi); };
   const nut = (chu, k, kieu = '') => h('button', { class: 'nut' + kieu, type: 'button', onclick: () => mo(k) }, chu);
+  const tt = trangThaiHV(hs, dg, khoa, homNay());
   const nutTen = h('div', { class: 'bh-hang', style: 'margin-top:8px' },
+    h('span', { class: 'chip bh-khong-in ' + tt.lop, title: tt.vi || null }, tt.nhan),
     h('a', { class: 'nut nho', href: '#/xem-nhu/' + encodeURIComponent(hs.ma_hs), target: '_blank', title: 'Mở tab mới, chỉ xem' }, 'Xem như học viên'),
     'khoa_hoc_lieu' in hs ? nut('Cho xem thêm học liệu', 'hoc-lieu', ' nho') : null,
     hs.anh ? h('button', { class: 'nut nho', type: 'button', onclick: async () => {
