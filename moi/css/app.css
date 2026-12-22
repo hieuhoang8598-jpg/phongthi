@@ -114,6 +114,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .chip.chua { background: var(--cam-nhat); color: var(--cam-dam); }
 .chip.do { background: var(--do-dang-nhat); color: var(--do-dang); }
 .chip.xong { background: var(--ok-nhat); color: var(--ok); }
+.chip.moi { background: var(--cam); color: var(--den); }
 .chip.sai { background: var(--sai-nhat); color: var(--sai); }
 .the-phu { background: var(--trang); border-radius: var(--bo-3); padding: 22px; border: 1px solid var(--ke); }
 .the-phu .tieu { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }

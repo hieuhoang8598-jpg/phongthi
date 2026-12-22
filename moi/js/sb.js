@@ -140,6 +140,8 @@ export async function layBaiNop() {
     trenLop: b.tl != null ? Number(b.tl) || true : null, // bài viết trên lớp: số buổi
   }));
 }
+/** Em đã mở bài thầy chấm → tắt nhãn "Mới chấm" (lỗi thì thôi, lần sau mở lại) */
+export async function daXemBai(maBai) { if (dangXemNhu()) return; try { await sb.rpc('da_xem_bai', { ds_ma_bai: [maBai] }); } catch (e) { } }
 /** Hạn bài về nhà của một lớp (trống = lớp của em đang đăng nhập) → { [de_id]: { han, moLuc, buoi, suaTay, ma } }. Chưa chạy SQL hoặc lỗi → {} (web chạy như chưa có hạn). */
 export async function layHan(lop) {
   if (dangXemNhu()) { lop = lop || dangXemNhu().lop; if (!lop) return {}; }

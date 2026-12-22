@@ -56,7 +56,7 @@ export function anhR2(deId, khoa, src) {
   else if (khoa) linkNghe(deId, khoa).then((u) => { img.src = u; }).catch((e) => img.replaceWith(h('p', { class: 'loi' }, 'Chưa tải được hình: ' + e.message)));
   return img;
 }
-function veNoiDung(de, khoi) {
+export function veNoiDung(de, khoi) {
   const out = [];
   khoi.forEach((k) => {
     if (k.k === 'p') out.push(veRuns(h('p'), k.r));

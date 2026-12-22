@@ -2,6 +2,7 @@
 // Phần chữa / nhận xét là HTML thầy soạn: chỉ giữ thẻ an toàn trước khi hiện.
 import { h, luc } from './giao-dien.js';
 import { linkGhiAm, linkAnhLop } from './sb.js';
+import { veNoiDung } from './lam-ws.js';
 import { ganNhan, laMaLoi, congLoi, xepLoi } from './loi-viet.js';
 
 const THE_DUOC = new Set(['P', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'DEL', 'INS', 'UL', 'OL', 'LI', 'SPAN', 'MARK', 'H3', 'H4', 'BLOCKQUOTE']);
@@ -54,6 +55,19 @@ function deTrenLop(maBai, x) {
   return d;
 }
 
+/** Đề của bài Writing làm ở nhà, mở / gập được. Mở ra mới vẽ, để ảnh đề chỉ tải khi em cần xem. */
+function deVeNha(de, x) {
+  if (!(x.noiDung || []).length && !(x.cau || []).length) return null;
+  const than = h('div', { class: 'thi-chu', style: 'padding-top:8px;max-width:none' });
+  const d = h('details', { class: 'de-goc' }, h('summary', null, 'Xem đề bài'), than);
+  d.addEventListener('toggle', () => {
+    if (!d.open || than.childNodes.length) return;
+    than.append(...veNoiDung(de, x.noiDung || []));
+    (x.cau || []).forEach((c) => than.append(h('div', null, h('b', { style: 'color:var(--w);font-size:14px' }, 'Câu ' + c.n), veNoiDung(de, c.khoi || []))));
+  });
+  return d;
+}
+
 export function veKetQuaWS(S, dl, goc, cuiMoi) {
   const daCham = dl.trang_thai === 'Đã chấm', ct = dl.chi_tiet_diem || {};
   const laW = dl.loai === 'Writing', de = dl.de || {}, dsDe = de.de || [];
@@ -102,7 +116,7 @@ export function veKetQuaWS(S, dl, goc, cuiMoi) {
       const nx = daCham && Array.isArray(v.nx) && v.nx.length ? h('ol', { class: 'ds-nx' }, v.nx.map((n) => h('li', { id: 'nx-' + v.so + '-' + n.id }, htmlAnToan(n.html)))) : null;
       trai.append(h('section', { class: 'the-diem' },
         h('div', { style: 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap' }, h('b', null, 'Đề ' + v.so + ' · ' + (v.phan || x.phan || '') + (x.tieuDe ? ': ' + x.tieuDe : '')), h('span', { class: 'phu' }, v.tu + ' từ')),
-        de.maBaiLop ? deTrenLop(de.maBaiLop, x) : null,
+        de.maBaiLop ? deTrenLop(de.maBaiLop, x) : deVeNha(de, x),
         daCham && v.chua ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, h('del', null, 'gạch đỏ'), ' = phần của em thầy bỏ · ', h('ins', null, 'chữ xanh'), ' = thầy sửa', bai.querySelector('[data-nhan]') ? ' · nhãn nhỏ cạnh chỗ sửa = loại lỗi' : '') : null,
         bai, nx));
     });
