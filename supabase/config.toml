@@ -9,5 +9,5 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.sao-luu]
-# Chỉ máy chủ tệp gọi, kiểm bằng SAO_LUU_KHOA
+# Chỉ máy chủ tệp gọi, kiểm bằng dấu vân tay khóa trong _shared/khoa-sao-luu.js
 verify_jwt = false
