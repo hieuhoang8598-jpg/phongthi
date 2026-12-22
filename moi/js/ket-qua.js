@@ -1,6 +1,7 @@
 // Xem lại bài Nghe / Đọc đã nộp: tải kết quả máy chủ chấm rồi vẽ lại nguyên đề, đáp án hiện ngay trong từng ô.
 import { h } from './giao-dien.js';
-import { xemBaiNL } from './sb.js';
+import { xemBaiNL, daXemBai } from './sb.js';
+import { dangXemNhu } from './xem-nhu.js';
 import { moXemLai } from './lam-nl.js';
 import { veKetQuaBT } from './lam-bt.js';
 import { veKetQuaWS, htmlAnToan } from './ket-qua-ws.js';
@@ -21,6 +22,8 @@ export async function veKetQua(S, maBai, goc) {
     }
     if (dl.loai !== 'Writing' && dl.loai !== 'Speaking') vuaNop.set(maBai, dl);
   }
+  const b = S.baiNop.find((x) => x.maBai === maBai); // Trang thầy mở bài thì danh sách này trống
+  if (b && !b.daXem && dl.trang_thai === 'Đã chấm' && !dangXemNhu()) { b.daXem = true; daXemBai(maBai); }
   if (dl.cu) return veBaiCu(dl, goc);
   if (dl.loai === 'Writing' || dl.loai === 'Speaking') return veKetQuaWS(S, dl, goc, cuiVuaNop.get(maBai));
   if (dl.loai === 'Bài tập' && dl.de) return veKetQuaBT(S, dl, goc, cuiVuaNop.get(maBai));

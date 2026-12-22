@@ -138,6 +138,10 @@ export function tenBai(b) {
   return ma + ' · ' + (pv.toUpperCase() === 'FULL' ? 'Full test' : m ? 'Phần ' + m[1] + (m[2] ? ', nhóm ' + m[2] : '') : pv);
 }
 
+const HAN_MOI = 14 * 864e5;
+/** Writing / Speaking thầy vừa trả trong 14 ngày mà em chưa mở xem */
+export const moiCham = (b, bayGio = new Date()) => (b.loai === 'Writing' || b.loai === 'Speaking') && b.trangThai === 'Đã chấm' && !b.daXem && !!b.chamLuc && bayGio - b.chamLuc < HAN_MOI;
+
 export function veTrangChu(S, noi) {
   const bayGio = new Date();
   const cuaKhoa = S.de.filter((d) => d.khoa === S.khoa);
@@ -151,7 +155,17 @@ export function veTrangChu(S, noi) {
   const quaHan = canLam.filter((d) => (hanDe(S, d) || {}).k === 'qua').length;
   const doDang = cuaKhoa.filter((d) => coNhap(S.hs.maHS, d)).length;
   const thangNay = S.baiNop.filter((b) => b.nopLuc.getMonth() === bayGio.getMonth() && b.nopLuc.getFullYear() === bayGio.getFullYear()).length;
-  const daCham = S.baiNop.filter((b) => b.diem).slice(0, 3);
+  // bài thầy vừa trả lên đầu (kể cả bài nộp đã lâu), rồi tới các bài có điểm gần nhất
+  const moi = S.baiNop.filter((b) => moiCham(b, bayGio)).sort((a, b) => b.chamLuc - a.chamLuc);
+  const daCham = moi.slice(0, 5).concat(S.baiNop.filter((b) => b.diem && !moi.includes(b)).slice(0, Math.max(0, 3 - moi.length)));
+  const nhomCham = daCham.length ? h('div', { class: 'nhom-the' },
+      h('h2', null, 'Bài đã chấm gần đây'),
+      moi.length ? h('p', { class: 'phu', style: 'margin:-6px 0 0' }, 'Thầy vừa trả ' + moi.length + ' bài, em mở xem phần chữa nhé.') : null,
+      daCham.map((b) => h('div', { class: 'the-de', style: 'flex-wrap:wrap' },
+        h('span', { class: 'ky-nang ' + chuKyNang(b.loai), 'aria-hidden': 'true' }, chuKyNang(b.loai)),
+        h('span', { class: 'giua', style: 'min-width:200px' }, h('span', { class: 'ten', style: 'margin:0' }, tenBai(b), moi.includes(b) ? h('span', { class: 'chip moi', style: 'margin-left:8px;vertical-align:middle' }, 'Mới chấm') : null), h('span', { class: 'mo' }, 'Nộp ' + luc(b.nopLuc) + (b.ketQua ? ' · ' + b.ketQua : ''))),
+        h('span', { class: 'so', style: 'font-size:36px' }, b.diem),
+        h('a', { href: '#/ket-qua/' + encodeURIComponent(b.maBai), style: 'font-weight:600' }, 'Xem lại bài')))) : null;
   const L = S.lua;
   const loiChao = canLam.length
     ? 'Chào ' + tenGoi(S.hs.hoTen) + ', hôm nay làm ' + Math.min(canLam.length, Math.max(1, L.canTuanNay || 1)) + ' bài nhé'
@@ -169,6 +183,7 @@ export function veTrangChu(S, noi) {
           h('div', null, h('div', { class: 'so', style: 'color:var(--cam-dam)' }, canLam.length), h('div', { class: 'nhan' }, 'Bài về nhà cần làm')),
           h('div', null, h('div', { class: 'so', style: 'color:var(--do-dang)' }, doDang), h('div', { class: 'nhan' }, 'Đang làm dở')),
           h('div', null, h('div', { class: 'so', style: 'color:var(--ok)' }, thangNay), h('div', { class: 'nhan' }, 'Đã nộp tháng này'))),
+        moi.length ? nhomCham : null, // có bài vừa trả: đưa lên trên cho em thấy ngay
         h('div', { class: 'nhom-the' },
           h('h2', null, 'Bài thầy giao'),
           canLam.length ? canLam.slice(0, 6).map((d, i) => theDe(S, d, i === 0))
@@ -178,12 +193,6 @@ export function veTrangChu(S, noi) {
           h('p', { class: 'mo', style: 'margin:-6px 0 0' }, 'Bài của buổi chưa học. Học xong buổi đó rồi làm nhé.'),
           sapToi.slice(0, 3).map((d) => theDe(S, d, false))) : null,
         theDiemYeu(S),
-        daCham.length ? h('div', { class: 'nhom-the' },
-          h('h2', null, 'Bài đã chấm gần đây'),
-          daCham.map((b) => h('div', { class: 'the-de', style: 'flex-wrap:wrap' },
-            h('span', { class: 'ky-nang ' + chuKyNang(b.loai), 'aria-hidden': 'true' }, chuKyNang(b.loai)),
-            h('span', { class: 'giua', style: 'min-width:200px' }, h('span', { class: 'ten', style: 'margin:0' }, tenBai(b)), h('span', { class: 'mo' }, 'Nộp ' + luc(b.nopLuc) + (b.ketQua ? ' · ' + b.ketQua : ''))),
-            h('span', { class: 'so', style: 'font-size:36px' }, b.diem),
-            h('a', { href: '#/ket-qua/' + encodeURIComponent(b.maBai), style: 'font-weight:600' }, 'Xem lại bài')))) : null),
+        moi.length ? null : nhomCham),
       h('aside', { class: 'cot-phu', 'aria-label': 'Tiến bộ và lớp' }, bandGanDay(S), luaTraiLop(S))));
 }
