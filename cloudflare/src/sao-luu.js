@@ -34,7 +34,7 @@ export async function chaySaoLuu(env, khoa, kieu) {
   const goi = (q = '') => fetch(env.SB_URL + '/functions/v1/sao-luu' + q, { headers: { 'x-khoa-sao-luu': khoa } });
   try {
     const r = await goi();
-    if (!r.ok) throw new Error('máy chủ dữ liệu trả lỗi ' + r.status);
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).loi || 'máy chủ dữ liệu trả lỗi ' + r.status);
     const { bang } = await r.json(), phan = [];
     let dong = 0;
     for (let i = 0; i < bang.length; i += 3) { // 3 bảng một lượt

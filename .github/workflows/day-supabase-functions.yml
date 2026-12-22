@@ -6,7 +6,7 @@ name: Đẩy máy chủ chấm bài Supabase
 on:
   push:
     branches: [main]
-    paths: ['supabase/functions/**', 'supabase/config.toml']
+    paths: ['supabase/functions/**', 'supabase/config.toml', '.github/workflows/day-supabase-functions.yml']
   workflow_dispatch:
 
 concurrency:
@@ -48,4 +48,4 @@ jobs:
           # khóa riêng cho việc sao lưu, tính từ R2_KHOA_DAY giống cloudflare/src/index.js (bỏ dấu cách thừa hai đầu)
           export KHOA_SL=$(python3 -c "import hmac,hashlib,os; k=os.environ['KHOA_DAY'].strip(); assert len(k)>=20, 'R2_KHOA_DAY thieu'; print(hmac.new(k.encode(),b'sao-luu',hashlib.sha256).hexdigest())")
           echo "::add-mask::$KHOA_SL"
-          supabase secrets set SAO_LUU_KHOA="$KHOA_SL" --project-ref rpcdsvxtylijbsfdizxr
+          supabase secrets set SAO_LUU_KHOA="$KHOA_SL" --project-ref rpcdsvxtylijbsfdizxr --yes
