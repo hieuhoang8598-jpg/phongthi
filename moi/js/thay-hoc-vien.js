@@ -5,7 +5,7 @@ import { tomTatChuyenCan } from './chuyen-can.js';
 import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
-import { trangThaiHV, TRANG_THAI } from './trang-thai-hv.js';
+import { trangThaiHV, TRANG_THAI, nhanTrangThai } from './trang-thai-hv.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
@@ -88,7 +88,7 @@ function oHocVien(x) {
 /** Ô trạng thái: nhãn + điểm đầu vào → mục tiêu. Rê chuột vào nhãn: điểm thi thật (đã đạt / chưa đạt) hoặc lý do. */
 function oTrangThai(x) {
   if (!x.tt) return h('span', { class: 'phu', title: 'Chưa tải được điểm đánh giá, thầy tải lại trang nhé' }, '?');
-  return h('div', { class: 'o-tt' }, h('span', { class: 'chip ' + x.tt.lop, title: x.tt.vi || null }, x.tt.nhan), x.tt.phu ? h('small', null, x.tt.phu) : null);
+  return h('div', { class: 'o-tt' }, nhanTrangThai(x.tt), x.tt.phu ? h('small', null, x.tt.phu) : null);
 }
 
 /** Ô In-class writing: band bài gần nhất + số bài, nhắc bài chờ chấm. Bấm vào mở hồ sơ em. */

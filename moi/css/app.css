@@ -375,7 +375,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .bang tr.nghi td { color: var(--chu-phu); }
 .canh-bao { color: var(--cam-dam); font-weight: 600; }
 .o-tt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; white-space: nowrap; }
-.chip[title] { cursor: help; }
+.nhan-tt { cursor: pointer; }
+.tt-tin { position: fixed; z-index: 1000; max-width: min(340px, calc(100vw - 16px)); padding: 10px 14px; border-radius: 12px; background: var(--den); color: #fff; font-size: 14px; line-height: 1.55; white-space: pre-line; pointer-events: none; box-shadow: 0 6px 20px rgba(20, 20, 20, .2); }
 /* Bảng My students: ô nào cũng dòng chính trên, dòng phụ dưới, thẳng mép trái */
 .bang-hv { font-variant-numeric: tabular-nums; }
 .bang-hv td { padding: 12px; height: 44px; white-space: nowrap; }
