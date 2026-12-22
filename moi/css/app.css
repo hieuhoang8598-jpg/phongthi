@@ -1314,3 +1314,17 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 @media (max-width: 560px) { .ld-cot { grid-template-columns: minmax(0, 1fr); } .thanh-thay .tt-tren { padding: 8px 14px; gap: 8px; } .menu-con { padding: 0 8px; } .td-the { padding: 16px; } .td-dong { flex-wrap: wrap; } .td-chinh { flex-basis: 70%; } .td-nut { width: 100%; } .ld-chot section { padding: 18px 16px; } .menu-thay a { padding: 0 10px; } }
 .ld-chot input:not([type=checkbox]), .ld-chot select { min-height: 44px; font-size: 15px; }
 @media (max-width: 560px) { .thanh-thay { position: static; } .ld-chot { padding: 0; } .ld-chot .hp-luoi { grid-template-columns: minmax(0, 1fr); } .hp-dau h1 { flex-basis: 100%; } }
+
+/* ---------- Phiếu kết quả đầu vào + lộ trình, khổ A4 ---------- */
+@page phieu4 { size: A4 portrait; margin: 13mm 14mm; }
+.phieu.a4 { page: phieu4; width: 210mm; min-height: 296mm; padding: 13mm 14mm; font-size: 14px; gap: 18px; }
+.phieu.a4 .dau img { width: 190px; height: 53px; } .phieu.a4 h1 { font-size: 42px; } .phieu.a4 dl { grid-template-columns: 90px minmax(0, 1fr); }
+.phieu.a4 h2 { margin: 0 0 8px; font-family: var(--f-tieu-de); font-weight: 900; font-size: 24px; line-height: 1.1; color: var(--cam-dam); break-after: avoid; } .phieu.a4 p { margin: 0; }
+.pt-chu { white-space: pre-line; overflow-wrap: anywhere; }
+.pt-diem { display: flex; gap: 10px; break-inside: avoid; } .pt-diem > div { flex: 1; background: #FFF0E2; border-radius: 14px; padding: 12px 8px; text-align: center; } .pt-diem b { display: block; font-family: var(--f-tieu-de); font-weight: 900; font-size: 36px; line-height: 1; } .pt-diem span { font-size: 13px; color: #4A4038; }
+.pt-diem .oa { background: #141414; color: #fff; } .pt-diem .oa span { color: #fff; }
+.pt-chang { list-style: none; margin: 0; padding: 0; } .pt-chang li { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid #E3D7CB; break-inside: avoid; } .pt-chang li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pt-chang .so { width: 34px; height: 34px; border-radius: 999px; background: var(--cam); color: #141414; font-size: 22px; display: flex; align-items: center; justify-content: center; flex: none; }
+.pt-ten { display: flex; justify-content: space-between; gap: 12px; } .pt-ten b { font-size: 16px; } .pt-ten span { color: #4A4038; white-space: nowrap; }
+.pt-tong { border-top: 1px solid #E3D7CB; padding-top: 10px; }
+@media print { .phieu.a4 { width: auto; min-height: 268mm; padding: 0; } }
