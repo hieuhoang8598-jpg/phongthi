@@ -1,8 +1,9 @@
 // Trang thầy · Học phí: danh sách đăng ký, ghi thu tiền, thêm / sửa đăng ký, gói học, tài khoản nhận tiền.
 //   #/thay/hoc-phi · /<mã ĐK> · /moi/<mã HS> · /cai-dat
 import { h, bao, hoi } from './giao-dien.js';
-import { layHocPhi, layGoiHoc, luuGoiHoc, layCaiDat, luuCaiDat, layHocSinhGon, layLopLich, layLoTrinh, luuDangKy, doiTrangThaiDK, xoaDangKy, ghiPhieuThu, huyPhieuThu } from './sb.js';
+import { layHocPhi, layGoiHoc, luuGoiHoc, layCaiDat, luuCaiDat, layHocSinhGon, layLopLich, layLoTrinh, luuDangKy, doiTrangThaiDK, xoaDangKy, ghiPhieuThu, huyPhieuThu, layLeads } from './sb.js';
 import { tinhTatCa, chiaDiemDanh, trieu, dong, docTien, NGAN_HANG } from './hoc-phi.js';
+import { huyChotKhach } from './huy-chot.js';
 import { KHOA } from './cau-hinh.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
@@ -16,9 +17,9 @@ let D = null, loc = '', q = '';
 export async function veHocPhi(noi, muc, phu) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải học phí…'));
   try {
-    const [hp, goi, cd, hs, lop] = await Promise.all([layHocPhi(), layGoiHoc(), layCaiDat('chuyen_khoan'), layHocSinhGon(), layLopLich()]);
+    const [hp, goi, cd, hs, lop, leads] = await Promise.all([layHocPhi(), layGoiHoc(), layCaiDat('chuyen_khoan'), layHocSinhGon(), layLopLich(), layLeads().catch(() => [])]);
     const ten = Object.fromEntries(hs.map((x) => [x.ma_hs, x.ho_ten]));
-    D = { noi, hp, goi, cd, hs, lop, ds: tinhTatCa(hp, homNay()).map((d) => ({ ...d, ten: ten[d.ma_hs] || d.ma_hs })) };
+    D = { noi, hp, goi, cd, hs, lop, leads, ds: tinhTatCa(hp, homNay()).map((d) => ({ ...d, ten: ten[d.ma_hs] || d.ma_hs })) };
   } catch (e) { noi.replaceChildren(h('h1', { class: 'tieu-de-trang' }, 'Học phí'), h('p', { class: 'loi' }, e.message)); return; }
   ve();
   if (muc === 'moi') moDangKy(null, phu); else if (muc === 'cai-dat') moCaiDat(); else if (muc) { const d = D.ds.find((x) => x.ma === muc); if (d) moChiTiet(d); }
@@ -73,16 +74,16 @@ function moCanh(tieuDe, phu, ...con) {
   if (D.canh.getBoundingClientRect().top > innerHeight * .7 || D.canh.getBoundingClientRect().top < 0) D.canh.scrollIntoView({ block: 'start' });
   D.canh.querySelector('h2').focus({ preventScroll: true });
 }
-const o = (id, nhan, el, goi, ca) => { el.id = id; return h('div', { class: 'o' + (ca ? ' ca' : '') }, h('label', { for: id }, nhan), el, goi ? h('span', { class: 'phu', style: 'font-size:12px' }, goi) : null); };
+export const o = (id, nhan, el, goi, ca) => { el.id = id; return h('div', { class: 'o' + (ca ? ' ca' : '') }, h('label', { for: id }, nhan), el, goi ? h('span', { class: 'phu', style: 'font-size:12px' }, goi) : null); };
 /** Ô tiền: tự thêm dấu chấm khi rời ô */
-const oTien = (v, them = {}) => h('input', { inputmode: 'numeric', autocomplete: 'off', value: v == null || v === '' ? '' : tienGon(v), ...them, onblur: (e) => { const n = docTien(e.target.value); if (n != null && !Number.isNaN(n)) e.target.value = tienGon(n); } });
-const nutLuu = (chu) => h('button', { class: 'nut chinh', type: 'submit', style: 'min-height:48px' }, chu);
+export const oTien = (v, them = {}) => h('input', { inputmode: 'numeric', autocomplete: 'off', value: v == null || v === '' ? '' : tienGon(v), ...them, onblur: (e) => { const n = docTien(e.target.value); if (n != null && !Number.isNaN(n)) e.target.value = tienGon(n); } });
+export const nutLuu = (chu) => h('button', { class: 'nut chinh', type: 'submit', style: 'min-height:48px' }, chu);
 /** Chạy việc lưu: khóa nút, hiện lỗi ngay trong khung */
-async function lam(nut, loiE, viec) {
+export async function lam(nut, loiE, viec) {
   const chu = nut.textContent; loiE.hidden = true; nut.disabled = true; nut.textContent = 'Đang lưu…';
   try { await viec(); } catch (e) { loiE.textContent = e.message; loiE.hidden = false; loiE.scrollIntoView({ block: 'nearest' }); } finally { nut.disabled = false; nut.textContent = chu; }
 }
-const oLoi = () => h('p', { class: 'loi', role: 'alert', hidden: true });
+export const oLoi = () => h('p', { class: 'loi', role: 'alert', hidden: true });
 
 function moChiTiet(d) {
   D.mo = d.ma; veBang();
@@ -116,6 +117,8 @@ function moChiTiet(d) {
       t.huy ? h('span', { class: 'phu' }, 'đã hủy') : h('button', { class: 'nut-chu', type: 'button', onclick: async () => {
         if (!(await hoi({ tieuDe: 'Hủy phiếu ' + t.ma + '?', noiDung: 'Dùng khi thầy ghi nhầm. ' + dong(t.so_tien) + ' sẽ không tính vào số đã đóng nữa, phiếu vẫn còn trong danh sách với dấu đã hủy.', co: 'Hủy phiếu', khong: 'Giữ lại' }))) return;
         try { await huyPhieuThu(t.ma, 'Ghi nhầm'); bao('Đã hủy ' + t.ma + '.', 3); await taiLai(d.ma); } catch (e) { bao(e.message, 6); } } }, 'Hủy phiếu')))) : null,
+    d.trang_thai === 'Đang học' && d.daDong === 0 && D.leads.some((l) => l.ma_hs === d.ma_hs && l.buoc === 'Đã chốt') ? h('div', { class: 'hp-huy-chot' }, h('h3', null, 'Khách đổi ý, không học nữa?'),
+      h('p', { class: 'phu' }, 'Khách quay về Leads, cột Không chốt.'), h('button', { class: 'nut nho', type: 'button', style: 'color:var(--sai)', onclick: async () => { if (await huyChotKhach(D.leads.find((l) => l.ma_hs === d.ma_hs), [d])) await taiLai(); } }, 'Hủy chốt')) : null,
     h('div', { style: 'border-top:1px solid var(--ke);padding-top:14px;display:flex;gap:8px;flex-wrap:wrap' },
       d.trang_thai === 'Đã hủy' ? h('button', { class: 'nut nho', type: 'button', onclick: () => doi('Đang học', { tieuDe: 'Mở lại đăng ký ' + d.ma + '?', co: 'Mở lại' }) }, 'Mở lại')
         : [h('button', { class: 'nut nho', type: 'button', onclick: () => moDangKy(d) }, 'Sửa đăng ký'),
@@ -127,14 +130,16 @@ function moChiTiet(d) {
 }
 
 /* ---------- Thêm / sửa đăng ký ---------- */
-function moDangKy(d, maHS) {
-  D.mo = d ? d.ma : null; veBang();
-  const loiE = oLoi(), hsDau = d ? d.ma_hs : maHS || '';
-  const hs = h('select', { disabled: !!d }, h('option', { value: '' }, '— chọn học viên —'), D.hs.filter((x) => x.dang_hoc !== false || x.ma_hs === hsDau).map((x) => h('option', { value: x.ma_hs, selected: x.ma_hs === hsDau }, x.ho_ten + (x.lop ? ' · ' + x.lop : ''))));
-  const goi = h('select', null, h('option', { value: '' }, '— tự nhập —'), KHOA.map((k) => h('optgroup', { label: k }, D.goi.filter((g) => g.khoa === k && g.mo).map((g) => h('option', { value: g.ma }, k + ' · ' + g.hinh_thuc + (g.don_gia ? ' · ' + tienGon(g.don_gia) : ''))))));
-  if (d) { const g = D.goi.find((x) => x.khoa === d.khoa && x.hinh_thuc === d.hinh_thuc); if (g && g.mo) goi.value = g.ma; }
+/** Phần thân của form đăng ký, dùng chung cho Học phí và trang Chốt. K = { hp, goi, lop, hs, chot }.
+ *  chot: chưa có học viên (sắp tạo) → bỏ ô học viên, phụ huynh, buổi đã học. Trả về { than, nguon } ; nguon() = dữ liệu gửi máy chủ, ném lỗi nếu thiếu */
+export function khungDangKy(K, d, maHS) {
+  const hsDau = d ? d.ma_hs : maHS || '';
+  const hs = h('select', { disabled: !!d }, h('option', { value: '' }, '— chọn học viên —'), K.hs.filter((x) => x.dang_hoc !== false || x.ma_hs === hsDau).map((x) => h('option', { value: x.ma_hs, selected: x.ma_hs === hsDau }, x.ho_ten + (x.lop ? ' · ' + x.lop : ''))));
+  const goi = h('select', null, h('option', { value: '' }, '— tự nhập —'), KHOA.map((k) => h('optgroup', { label: k }, K.goi.filter((g) => g.khoa === k && g.mo).map((g) => h('option', { value: g.ma }, k + ' · ' + g.hinh_thuc + (g.don_gia ? ' · ' + tienGon(g.don_gia) : ''))))));
+  if (d) { const g = K.goi.find((x) => x.khoa === d.khoa && x.hinh_thuc === d.hinh_thuc); if (g && g.mo) goi.value = g.ma; }
   const khoa = h('select', null, KHOA.map((k) => h('option', { selected: d && d.khoa === k }, k)));
-  const lop = h('select', null, h('option', { value: '' }, '— chưa xếp —'), D.lop.filter((l) => l.dang_hoc || (d && d.lop === l.ma)).map((l) => h('option', { value: l.ma, selected: d && d.lop === l.ma }, l.ma)));
+  const lop = h('select', null, h('option', { value: '' }, '— chưa xếp —'), K.lop.filter((l) => l.dang_hoc || (d && d.lop === l.ma)).map((l) => h('option', { value: l.ma, selected: d && d.lop === l.ma }, l.ma)), K.chot ? h('option', { value: '__moi' }, '+ Lớp mới…') : null);
+  const lopMoi = h('input', { placeholder: 'Tên lớp mới, vd NL03', 'aria-label': 'Tên lớp mới', autocomplete: 'off', hidden: true, style: 'margin-top:6px' });
   const sb = h('input', { type: 'number', min: '1', max: '500', inputmode: 'numeric', value: d ? d.so_buoi : '' }), dg = oTien(d ? d.don_gia : ''), ud = oTien(d && d.uu_dai ? d.uu_dai : '', { placeholder: '0' });
   const bd = h('input', { type: 'date', value: d ? d.bat_dau : homNay() }), bt = h('input', { type: 'number', min: '0', max: '500', inputmode: 'numeric', value: d ? d.buoi_truoc : 0 });
   const ma = h('input', { placeholder: 'để trống: máy tự đặt', autocomplete: 'off' }), ph = h('input', { value: d ? d.phu_huynh : '', autocomplete: 'off' }), sdt = h('input', { type: 'tel', value: d ? d.sdt : '', autocomplete: 'off' });
@@ -152,20 +157,19 @@ function moDangKy(d, maHS) {
   const doiSo = () => { if (!tuTay) { chia(); veDot(); } else veTong(); };
   [sb, dg, ud].forEach((e) => e.addEventListener('input', doiSo));
   // số buổi đã điểm danh kể từ ngày bắt đầu → thầy thấy ngay để khỏi nhập trùng
-  const xemBuoi = () => { if (!hs.value || !bd.value) return dat(goiBD, 'Điểm danh từ ngày này được tính vào khóa.');
+  const xemBuoi = () => { if (K.chot) return dat(goiBD, 'Điểm danh từ ngày này được tính vào khóa.'); if (!hs.value || !bd.value) return dat(goiBD, 'Điểm danh từ ngày này được tính vào khóa.');
     const gia = { ma: d ? d.ma : 'ĐK999999', ma_hs: hs.value, lop: lop.value || null, bat_dau: bd.value, trang_thai: 'Đang học' };
-    const n = chiaDiemDanh([...D.hp.dk.filter((x) => x.ma !== gia.ma), gia], D.hp.dd)[gia.ma]; dat(goiBD, 'Web đã điểm danh ' + n + ' buổi tính vào khóa này.'); };
+    const n = chiaDiemDanh([...K.hp.dk.filter((x) => x.ma !== gia.ma), gia], K.hp.dd)[gia.ma]; dat(goiBD, 'Web đã điểm danh ' + n + ' buổi tính vào khóa này.'); };
   const xemRoadmap = async () => { const k = khoa.value; dat(goiSB); if (/1-1/.test(hinhThuc)) { dat(goiSB, 'Lớp 1-1: thầy tự nhập số buổi.'); return; }
     const n = (await layLoTrinh(k).catch(() => [])).length; if (khoa.value !== k || /1-1/.test(hinhThuc)) return; if (n) { dat(goiSB, 'Roadmap đang có ' + n + ' buổi.'); if (!sb.value) { sb.value = n; doiSo(); } } };
-  goi.onchange = () => { const g = D.goi.find((x) => x.ma === goi.value); if (!g) { hinhThuc = ''; return; } khoa.value = g.khoa; hinhThuc = g.hinh_thuc; if (g.don_gia) dg.value = tienGon(g.don_gia); sb.value = ''; doiSo(); xemRoadmap(); };
+  goi.onchange = () => { const g = K.goi.find((x) => x.ma === goi.value); if (!g) { hinhThuc = ''; return; } khoa.value = g.khoa; hinhThuc = g.hinh_thuc; if (g.don_gia) dg.value = tienGon(g.don_gia); sb.value = ''; doiSo(); xemRoadmap(); };
   khoa.onchange = () => { goi.value = ''; hinhThuc = ''; sb.value = ''; xemRoadmap(); };
-  const chonLop = () => { const l = D.lop.find((x) => x.ma === lop.value); if (l && !d) { if (l.bat_dau && l.bat_dau < homNay()) bd.value = l.bat_dau; if (l.khoa && l.khoa !== khoa.value) { khoa.value = l.khoa; khoa.onchange(); } } xemBuoi(); };
-  const chonHS = () => { const x = D.hs.find((y) => y.ma_hs === hs.value); if (x && x.lop && [...lop.options].some((p) => p.value === x.lop)) lop.value = x.lop; chonLop(); };
+  const chonLop = () => { lopMoi.hidden = lop.value !== '__moi'; if (!lopMoi.hidden) lopMoi.focus(); const l = K.lop.find((x) => x.ma === lop.value); if (l && !d) { if (l.bat_dau && (K.chot ? l.bat_dau > homNay() : l.bat_dau < homNay())) bd.value = l.bat_dau; if (l.khoa && l.khoa !== khoa.value) { khoa.value = l.khoa; khoa.onchange(); } } xemBuoi(); };
+  const chonHS = () => { const x = K.hs.find((y) => y.ma_hs === hs.value); if (x && x.lop && [...lop.options].some((p) => p.value === x.lop)) lop.value = x.lop; chonLop(); };
   hs.onchange = chonHS; lop.onchange = chonLop; bd.onchange = xemBuoi;
-  const nut = nutLuu(d ? 'Lưu thay đổi' : 'Lưu đăng ký');
-  moCanh(d ? 'Sửa ' + d.ma : 'Thêm đăng ký', d ? d.ten : null, h('form', { onsubmit: (e) => { e.preventDefault(); lam(nut, loiE, async () => {
+  const nguon = () => {
     const p = phaiDong(), m = ma.value.trim().toUpperCase().replace(/^DK/, 'ĐK');
-    if (!hs.value) throw new Error('Thầy chọn học viên nhé.');
+    if (!K.chot && !hs.value) throw new Error('Thầy chọn học viên nhé.');
     if (p == null) throw new Error('Thầy nhập số buổi và đơn giá nhé.');
     if (Number.isNaN(docTien(ud.value))) throw new Error('Ưu đãi phải là số tiền.');
     if (p < 0) throw new Error('Ưu đãi không được lớn hơn học phí.');
@@ -174,16 +178,25 @@ function moDangKy(d, maHS) {
     const cac = p === 0 ? [] : dot;
     if (cac.some((x) => !x.so_tien || !x.han)) throw new Error('Mỗi đợt cần đủ số tiền và hạn đóng.');
     if (cac.reduce((s, x) => s + x.so_tien, 0) !== p) throw new Error('Các đợt cộng lại phải bằng ' + dong(p) + '.');
-    const ra = await luuDangKy({ ma: d ? d.ma : m, moi: !d, ma_hs: hs.value, lop: lop.value, khoa: khoa.value, hinh_thuc: hinhThuc, so_buoi: Number(sb.value), don_gia: docTien(dg.value), uu_dai: docTien(ud.value) || 0,
-      bat_dau: bd.value, buoi_truoc: Number(bt.value) || 0, phu_huynh: ph.value.trim(), sdt: sdt.value.trim(), ghi_chu: gc.value.trim(), trang_thai: d ? d.trang_thai : 'Đang học', dot: cac });
-    bao('Đã lưu ' + ra + '.', 3); await taiLai(ra);
-  }); } }, loiE, h('div', { class: 'hp-luoi' },
-    o('dk-hs', 'Học viên', hs, null, true), o('dk-goi', 'Gói học', goi, null, true), o('dk-khoa', 'Khóa', khoa), o('dk-lop', 'Lớp', lop),
+    if (lop.value === '__moi' && !/^[A-Za-z0-9_-]{1,20}$/.test(lopMoi.value.trim())) throw new Error('Tên lớp mới chỉ gồm chữ không dấu, số, - hoặc _.');
+    return { ma: d ? d.ma : m, moi: !d, ma_hs: hs.value, lop: lop.value === '__moi' ? lopMoi.value.trim().toUpperCase() : lop.value, lopMoi: lop.value === '__moi', khoa: khoa.value, hinh_thuc: hinhThuc, so_buoi: Number(sb.value), don_gia: docTien(dg.value), uu_dai: docTien(ud.value) || 0,
+      bat_dau: bd.value, buoi_truoc: Number(bt.value) || 0, phu_huynh: ph.value.trim(), sdt: sdt.value.trim(), ghi_chu: gc.value.trim(), trang_thai: d ? d.trang_thai : 'Đang học', dot: cac };
+  };
+  veDot(); if (d) { xemBuoi(); xemRoadmap(); } else { if (!K.chot) chonHS(); if (!sb.value) xemRoadmap(); }
+  return { than: [h('div', { class: 'hp-luoi' },
+    K.chot ? null : o('dk-hs', 'Học viên', hs, null, true), o('dk-goi', 'Gói học', goi, null, true), o('dk-khoa', 'Khóa', khoa), (() => { const e = o('dk-lop', 'Lớp', lop); e.append(lopMoi); return e; })(),
     (() => { const e = o('dk-sb', 'Số buổi', sb); e.append(goiSB); return e; })(), o('dk-dg', 'Đơn giá một buổi', dg), o('dk-ud', 'Ưu đãi (số tiền giảm)', ud), d ? h('span') : o('dk-ma', 'Mã đăng ký', ma)),
     tongE, h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('h3', null, 'Các đợt đóng'), hopDot),
-    h('div', { class: 'hp-luoi' }, (() => { const e = o('dk-bd', 'Ngày bắt đầu khóa', bd); e.append(goiBD); return e; })(), o('dk-bt', 'Buổi học trước đó', bt, 'Đã học mà web không có điểm danh.'),
-      o('dk-ph', 'Phụ huynh', ph), o('dk-sdt', 'Số điện thoại', sdt), o('dk-gc', 'Ghi chú', gc, null, true)), nut));
-  veDot(); if (d) { xemBuoi(); xemRoadmap(); } else { chonHS(); if (!sb.value) xemRoadmap(); }
+    h('div', { class: 'hp-luoi' }, (() => { const e = o('dk-bd', 'Ngày bắt đầu khóa', bd); e.append(goiBD); return e; })(), K.chot ? null : o('dk-bt', 'Buổi học trước đó', bt, 'Đã học mà web không có điểm danh.'),
+      K.chot ? null : o('dk-ph', 'Phụ huynh', ph), K.chot ? null : o('dk-sdt', 'Số điện thoại', sdt), o('dk-gc', 'Ghi chú', gc, null, true))], nguon, datLop: (ma) => { lop.value = ma; chonLop(); }, datKhoa: (k) => { khoa.value = k; khoa.onchange(); } };
+}
+function moDangKy(d, maHS) {
+  D.mo = d ? d.ma : null; veBang();
+  const loiE = oLoi(), nut = nutLuu(d ? 'Lưu thay đổi' : 'Lưu đăng ký'), k = khungDangKy(D, d, maHS);
+  moCanh(d ? 'Sửa ' + d.ma : 'Thêm đăng ký', d ? d.ten : null, h('form', { onsubmit: (e) => { e.preventDefault(); lam(nut, loiE, async () => {
+    const ra = await luuDangKy(k.nguon());
+    bao('Đã lưu ' + ra + '.', 3); await taiLai(ra);
+  }); } }, loiE, k.than, nut));
 }
 
 /* ---------- Gói học + tài khoản nhận tiền ---------- */

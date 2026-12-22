@@ -8,7 +8,7 @@ Các file SQL chứa dữ liệu học viên: không đưa lên GitHub, dùng xo
 """
 import gzip, json, pathlib, sys
 COT_TU_TINH = {'danh_gia': {'overall'}, 'dang_ky': {'phai_dong'}}   # cột máy chủ tự tính, không chèn được
-SO_TU_TANG = {'ky_nang_bo_tro', 'luyen_cau', 'luyen_muc'}  # id tự tăng
+SO_TU_TANG = {'ky_nang_bo_tro', 'luyen_cau', 'luyen_muc', 'leads', 'lead_nhat_ky', 'cham_soc', 'chi_phi'}  # id tự tăng
 TOI_DA = 700_000  # ký tự mỗi file, để SQL Editor nhận được
 
 def main():

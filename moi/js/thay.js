@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop, demChoCham, layLeads, layHocPhi, layChamSoc } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
@@ -15,6 +15,11 @@ import { veLichDay } from './thay-lich.js';
 import { veLoTrinh } from './thay-lo-trinh.js';
 import { veHocPhi } from './thay-hoc-phi.js';
 import { vePhieu } from './thay-phieu.js';
+import { veLeads, canFollow } from './thay-leads.js';
+import { veToday } from './thay-today.js';
+import { veService, viecService } from './thay-service.js';
+import { veChiPhi, veDashboard } from './thay-chi-phi.js';
+import { tinhTatCa } from './hoc-phi.js';
 import { veSaoLuu, canNhac } from './thay-sao-luu.js';
 import { veKetQua } from './ket-qua.js';
 import { xetHan } from './han.js';
@@ -38,8 +43,9 @@ const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) 
 
 export async function moTrangThay(goc, thay) {
   T = { goc, thay, ds: [] };
-  if (!/^#\/thay\//.test(location.hash)) location.hash = '#/thay/cho-cham';
+  if (!/^#\/thay\//.test(location.hash)) location.hash = '#/thay/today';
   goiSaoLuu('ds').then(ghiSaoLuu).catch(() => { }); // chạy nền, không làm chậm trang
+  window.addEventListener('plb:dem', () => { if (T) { T.demLuc = 0; clearTimeout(T.hen); T.hen = setTimeout(taiDem, 800); } });
   await veThay();
 }
 /** Dấu ⚠ ở chữ Sao lưu trên thanh đầu trang khi sao lưu có trục trặc */
@@ -57,7 +63,8 @@ export async function veThay() {
   if (trang === 'xem' && ma) return xemBaiTuCham(ma, phu, tab);
   if (trang === 'cham' && ma) return moCham(ma);
   const noi = h('main', { id: 'noi-dung', class: 'khung', style: 'padding-top:28px;padding-bottom:56px' });
-  T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang || 'cho-cham'), noi);
+  T.goc.replaceChildren(thanhThay(trang === 'danh-gia' ? 'hoc-vien' : trang || 'today'), noi);
+  taiDem();
   if (trang === 'hoc-vien' && ma) { noi.classList.add('rong'); return veHoSo(noi, ma); }
   if (trang === 'hoc-vien') { noi.classList.add('rong'); return veHocVien(noi); }
   if (trang === 'danh-gia') { noi.classList.add('rong'); return veDanhGiaLop(noi); }
@@ -65,6 +72,11 @@ export async function veThay() {
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
   if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
   if (trang === 'lo-trinh') { noi.classList.add('rong'); return veLoTrinh(noi, ma); }
+  if (!trang || trang === 'today') { noi.classList.add('rong'); return veToday(noi); }
+  if (trang === 'leads') { noi.classList.add('rong'); return veLeads(noi, ma, phu); }
+  if (trang === 'service') { noi.classList.add('rong'); return veService(noi); }
+  if (trang === 'chi-phi') { noi.classList.add('rong'); return veChiPhi(noi); }
+  if (trang === 'dashboard') { noi.classList.add('rong'); return veDashboard(noi); }
   if (trang === 'hoc-phi' && ['phieu-bao', 'phieu-thu'].includes(ma) && phu) return vePhieu(noi, ma, phu);
   if (trang === 'hoc-phi') { noi.classList.add('rong'); return veHocPhi(noi, ma, phu); }
   if (trang === 'sao-luu') return veSaoLuu(noi, ghiSaoLuu);
@@ -95,17 +107,35 @@ function nhanMuon(b) {
   return x && x.k === 'muon' ? h('span', { class: 'chip muon', style: 'margin-left:8px' }, x.chu) : null;
 }
 
+/** Menu 5 nhóm: hàng trên là nhóm, hàng dưới là các trang trong nhóm (thầy duyệt màn 28–31, 22/12/2026) */
+const NHOM = [['Today', [['today', 'Today']]],
+  ['Teaching', [['cho-cham', 'Marking'], ['lich', 'My schedule'], ['lop', 'My classes'], ['hoc-vien', 'My students']]],
+  ['Sales', [['leads', 'Leads'], ['service', 'Service']]],
+  ['Finance', [['hoc-phi', 'Học phí'], ['chi-phi', 'Chi phí'], ['dashboard', 'Dashboard']]],
+  ['Content', [['lo-trinh', 'Roadmap'], ['kho-de', 'Test bank'], ['hoc-lieu', 'Materials']]]];
 function thanhThay(hien) {
-  const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
-  const muc = [['cho-cham', 'Marking'], ['lich', 'My schedule'], ['lop', 'My classes'], ['lo-trinh', 'Roadmap'], ['hoc-vien', 'My students'], ['hoc-phi', 'Học phí'], ['kho-de', 'Test bank'], ['hoc-lieu', 'Materials']];
-  return h('header', { class: 'thanh-thay' },
+  const dem = { ...T.dem }; if (T.ds.length) dem['cho-cham'] = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
+  const so = (n) => (n ? h('span', { class: 'dem' }, String(n)) : null), nhom = NHOM.find(([, ds]) => ds.some(([k]) => k === hien));
+  return h('header', { class: 'thanh-thay', 'data-hien': hien }, h('div', { class: 'tt-tren' },
     h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'My workplace'),
-    h('nav', { 'aria-label': 'My workplace', class: 'menu-thay' }, muc.map(([k, chu]) =>
-      h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, k === 'cho-cham' && cho ? h('span', { class: 'dem' }, String(cho)) : null))),
+    h('nav', { 'aria-label': 'Nhóm chính', class: 'menu-thay' }, NHOM.map((n) => h('a', { href: '#/thay/' + n[1][0][0], 'aria-current': n === nhom ? 'page' : null }, n[0], so(n[1].reduce((s, [k]) => s + (dem[k] || 0), 0))))),
     h('span', { style: 'flex:1' }),
     h('a', { href: '#/thay/sao-luu', class: 'tt-sao-luu', 'aria-current': hien === 'sao-luu' ? 'page' : null }, (T.nhacSL ? '⚠ ' : '') + 'Sao lưu'),
     h('span', { class: 'tt-email', style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
-    h('button', { class: 'nut', type: 'button', style: 'min-height:36px', onclick: async () => { if (await hoi({ tieuDe: 'Đăng xuất?', co: 'Đăng xuất' })) { await dangXuat(); location.hash = ''; location.reload(); } } }, 'Đăng xuất'));
+    h('button', { class: 'nut', type: 'button', style: 'min-height:36px', onclick: async () => { if (await hoi({ tieuDe: 'Đăng xuất?', co: 'Đăng xuất' })) { await dangXuat(); location.hash = ''; location.reload(); } } }, 'Đăng xuất')),
+  nhom && nhom[1].length > 1 ? h('nav', { 'aria-label': nhom[0], class: 'menu-con' }, nhom[1].map(([k, chu]) => h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, so(dem[k])))) : null);
+}
+/** Con số trên menu: bài chờ chấm, khách cần follow, việc Service, đợt học phí quá hạn. Chạy nền, tối đa 1 lần mỗi phút; lỗi thì thôi. */
+async function taiDem() {
+  if (T.demLuc && Date.now() - T.demLuc < 60e3) return;
+  T.demLuc = Date.now();
+  const nay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+  const [cham, leads, hp, cs] = await Promise.all([demChoCham().catch(() => 0), layLeads().catch(() => []), layHocPhi().catch(() => null), layChamSoc().catch(() => null)]);
+  const ds = hp ? tinhTatCa(hp, nay) : [];
+  const moi = { 'cho-cham': cham || 0, leads: leads.filter((l) => canFollow(l, nay)).length, service: cs ? viecService(ds, cs, nay).length : 0, 'hoc-phi': ds.filter((d) => d.tt[0] === 'qua').length };
+  if (!T || JSON.stringify(moi) === JSON.stringify(T.dem)) return;
+  T.dem = moi;
+  const cu = T.goc.querySelector('.thanh-thay'); if (cu && !cu.contains(document.activeElement)) cu.replaceWith(thanhThay(cu.dataset.hien));
 }
 
 function veDanhSach(noi) {

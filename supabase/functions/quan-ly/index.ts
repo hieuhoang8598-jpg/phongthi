@@ -2,6 +2,7 @@
 // Chỉ tài khoản trong bảng "thay" gọi được. Học viên đăng nhập bằng Google với đúng email thầy nhập:
 // tài khoản được tạo sẵn với email đã xác nhận, nên Google tự gắn vào đúng tài khoản đó.
 //
+// POST { hanh_dong: 'huy_chot', ma_hs, ly_do }                          → { ok } (xóa em mới chốt từ Leads, chưa đóng tiền, chưa nộp bài)
 // POST { hanh_dong: 'them_hs', ho_ten, email, lop, khoa: [] }          → { ma_hs }
 // POST { hanh_dong: 'sua_hs', ma_hs, ho_ten?, email?, lop?, khoa?, dang_hoc? } → { ok }
 // POST { hanh_dong: 'them_lop', ma, khoa }                               → { ok }
@@ -114,6 +115,14 @@ Deno.serve(async (req) => {
         throw new Loi('Chưa lưu được học viên. Thầy thử lại nhé.', 500);
       }
       return tra(req, { ok: true, ma_hs: maHS });
+    }
+
+    if (body.hanh_dong === 'huy_chot') {
+      const maHS = String(body.ma_hs || '').toUpperCase();
+      const { data: userId, error } = await may.rpc('xoa_hoc_sinh_moi_chot', { p_ma: maHS, p_ly_do: String(body.ly_do || '') });
+      if (error) throw new Loi(error.code === 'P0001' ? error.message : 'Chưa hủy chốt được. Thầy thử lại nhé.', 400);
+      if (userId) { const r = await may.auth.admin.deleteUser(userId); if (r.error) console.error('xoa tai khoan', r.error.message); } // sót thì lần sau dùng lại email vẫn được (taiKhoanMoCoi)
+      return tra(req, { ok: true });
     }
 
     if (body.hanh_dong === 'sua_hs') {

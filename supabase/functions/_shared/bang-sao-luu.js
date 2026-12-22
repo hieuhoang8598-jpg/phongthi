@@ -6,6 +6,7 @@ export const BANG = {
   lich_doi: 'lop,ngay_goc', diem_danh: 'lop,ngay_goc,ma_hs', lich_rieng: 'id', luyen_cau: 'id', luyen_muc: 'id',
   so_cau_sai: 'ma_hs,de_id,muc,cau', lo_trinh: 'khoa', han_rieng: 'lop,ma_de',
   goi_hoc: 'ma', dang_ky: 'ma', dot_dong: 'dang_ky,so', phieu_thu: 'ma', cai_dat: 'khoa',
+  leads: 'id', lead_nhat_ky: 'id', cham_soc: 'id', chi_phi: 'id',
 };
 // Bảng vừa thêm, thầy có thể chưa chạy SQL: chưa có thì bỏ qua, không làm hỏng cả bản sao lưu.
-export const BANG_MOI = ['goi_hoc', 'dang_ky', 'dot_dong', 'phieu_thu', 'cai_dat'];
+export const BANG_MOI = ['goi_hoc', 'dang_ky', 'dot_dong', 'phieu_thu', 'cai_dat', 'leads', 'lead_nhat_ky', 'cham_soc', 'chi_phi'];
