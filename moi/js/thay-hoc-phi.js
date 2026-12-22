@@ -90,15 +90,15 @@ function moChiTiet(d) {
   const st = oTien(d.toi ? d.toi.thieu : ''), nt = h('input', { type: 'date', value: homNay(), max: homNay() });
   const ht = h('select', null, ['Chuyển khoản', 'Tiền mặt'].map((x) => h('option', null, x)));
   const nd = h('input', { maxlength: '200', autocomplete: 'off', value: d.toi ? 'Đóng học phí đợt ' + d.toi.so : '' });
-  const nut = nutLuu('Lưu và mở phiếu thu');
+  const nut = nutLuu('Xác nhận đã nhận tiền');
   const form = d.conNo > 0 && d.trang_thai !== 'Đã hủy' ? h('form', { onsubmit: (e) => { e.preventDefault(); lam(nut, loiE, async () => {
     const n = docTien(st.value);
     if (!n) throw new Error('Thầy nhập số tiền đã nhận nhé.');
     if (n > d.conNo) throw new Error('Số tiền nhiều hơn số còn nợ (' + dong(d.conNo) + ').');
     if (!nt.value || nt.value > homNay()) throw new Error('Ngày nhận chưa đúng.');
     const ma = await ghiPhieuThu({ dang_ky: d.ma, so_tien: n, ngay: nt.value, hinh_thuc: ht.value, noi_dung: nd.value.trim() });
-    bao('Đã lưu ' + ma + '.', 3); location.hash = '#/thay/hoc-phi/phieu-thu/' + ma;
-  }); } }, h('h3', null, 'Ghi thu tiền'), loiE, h('div', { class: 'hp-luoi' }, o('hp-st', 'Số tiền', st), o('hp-nt', 'Ngày nhận', nt), o('hp-ht', 'Hình thức', ht), o('hp-nd', 'Nội dung', nd)), nut) : loiE;
+    bao('Đã ghi nhận ' + dong(n) + ', phiếu thu ' + ma + '.', 4); location.hash = '#/thay/hoc-phi/phieu-thu/' + ma;
+  }); } }, h('h3', null, '2. Khi đã nhận được tiền'), h('p', { class: 'phu' }, 'Bấm xác nhận là số tiền này được trừ vào số còn nợ, rồi mở phiếu thu để thầy in hoặc gửi.'), loiE, h('div', { class: 'hp-luoi' }, o('hp-st', 'Số tiền', st), o('hp-nt', 'Ngày nhận', nt), o('hp-ht', 'Hình thức', ht), o('hp-nd', 'Nội dung', nd)), nut) : loiE;
   const doi = async (tt, hoiGi) => { if (await hoi(hoiGi)) { try { await doiTrangThaiDK(d.ma, tt); bao('Đã lưu.', 3); await taiLai(d.ma); } catch (e) { bao(e.message, 6); } } };
   moCanh(d.ten, [d.ma, d.khoa, d.hinh_thuc, d.lop].filter(Boolean).join(' · '),
     h('div', { class: 'hp-khung' },
@@ -108,9 +108,10 @@ function moChiTiet(d) {
       d.phu_huynh || d.sdt ? h('div', { class: 'phu', style: 'font-size:13px' }, 'Phụ huynh: ' + [d.phu_huynh, d.sdt].filter(Boolean).join(' · ')) : null,
       h('div', { class: 'phu', style: 'font-size:13px' }, 'Đã học ' + d.hoc + '/' + d.so_buoi + ' buổi: ' + (d.hoc - d.buoi_truoc) + ' buổi theo điểm danh từ ' + ng(d.bat_dau) + (d.buoi_truoc ? ', ' + d.buoi_truoc + ' buổi học trước đó' : '') + '. Vắng có phép không trừ buổi.'),
       d.ghi_chu ? h('p', null, d.ghi_chu) : null),
+    d.conNo > 0 && d.trang_thai !== 'Đã hủy' ? [h('h3', null, '1. Báo học phí cho phụ huynh'), h('p', { class: 'phu' }, 'Phiếu có số tiền cần đóng và mã QR. Mở phiếu không ghi nhận tiền.'),
+      h('a', { class: 'nut', href: '#/thay/hoc-phi/phieu-bao/' + encodeURIComponent(d.ma) }, 'Xem phiếu báo học phí (PDF)')] : null,
     form,
-    d.trang_thai !== 'Đã hủy' ? h('a', { class: 'nut', href: '#/thay/hoc-phi/phieu-bao/' + encodeURIComponent(d.ma) }, 'Xem phiếu báo học phí (PDF)') : null,
-    phieu.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('h3', null, 'Đã nhận'), phieu.map((t) => h('div', { class: 'hp-dong' },
+    phieu.length ? h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('h3', null, 'Các lần đã nhận tiền'), phieu.map((t) => h('div', { class: 'hp-dong' },
       h('span', { class: t.huy ? 'hp-huy' : null, title: t.huy ? 'Đã hủy' + (t.ly_do_huy ? ': ' + t.ly_do_huy : '') : null }, h('a', { href: '#/thay/hoc-phi/phieu-thu/' + t.ma }, t.ma), ' · ' + ng(t.ngay) + ' · ' + dong(t.so_tien)),
       t.huy ? h('span', { class: 'phu' }, 'đã hủy') : h('button', { class: 'nut-chu', type: 'button', onclick: async () => {
         if (!(await hoi({ tieuDe: 'Hủy phiếu ' + t.ma + '?', noiDung: 'Dùng khi thầy ghi nhầm. ' + dong(t.so_tien) + ' sẽ không tính vào số đã đóng nữa, phiếu vẫn còn trong danh sách với dấu đã hủy.', co: 'Hủy phiếu', khong: 'Giữ lại' }))) return;
