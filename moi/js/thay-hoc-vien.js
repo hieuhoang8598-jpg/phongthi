@@ -75,7 +75,7 @@ function ve(noi) {
   if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
 }
 
-/** Ô trạng thái: nhãn + band gần nhất → đích. Rê chuột thấy lý do. */
+/** Ô trạng thái: nhãn + điểm đầu vào → mục tiêu. Rê chuột thấy lý do. */
 function oTrangThai(x) {
   if (!x.tt) return h('span', { class: 'phu', title: 'Chưa tải được điểm đánh giá, thầy tải lại trang nhé' }, '?');
   return h('div', { class: 'o-tt', title: x.tt.vi || null }, h('span', { class: 'chip ' + x.tt.lop }, x.tt.nhan), x.tt.phu ? h('small', null, x.tt.phu) : null);
