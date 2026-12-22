@@ -1328,3 +1328,4 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .pt-ten { display: flex; justify-content: space-between; gap: 12px; } .pt-ten b { font-size: 16px; } .pt-ten span { color: #4A4038; white-space: nowrap; }
 .pt-tong { border-top: 1px solid #E3D7CB; padding-top: 10px; }
 @media print { .phieu.a4 { width: auto; min-height: 268mm; padding: 0; } }
+.pt-phi { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; } .pt-phi b { white-space: nowrap; }

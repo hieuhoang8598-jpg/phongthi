@@ -1,10 +1,10 @@
 // Sales → Leads: kết quả test đầu vào + nhận xét + lộ trình tư vấn, và bản PDF A4 gửi phụ huynh.
 //   #/thay/leads/test/<id> (nhập) · /leads/phieu/<id> (PDF)
 import { h, bao } from './giao-dien.js';
-import { luuLead, layKhoaHoc, layLoTrinh, layCaiDat } from './sb.js';
+import { luuLead, layGoiHoc, layKhoaHoc, layLoTrinh, layCaiDat } from './sb.js';
 import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
-import { o, nutLuu, lam, oLoi } from './thay-hoc-phi.js';
-import { boDau } from './hoc-phi.js';
+import { o, nutLuu, lam, oLoi, oTien } from './thay-hoc-phi.js';
+import { boDau, dong, docTien } from './hoc-phi.js';
 import { MOC_MAC_DINH } from './hanh-trinh.js';
 import { KHOA } from './cau-hinh.js';
 
@@ -14,6 +14,9 @@ const homNay = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10
 const MO_TA = { 'Nhóm lửa': 'Xây nền ngữ pháp, ngữ âm và từ vựng.', 'Thắp lửa': 'Học từng kỹ năng Nghe, Đọc, Viết, Nói từ những bài nhỏ nhất, tối đa thực hành.', 'Bùng cháy': 'Luyện và chữa đề, giữ năng lực ổn định, vững tâm lý trước khi thi.' };
 export const oaCua = (d) => { const b = ['l', 'r', 'w', 's']; return d && !d.nen && b.every((k) => d[k] != null) ? Math.floor(b.reduce((s, k) => s + d[k], 0) / 4 * 2 + .5) / 2 : null; };
 export const coDiem = (d) => !!d && Object.values(d).some((v) => typeof v === 'number');
+
+/** Học phí của một chặng: số buổi × đơn giá; thiếu một trong hai thì null (không in học phí) */
+export const phiChang = (c) => (c.buoi && c.don_gia ? c.buoi * c.don_gia : null);
 
 async function mocKhoa() {
   const ds = await layKhoaHoc().catch(() => []);
@@ -29,6 +32,7 @@ export function goiYKhoa(diem, mucTieu, moc) {
 
 export async function veTest(noi, l, veLai) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang mở…'));
+  const goi = (await layGoiHoc().catch(() => [])).filter((g) => g.mo);
   const moc = await mocKhoa(), soBuoi = Object.fromEntries(await Promise.all(KHOA.map(async (k) => [k, (await layLoTrinh(k).catch(() => [])).length || null])));
   const x = l.diem || {}, lt = l.lo_trinh || {}, loiE = oLoi();
   const ngay = h('input', { type: 'date', value: l.test_ngay || homNay() }), mt = h('input', { inputmode: 'decimal', autocomplete: 'off', placeholder: 'vd 6.5', value: l.muc_tieu ? l.muc_tieu.toFixed(1) : '' });
@@ -39,18 +43,23 @@ export async function veTest(noi, l, veLai) {
   hop.addEventListener('input', tinhOA); veDiem(x);
   const nx = h('textarea', { rows: '7', maxlength: '3000', placeholder: 'Điểm mạnh, điểm cần cải thiện, thói quen học…' }); nx.value = l.nhan_xet || '';
   const khung = h('button', { class: 'nut nho', type: 'button', onclick: () => { nx.value = (nx.value.trim() ? nx.value.trim() + '\n\n' : '') + (nen.checked ? ['Ngữ pháp', 'Ngữ âm', 'Từ vựng'] : ['Listening', 'Reading', 'Writing', 'Speaking']).map((k) => k + ': ').join('\n'); nx.focus(); } }, 'Chèn khung theo từng phần');
-  const chang = (k) => ({ khoa: k, buoi: soBuoi[k], dau_ra: chuMoc(moc[k]), noi_dung: MO_TA[k] });
+  const chonGoi = (g) => ({ hinh_thuc: g ? g.hinh_thuc : '', don_gia: (g && g.don_gia) || null });
+  const chang = (k, ht) => ({ ...chonGoi(goi.find((g) => g.khoa === k && g.hinh_thuc === ht) || goi.find((g) => g.khoa === k)), khoa: k, buoi: soBuoi[k], dau_ra: chuMoc(moc[k]), noi_dung: MO_TA[k] });
   let ds = (lt.chang || []).map((c) => ({ ...c })); const hopC = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
-  const bt = h('input', { type: 'number', min: '1', max: '14', inputmode: 'numeric', value: lt.buoi_tuan || '', oninput: () => veTG() }), tg = h('p', { class: 'phu' }), gc = h('textarea', { rows: '3', maxlength: '2000', placeholder: 'vd: nên bắt đầu sớm để kịp kỳ thi tháng 8, làm bài về nhà đủ mỗi tuần…' }); gc.value = lt.ghi_chu || '';
-  const veTG = () => { const b = ds.reduce((s, c) => s + (Number(c.buoi) || 0), 0), n = Number(bt.value); tg.textContent = b ? 'Tổng ' + b + ' buổi' + (n > 0 ? ', khoảng ' + Math.ceil(b / n) + ' tuần nếu học ' + n + ' buổi mỗi tuần.' : '. Nhập số buổi mỗi tuần để ước tính thời gian.') : ''; };
+  const bt = h('input', { type: 'number', min: '1', max: '14', inputmode: 'numeric', value: lt.buoi_tuan || '', oninput: () => veTG() }), tg = h('p', { class: 'phu' }), tgPhi = h('p', { style: 'font-weight:700' }), gc = h('textarea', { rows: '3', maxlength: '2000', placeholder: 'vd: nên bắt đầu sớm để kịp kỳ thi tháng 8, làm bài về nhà đủ mỗi tuần…' }); gc.value = lt.ghi_chu || '';
+  const veTG = () => { const b = ds.reduce((s, c) => s + (Number(c.buoi) || 0), 0), n = Number(bt.value); tg.textContent = b ? 'Tổng ' + b + ' buổi' + (n > 0 ? ', khoảng ' + Math.ceil(b / n) + ' tuần nếu học ' + n + ' buổi mỗi tuần.' : '. Nhập số buổi mỗi tuần để ước tính thời gian.') : '';
+    ds.forEach((c, i) => { const e = hopC.querySelector('#lc-p' + i); if (e) e.textContent = phiChang(c) ? dong(phiChang(c)) : 'không in học phí'; });
+    const p = ds.map(phiChang); tgPhi.textContent = p.length && p.every((v) => v) ? 'Học phí cả lộ trình: ' + dong(p.reduce((a, v) => a + v, 0)) + '.' : ''; };
   const veC = () => { hopC.replaceChildren(...ds.map((c, i) => {
-    const kh = h('select', { onchange: (e) => { ds[i] = chang(e.target.value); veC(); } }, KHOA.map((k) => h('option', { selected: k === c.khoa }, k))), sb = h('input', { type: 'number', min: '1', max: '500', inputmode: 'numeric', value: c.buoi || '', oninput: (e) => { c.buoi = Number(e.target.value) || null; veTG(); } }), dr = h('input', { maxlength: '80', autocomplete: 'off', value: c.dau_ra || '', oninput: (e) => { c.dau_ra = e.target.value; } }), nd = h('textarea', { rows: '2', maxlength: '500', oninput: (e) => { c.noi_dung = e.target.value; } }); nd.value = c.noi_dung || '';
-    return h('div', { class: 'hp-khung' }, h('div', { class: 'hp-dong' }, h('b', null, 'Chặng ' + (i + 1)), h('button', { class: 'nut-chu', type: 'button', onclick: () => { ds.splice(i, 1); veC(); } }, 'Bỏ chặng')), h('div', { class: 'hp-luoi' }, o('lc-k' + i, 'Khóa', kh), o('lc-b' + i, 'Số buổi', sb), o('lc-d' + i, 'Mục tiêu đầu ra', dr, null, true), o('lc-n' + i, 'Học gì', nd, null, true))); })); veTG(); };
+    const kh = h('select', { onchange: (e) => { ds[i] = chang(e.target.value, c.hinh_thuc); veC(); } }, KHOA.map((k) => h('option', { selected: k === c.khoa }, k))), sb = h('input', { type: 'number', min: '1', max: '500', inputmode: 'numeric', value: c.buoi || '', oninput: (e) => { c.buoi = Number(e.target.value) || null; veTG(); } }), dr = h('input', { maxlength: '80', autocomplete: 'off', value: c.dau_ra || '', oninput: (e) => { c.dau_ra = e.target.value; } }), nd = h('textarea', { rows: '2', maxlength: '500', oninput: (e) => { c.noi_dung = e.target.value; } }); nd.value = c.noi_dung || '';
+    const cua = goi.filter((g) => g.khoa === c.khoa), go = h('select', { onchange: (e) => { Object.assign(c, chonGoi(cua.find((g) => g.hinh_thuc === e.target.value))); veC(); } }, h('option', { value: '' }, '— không ghi học phí —'), cua.map((g) => h('option', { value: g.hinh_thuc, selected: g.hinh_thuc === c.hinh_thuc }, g.hinh_thuc)), c.hinh_thuc && !cua.some((g) => g.hinh_thuc === c.hinh_thuc) ? h('option', { value: c.hinh_thuc, selected: true }, c.hinh_thuc) : null);
+    const dg = oTien(c.don_gia || '', { placeholder: 'để trống: không in học phí', oninput: (e) => { const n = docTien(e.target.value); c.don_gia = n || null; veTG(); } });
+    return h('div', { class: 'hp-khung' }, h('div', { class: 'hp-dong' }, h('b', null, 'Chặng ' + (i + 1)), h('button', { class: 'nut-chu', type: 'button', onclick: () => { ds.splice(i, 1); veC(); } }, 'Bỏ chặng')), h('div', { class: 'hp-luoi' }, o('lc-k' + i, 'Khóa', kh), o('lc-b' + i, 'Số buổi', sb), o('lc-g' + i, 'Hình thức lớp', go), o('lc-t' + i, 'Đơn giá một buổi', dg), o('lc-d' + i, 'Mục tiêu đầu ra', dr, null, true), o('lc-n' + i, 'Học gì', nd, null, true)), h('div', { class: 'hp-dong tong' }, h('span', null, 'Học phí chặng'), h('span', { id: 'lc-p' + i }))); })); veTG(); };
   veC();
   const goiY = () => { let d = {}; try { d = docDiem(); } catch (e) { bao(e.message, 5); return; } const m = docSo(mt.value); ds = goiYKhoa(d, m == null || Number.isNaN(m) ? null : m, moc).map(chang); veC(); };
   const luu = async () => {
     const m = docSo(mt.value); if (Number.isNaN(m) || (m != null && (!hopLeBand(m) || m < 1))) throw new Error('Mục tiêu là band từ 1 đến 9, bước 0.5.');
-    const diem = docDiem(), d = { test_ngay: ngay.value || null, muc_tieu: m, diem, nhan_xet: nx.value.trim(), lo_trinh: { chang: ds.map((c) => ({ khoa: c.khoa, buoi: c.buoi || null, dau_ra: (c.dau_ra || '').trim(), noi_dung: (c.noi_dung || '').trim() })), buoi_tuan: Number(bt.value) || null, ghi_chu: gc.value.trim() } };
+    const diem = docDiem(), d = { test_ngay: ngay.value || null, muc_tieu: m, diem, nhan_xet: nx.value.trim(), lo_trinh: { chang: ds.map((c) => ({ khoa: c.khoa, hinh_thuc: c.hinh_thuc || '', don_gia: c.don_gia || null, buoi: c.buoi || null, dau_ra: (c.dau_ra || '').trim(), noi_dung: (c.noi_dung || '').trim() })), buoi_tuan: Number(bt.value) || null, ghi_chu: gc.value.trim() } };
     if (coDiem(diem) && BUOC.includes(l.buoc)) d.buoc = 'Đã test';
     await luuLead(l.id, d);
   };
@@ -60,7 +69,7 @@ export async function veTest(noi, l, veLai) {
       h('section', null, h('h2', null, 'Điểm đầu vào'), h('div', { class: 'hp-luoi' }, o('lt-ngay', 'Ngày test', ngay), o('lt-mt', 'Mục tiêu (band)', mt)), h('label', { class: 'o-chon' }, nen, 'Bài test nền tảng (Ngữ pháp · Ngữ âm · Từ vựng, thang 10)'), hop, tong),
       h('section', null, h('h2', null, 'Nhận xét'), o('lt-nx', 'Nhận xét của thầy', nx, 'In trong PDF. Sau khi chốt, học viên cũng đọc được trong hồ sơ của em.'), h('div', null, khung)),
       h('section', null, h('h2', null, 'Lộ trình tư vấn'), h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'nut nho', type: 'button', onclick: goiY }, ds.length ? 'Gợi ý lại theo điểm và mục tiêu' : 'Gợi ý theo điểm và mục tiêu'), h('button', { class: 'nut nho', type: 'button', onclick: () => { const con = KHOA.find((k) => !ds.some((c) => c.khoa === k)) || KHOA[2]; ds.push(chang(con)); veC(); } }, '+ Thêm chặng')),
-        hopC, h('div', { class: 'hp-luoi' }, o('lt-bt', 'Số buổi mỗi tuần', bt)), tg, o('lt-gc', 'Lời tư vấn thêm', gc, 'Chỉ in trong PDF, không vào hồ sơ học viên.')),
+        hopC, h('div', { class: 'hp-luoi' }, o('lt-bt', 'Số buổi mỗi tuần', bt)), tg, tgPhi, o('lt-gc', 'Lời tư vấn thêm', gc, 'Chỉ in trong PDF, không vào hồ sơ học viên.')),
       loiE, h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutPDF, nutL)));
 }
 
@@ -74,8 +83,10 @@ export async function vePhieuTest(noi, l) {
     h('dl', null, [['Học viên', l.ho_ten], ['Ngày test', l.test_ngay ? ng(l.test_ngay) : ''], ['Mục tiêu', l.muc_tieu ? 'IELTS ' + l.muc_tieu.toFixed(1) : '']].filter(([, v]) => v).flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
     coDiem(d) ? khoi('Điểm bài test', h('div', { class: 'pt-diem' }, diem.map(([t, v]) => h('div', { class: t === 'Overall' ? 'oa' : null }, h('b', null, v), h('span', null, t))))) : null,
     l.nhan_xet ? khoi('Nhận xét của thầy', h('p', { class: 'pt-chu' }, l.nhan_xet)) : null,
-    chang.length ? khoi('Lộ trình đề xuất', h('ol', { class: 'pt-chang' }, chang.map((c, i) => h('li', null, h('span', { class: 'so' }, String(i + 1)), h('div', null, h('div', { class: 'pt-ten' }, h('b', null, c.khoa), h('span', null, [c.buoi ? c.buoi + ' buổi' : '', tuan(c.buoi)].filter(Boolean).join(' · '))), c.noi_dung ? h('p', null, c.noi_dung) : null, c.dau_ra ? h('p', null, 'Mục tiêu đầu ra: ', h('b', null, c.dau_ra)) : null)))),
-      buoi && chang.length > 1 ? h('p', { class: 'pt-tong' }, 'Cả lộ trình: ', h('b', null, buoi + ' buổi' + (tuan(buoi) ? ', ' + tuan(buoi) : '')), lt.buoi_tuan ? ' (học ' + lt.buoi_tuan + ' buổi mỗi tuần)' : '') : buoi && lt.buoi_tuan ? h('p', { class: 'pt-tong' }, 'Tính theo lịch học ' + lt.buoi_tuan + ' buổi mỗi tuần.') : null) : null,
+    chang.length ? khoi('Lộ trình đề xuất', h('ol', { class: 'pt-chang' }, chang.map((c, i) => h('li', null, h('span', { class: 'so' }, String(i + 1)), h('div', null, h('div', { class: 'pt-ten' }, h('b', null, c.khoa), h('span', null, [c.buoi ? c.buoi + ' buổi' : '', tuan(c.buoi)].filter(Boolean).join(' · '))), c.noi_dung ? h('p', null, c.noi_dung) : null, c.dau_ra ? h('p', null, 'Mục tiêu đầu ra: ', h('b', null, c.dau_ra)) : null, phiChang(c) ? h('div', { class: 'pt-phi' }, h('span', null, 'Học phí' + (c.hinh_thuc ? ' lớp ' + c.hinh_thuc : '') + ': ' + c.buoi + ' buổi × ' + dong(c.don_gia)), h('b', null, dong(phiChang(c)))) : null)))),
+      buoi && chang.length > 1 ? h('p', { class: 'pt-tong' }, 'Cả lộ trình: ', h('b', null, buoi + ' buổi' + (tuan(buoi) ? ', ' + tuan(buoi) : '')), lt.buoi_tuan ? ' (học ' + lt.buoi_tuan + ' buổi mỗi tuần)' : '') : buoi && lt.buoi_tuan ? h('p', { class: 'pt-tong' }, 'Tính theo lịch học ' + lt.buoi_tuan + ' buổi mỗi tuần.') : null,
+      chang.length > 1 && chang.every(phiChang) ? h('div', { class: 'tien', style: 'margin-top:12px' }, 'Học phí cả lộ trình', h('span', null, dong(chang.reduce((s, c) => s + phiChang(c), 0)))) : null,
+      chang.some(phiChang) ? h('p', { class: 'nho', style: 'margin-top:8px' }, (chang.length > 1 ? 'Học phí đóng theo từng khóa, không phải đóng cả lộ trình một lần. ' : '') + 'Mức học phí tính tại ngày lập phiếu.') : null) : null,
     lt.ghi_chu ? khoi('Lời tư vấn', h('p', { class: 'pt-chu' }, lt.ghi_chu)) : null,
     h('div', { class: 'chan' }, ['Lớp thầy Hiếu', cd.lien_he].filter(Boolean).join(' · ')));
   const cu = document.title, inRa = () => { document.title = boDau('Ket qua dau vao - ' + l.ho_ten).replace(/[^\w \-]/g, ''); window.addEventListener('afterprint', () => { document.title = cu; }, { once: true }); window.print(); };

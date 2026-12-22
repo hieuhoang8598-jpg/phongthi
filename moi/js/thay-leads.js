@@ -166,5 +166,5 @@ async function veChot(l) {
       h('section', null, h('h2', null, 'Khóa và học phí'), k.than),
       loiE, h('label', { class: 'o-chon' }, pdf, 'Mở phiếu báo học phí (PDF) để gửi phụ huynh'), nut,
       h('p', { class: 'phu' }, 'Em vào My students ngay với nhãn "Chờ đóng đợt đầu" và đăng nhập được bằng Gmail trên.')));
-  const dau = ((l.lo_trinh || {}).chang || [])[0]; if (dau) k.datKhoa(dau.khoa); // chặng đầu của lộ trình đã tư vấn
+  const dau = ((l.lo_trinh || {}).chang || [])[0]; if (dau) k.datChang(dau); // chặng đầu của lộ trình đã tư vấn
 }
