@@ -750,6 +750,34 @@ async function layHet(taoQ) {
   for (;;) { const r = await chay(taoQ().range(ra.length, ra.length + 999)); ra.push(...r); if (r.length < 1000) return ra; }
 }
 
+/* ---------- Thầy: Leads, chăm sóc học viên, chi phí (chỉ thầy đọc được) ---------- */
+/** Báo cho menu của thầy tính lại các con số sau khi ghi */
+const baoDem = (r) => { window.dispatchEvent(new Event('plb:dem')); return r; };
+const vh = async (viec) => { try { return await viec(); } catch (e) {
+  const m = String((e && e.message) || e || '');
+  if (/schema cache|does not exist|PGRST20/i.test(m)) throw Object.assign(new Error('Cần chạy file SQL mới trước: supabase/migrations/20261222000002_van_hanh.sql (Supabase → SQL Editor).'), { chuaSQL: true });
+  if (/check constraint|out of range|invalid input/i.test(m)) throw new Error('Có ô chưa hợp lệ hoặc quá dài. Thầy kiểm tra lại nhé.');
+  throw e instanceof Error ? e : new Error(m);
+} };
+const mot = async (q) => { const r = await chay(q); if (!r.length) throw new Error('Không lưu được. Thầy kiểm tra đã đăng nhập đúng Gmail của thầy chưa.'); return baoDem(r[0]); };
+export const layLeads = () => vh(async () => {
+  const [ds, nk] = await Promise.all([layHet(() => sb.from('leads').select('*').order('id')), layHet(() => sb.from('lead_nhat_ky').select('*').order('id'))]);
+  return ds.map((x) => ({ ...x, muc_tieu: x.muc_tieu == null ? null : Number(x.muc_tieu), nk: nk.filter((n) => n.lead === x.id).sort((a, b) => (a.ngay < b.ngay ? 1 : a.ngay > b.ngay ? -1 : b.id - a.id)) }));
+});
+export const luuLead = (id, d) => vh(() => mot((id ? sb.from('leads').update(d).eq('id', id) : sb.from('leads').insert(d)).select('*')));
+export const xoaLead = (id) => vh(() => chay(sb.from('leads').delete().eq('id', id)));
+export const ghiNhatKy = (d) => vh(() => mot(sb.from('lead_nhat_ky').insert(d).select('*')));
+export const xoaNhatKy = (id) => vh(() => chay(sb.from('lead_nhat_ky').delete().eq('id', id)));
+export const layChamSoc = () => vh(() => layHet(() => sb.from('cham_soc').select('*').order('id')));
+export const ghiChamSoc = (d) => vh(() => mot(sb.from('cham_soc').insert(d).select('*')));
+export const xoaChamSoc = (id) => vh(() => chay(sb.from('cham_soc').delete().eq('id', id)));
+export const layChiPhi = () => vh(() => layHet(() => sb.from('chi_phi').select('*').order('ngay', { ascending: false }).order('id', { ascending: false })));
+export const luuChiPhi = (id, d) => vh(() => mot((id ? sb.from('chi_phi').update(d).eq('id', id) : sb.from('chi_phi').insert(d)).select('*')));
+export const xoaChiPhi = (id) => vh(() => chay(sb.from('chi_phi').delete().eq('id', id)));
+/** Số bài Writing / Speaking đang chờ chấm (chỉ đếm, không tải bài) */
+export async function demChoCham() { const r = await sb.from('bai_nop').select('ma_bai', { count: 'exact', head: true }).in('loai', ['Writing', 'Speaking']).neq('trang_thai', 'Đã chấm'); return r.error ? null : r.count; }
+export const huyChot = (maHS, lyDo) => goiQuanLy({ hanh_dong: 'huy_chot', ma_hs: maHS, ly_do: lyDo });
+
 /* ---------- Thầy: đăng ký khóa + học phí (chỉ thầy đọc được, máy chủ chặn học viên) ---------- */
 const loiHP = (e) => {
   const m = String((e && e.message) || e || '');
@@ -772,8 +800,8 @@ export const layGoiHoc = () => hp(() => chay(sb.from('goi_hoc').select('*').orde
 export const luuGoiHoc = (ds) => hp(() => chay(sb.from('goi_hoc').upsert(ds)));
 export const layCaiDat = (khoa) => hp(async () => { const r = await chay(sb.from('cai_dat').select('gia_tri').eq('khoa', khoa)); return (r[0] && r[0].gia_tri) || null; });
 export const luuCaiDat = (khoa, gia_tri) => hp(() => chay(sb.from('cai_dat').upsert({ khoa, gia_tri, cap_nhat: new Date().toISOString() })));
-export const luuDangKy = (p) => hp(() => chay(sb.rpc('luu_dang_ky', { p })));
+export const luuDangKy = (p) => hp(() => chay(sb.rpc('luu_dang_ky', { p })).then(baoDem));
 export const doiTrangThaiDK = (ma, trang_thai) => hp(() => chay(sb.from('dang_ky').update({ trang_thai }).eq('ma', ma).select('ma')));
 export const xoaDangKy = (ma) => hp(() => chay(sb.from('dang_ky').delete().eq('ma', ma)));
-export const ghiPhieuThu = (p) => hp(() => chay(sb.rpc('ghi_phieu_thu', { p })));
+export const ghiPhieuThu = (p) => hp(() => chay(sb.rpc('ghi_phieu_thu', { p })).then(baoDem));
 export const huyPhieuThu = (ma, ly_do_huy) => hp(() => chay(sb.from('phieu_thu').update({ huy: true, ly_do_huy }).eq('ma', ma).select('ma')));
