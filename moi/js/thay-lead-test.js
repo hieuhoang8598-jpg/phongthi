@@ -79,7 +79,7 @@ export async function vePhieuTest(noi, l) {
   const diem = d.nen ? [['Ngữ pháp', d.nguPhap], ['Ngữ âm', d.nguAm], ['Từ vựng', d.tuVung]].map(([t, v]) => [t, v == null ? '—' : v + '/10']) : [['Listening', s1(d.l)], ['Reading', s1(d.r)], ['Writing', s1(d.w)], ['Speaking', s1(d.s)], ['Overall', s1(oa)]];
   const buoi = chang.reduce((s, c) => s + (c.buoi || 0), 0), tuan = (b) => (lt.buoi_tuan && b ? 'khoảng ' + Math.ceil(b / lt.buoi_tuan) + ' tuần' : ''), khoi = (t, ...x) => h('section', null, h('h2', null, t), x);
   const to = h('article', { class: 'phieu a4' }, h('div', { class: 'dau' }, h('img', { src: 'img/logo-ngang_nen-sang.png', alt: 'Lớp thầy Hiếu' }), h('div', null, 'Ngày ' + ng(homNay()))),
-    h('h1', null, chang.length ? 'Kết quả đầu vào và lộ trình học' : 'Kết quả đầu vào'),
+    h('h1', null, 'Test report form'),
     h('dl', null, [['Học viên', l.ho_ten], ['Ngày test', l.test_ngay ? ng(l.test_ngay) : ''], ['Mục tiêu', l.muc_tieu ? 'IELTS ' + l.muc_tieu.toFixed(1) : '']].filter(([, v]) => v).flatMap(([k, v]) => [h('dt', null, k), h('dd', null, v)])),
     coDiem(d) ? khoi('Điểm bài test', h('div', { class: 'pt-diem' }, diem.map(([t, v]) => h('div', { class: t === 'Overall' ? 'oa' : null }, h('b', null, v), h('span', null, t))))) : null,
     l.nhan_xet ? khoi('Nhận xét của thầy', h('p', { class: 'pt-chu' }, l.nhan_xet)) : null,
@@ -89,7 +89,7 @@ export async function vePhieuTest(noi, l) {
       chang.some(phiChang) ? h('p', { class: 'nho', style: 'margin-top:8px' }, (chang.length > 1 ? 'Học phí đóng theo từng khóa, không phải đóng cả lộ trình một lần. ' : '') + 'Mức học phí tính tại ngày lập phiếu.') : null) : null,
     lt.ghi_chu ? khoi('Lời tư vấn', h('p', { class: 'pt-chu' }, lt.ghi_chu)) : null,
     h('div', { class: 'chan' }, ['Lớp thầy Hiếu', cd.lien_he].filter(Boolean).join(' · ')));
-  const cu = document.title, inRa = () => { document.title = boDau('Ket qua dau vao - ' + l.ho_ten).replace(/[^\w \-]/g, ''); window.addEventListener('afterprint', () => { document.title = cu; }, { once: true }); window.print(); };
+  const cu = document.title, inRa = () => { document.title = boDau('Test report form - ' + l.ho_ten).replace(/[^\w \-]/g, ''); window.addEventListener('afterprint', () => { document.title = cu; }, { once: true }); window.print(); };
   noi.replaceChildren(h('div', { class: 'phieu-nut', style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px' }, h('a', { class: 'nut', href: '#/thay/leads/' + l.id }, '← Leads'), h('button', { class: 'nut chinh', type: 'button', onclick: inRa }, 'In / Lưu PDF'),
     l.buoc !== 'Đã chốt' ? h('a', { class: 'nut', href: '#/thay/leads/test/' + l.id }, 'Sửa nội dung') : null, h('span', { class: 'phu', style: 'font-size:13px' }, 'Ở cửa sổ in, mục Máy in chọn "Lưu dưới dạng PDF". Khổ giấy A4.')), h('div', { class: 'phieu-khung' }, to));
 }
