@@ -1,8 +1,9 @@
 // Sao lưu: trả MỘT bảng dưới dạng một dòng {"bang":"…","dong":[…]} nén gzip. Chỉ máy chủ tệp (Cloudflare Worker) gọi được.
 //   GET /sao-luu            → { bang: [tên các bảng] }
 //   GET /sao-luu?bang=<tên> → gzip; số dòng ở header x-so-dong
-// Khóa SAO_LUU_KHOA: Action tự tính từ R2_KHOA_DAY rồi đặt vào Supabase, thầy không phải dán gì.
+// Khóa: máy chủ tệp tính từ KHOA_DAY. Ở đây chỉ giữ dấu vân tay của khóa (_shared/khoa-sao-luu.js), Action tự điền lúc đẩy lên.
 import { BANG } from '../_shared/bang-sao-luu.js';
+import { DAU_KHOA } from '../_shared/khoa-sao-luu.js';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
 const KHOA_BI_MAT = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -16,9 +17,9 @@ function bangNhau(a: string, b: string) {
 const loi = (chu: string, status: number) => new Response(JSON.stringify({ loi: chu }), { status, headers: { 'content-type': 'application/json; charset=utf-8' } });
 
 Deno.serve(async (req) => {
-  const KHOA = (Deno.env.get('SAO_LUU_KHOA') || '').trim();
-  if (KHOA.length < 32) return loi('Chưa cài SAO_LUU_KHOA.', 500);
-  if (!bangNhau(req.headers.get('x-khoa-sao-luu') || '', KHOA)) return loi('Sai khóa.', 401);
+  if (!/^[0-9a-f]{64}$/.test(DAU_KHOA)) return loi('Máy chủ dữ liệu chưa cài khóa sao lưu.', 500);
+  const bam = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(req.headers.get('x-khoa-sao-luu') || ''));
+  if (!bangNhau([...new Uint8Array(bam)].map((x) => x.toString(16).padStart(2, '0')).join(''), DAU_KHOA)) return loi('Khóa sao lưu không khớp.', 401);
   const bang = new URL(req.url).searchParams.get('bang');
   if (!bang) return new Response(JSON.stringify({ bang: Object.keys(BANG) }), { headers: { 'content-type': 'application/json' } });
   const khoaChinh = Object.hasOwn(BANG, bang) ? (BANG as Record<string, string>)[bang] : '';
