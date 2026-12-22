@@ -5,4 +5,7 @@ export const BANG = {
   bai_nop: 'id', ban_nhap: 'ma_hs,de_id', danh_gia: 'id', hoc_lieu: 'id', hoc_lieu_goc: 'id', hoc_lieu_xem: 'ma_hs,hoc_lieu_id',
   lich_doi: 'lop,ngay_goc', diem_danh: 'lop,ngay_goc,ma_hs', lich_rieng: 'id', luyen_cau: 'id', luyen_muc: 'id',
   so_cau_sai: 'ma_hs,de_id,muc,cau', lo_trinh: 'khoa', han_rieng: 'lop,ma_de',
+  goi_hoc: 'ma', dang_ky: 'ma', dot_dong: 'dang_ky,so', phieu_thu: 'ma', cai_dat: 'khoa',
 };
+// Bảng vừa thêm, thầy có thể chưa chạy SQL: chưa có thì bỏ qua, không làm hỏng cả bản sao lưu.
+export const BANG_MOI = ['goi_hoc', 'dang_ky', 'dot_dong', 'phieu_thu', 'cai_dat'];

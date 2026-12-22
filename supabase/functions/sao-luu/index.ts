@@ -4,7 +4,7 @@
 //                                    x-tiep = dòng bắt đầu của phần sau (trống = đã hết bảng)
 // Bảng nặng (đề, đáp án, bài nộp) được chia nhiều phần và đọc ít dòng mỗi lượt; lượt nào máy chủ đọc quá lâu thì tự giảm một nửa rồi thử lại.
 // Khóa: máy chủ tệp tính từ KHOA_DAY. Ở đây chỉ giữ dấu vân tay của khóa (_shared/khoa-sao-luu.js), Action tự điền lúc đẩy lên.
-import { BANG } from '../_shared/bang-sao-luu.js';
+import { BANG, BANG_MOI } from '../_shared/bang-sao-luu.js';
 import { DAU_KHOA } from '../_shared/khoa-sao-luu.js';
 
 const URL_SB = Deno.env.get('SUPABASE_URL')!;
@@ -40,6 +40,7 @@ Deno.serve(async (req) => {
         { headers: { apikey: KHOA_BI_MAT, authorization: 'Bearer ' + KHOA_BI_MAT, prefer: 'count=exact' } });
       if (!r.ok) {
         const l = await r.json().catch(() => ({}));
+        if (r.status === 404 && ['PGRST205', '42P01'].includes(l.code) && BANG_MOI.includes(bang)) { het = true; break; }
         if (r.status >= 500 && trang > 1) { trang = Math.ceil(trang / 4); continue; }
         throw new Error('đọc bảng ' + bang + ' từ dòng ' + tu + ' lỗi ' + r.status + (l.code ? ' (' + l.code + ')' : ''));
       }

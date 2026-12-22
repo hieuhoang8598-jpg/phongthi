@@ -13,6 +13,8 @@ import { veHocLieuThay } from './thay-hoc-lieu.js';
 import { veLopThay } from './thay-lop.js';
 import { veLichDay } from './thay-lich.js';
 import { veLoTrinh } from './thay-lo-trinh.js';
+import { veHocPhi } from './thay-hoc-phi.js';
+import { vePhieu } from './thay-phieu.js';
 import { veSaoLuu, canNhac } from './thay-sao-luu.js';
 import { veKetQua } from './ket-qua.js';
 import { xetHan } from './han.js';
@@ -63,6 +65,8 @@ export async function veThay() {
   if (trang === 'kho-de') { noi.classList.add('rong'); return veKhoDeThay(noi); }
   if (trang === 'lich') { noi.classList.add('rong'); return veLichDay(noi, ma); }
   if (trang === 'lo-trinh') { noi.classList.add('rong'); return veLoTrinh(noi, ma); }
+  if (trang === 'hoc-phi' && ['phieu-bao', 'phieu-thu'].includes(ma) && phu) return vePhieu(noi, ma, phu);
+  if (trang === 'hoc-phi') { noi.classList.add('rong'); return veHocPhi(noi, ma, phu); }
   if (trang === 'sao-luu') return veSaoLuu(noi, ghiSaoLuu);
   if (trang === 'lop') { noi.classList.add('rong'); return veLopThay(noi, ma, phu); }
   noi.append(h('p', { class: 'phu' }, 'Đang tải bài…'));
@@ -93,14 +97,14 @@ function nhanMuon(b) {
 
 function thanhThay(hien) {
   const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm').length;
-  const muc = [['cho-cham', 'Marking'], ['lich', 'My schedule'], ['lop', 'My classes'], ['lo-trinh', 'Roadmap'], ['hoc-vien', 'My students'], ['kho-de', 'Test bank'], ['hoc-lieu', 'Materials']];
+  const muc = [['cho-cham', 'Marking'], ['lich', 'My schedule'], ['lop', 'My classes'], ['lo-trinh', 'Roadmap'], ['hoc-vien', 'My students'], ['hoc-phi', 'Học phí'], ['kho-de', 'Test bank'], ['hoc-lieu', 'Materials']];
   return h('header', { class: 'thanh-thay' },
     h('span', { class: 'so', style: 'font-size:22px;font-weight:900' }, 'My workplace'),
     h('nav', { 'aria-label': 'My workplace', class: 'menu-thay' }, muc.map(([k, chu]) =>
       h('a', { href: '#/thay/' + k, 'aria-current': k === hien ? 'page' : null }, chu, k === 'cho-cham' && cho ? h('span', { class: 'dem' }, String(cho)) : null))),
     h('span', { style: 'flex:1' }),
     h('a', { href: '#/thay/sao-luu', class: 'tt-sao-luu', 'aria-current': hien === 'sao-luu' ? 'page' : null }, (T.nhacSL ? '⚠ ' : '') + 'Sao lưu'),
-    h('span', { style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
+    h('span', { class: 'tt-email', style: 'font-size:13px;color:#D8CCC2' }, T.thay.email),
     h('button', { class: 'nut', type: 'button', style: 'min-height:36px', onclick: async () => { if (await hoi({ tieuDe: 'Đăng xuất?', co: 'Đăng xuất' })) { await dangXuat(); location.hash = ''; location.reload(); } } }, 'Đăng xuất'));
 }
 
