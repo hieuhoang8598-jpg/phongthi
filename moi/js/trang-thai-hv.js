@@ -35,20 +35,22 @@ export function trangThaiHV(hs, dg, dsKhoa, homNay) {
   const coBand = dg.filter((d) => d.overall != null), cuoi = coBand[coBand.length - 1] || null;
   const thi = coBand.filter((d) => d.lan === 'Thi thật');
   const nguon = mucTieu != null ? 'mục tiêu ' + b1(dich) : dich != null ? 'mốc ' + kCao.ten + ' ' + b1(dich) + ' (chưa đặt mục tiêu)' : '';
-  const phuCua = (d) => (d ? b1(d.overall) : '—') + ' → ' + (dich != null ? b1(dich) : 'chưa có mục tiêu');
-  if (dich == null) return hs.dang_hoc ? ra('dang', cuoi ? phuCua(cuoi) : 'chưa có mục tiêu', 'Đặt mục tiêu để web xét đạt / chưa đạt') : ra('nghi', '', '');
+  // Dòng dưới nhãn (thầy chốt 22/12/2026): điểm đầu vào → mục tiêu. Điểm dùng để xét nằm ở lời giải thích khi rê chuột.
+  const dauVao = dg.find((d) => d.lan === 'Đầu vào' && d.overall != null);
+  const phu = 'Đầu vào ' + (dauVao ? b1(dauVao.overall) : '—') + ' → Mục tiêu ' + (mucTieu != null ? b1(mucTieu) : '—');
+  if (dich == null) return hs.dang_hoc ? ra('dang', phu, 'Đặt mục tiêu để web xét đạt / chưa đạt') : ra('nghi', phu, '');
 
   const xet = thi.length ? thi : coBand;
   const tot = xet.length ? xet.reduce((a, b) => (b.overall >= a.overall ? b : a)) : null;
-  if (tot && tot.overall >= dich) return ra('dat', phuCua(tot), tot.lan + ' ' + b1(tot.overall) + ', ' + nguon);
+  if (tot && tot.overall >= dich) return ra('dat', phu, tot.lan + ' ' + b1(tot.overall) + ', ' + nguon);
   if (hs.ngay_thi && hs.ngay_thi < homNay && !dg.some((d) => d.lan === 'Thi thật' && d.ngay >= hs.ngay_thi))
-    return ra('cho', phuCua(cuoi), 'Đã qua ngày thi, chưa nhập điểm Thi thật');
-  if (!cuoi) return hs.dang_hoc ? ra('dang', 'chưa có điểm', 'Đích: ' + nguon) : ra('nghi', 'chưa có điểm', '');
-  if (!hs.dang_hoc) return ra('chua', phuCua(cuoi), 'Đã nghỉ khi chưa tới ' + nguon);
+    return ra('cho', phu, 'Đã qua ngày thi, chưa nhập điểm Thi thật');
+  if (!cuoi) return hs.dang_hoc ? ra('dang', phu, 'Chưa có điểm đánh giá, đích: ' + nguon) : ra('nghi', phu, '');
+  if (!hs.dang_hoc) return ra('chua', phu, 'Gần nhất ' + b1(cuoi.overall) + ', đã nghỉ khi chưa tới ' + nguon);
   // Cuối chặng: khóa cuối cùng xét theo đích, các khóa trước xét theo mốc của khóa (đạt mốc thì vẫn đang đi tiếp)
   const iCuoi = bac(cuoi.khoa), mocChang = khoa[iCuoi] && khoa[iCuoi].mocBand;
   const can = cuoi.lan === 'Thi thật' || mocChang == null || iCuoi === khoa.length - 1 ? dich : Math.min(dich, mocChang);
   if ((cuoi.lan === 'Thi thật' || cuoi.lan === 'Cuối chặng') && cuoi.overall < can && caoNhat <= iCuoi)
-    return ra('chua', phuCua(cuoi), cuoi.lan + ' ' + b1(cuoi.overall) + ', cần ' + b1(can));
-  return ra('dang', phuCua(cuoi), 'Còn ' + b1(dich - cuoi.overall) + ' band tới ' + nguon);
+    return ra('chua', phu, cuoi.lan + ' ' + b1(cuoi.overall) + ', cần ' + b1(can));
+  return ra('dang', phu, 'Gần nhất ' + b1(cuoi.overall) + ', còn ' + b1(dich - cuoi.overall) + ' band tới ' + nguon);
 }
