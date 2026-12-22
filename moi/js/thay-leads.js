@@ -76,9 +76,9 @@ function moCanh(tieuDe, phu, ...con) {
 /** Khối kết quả test trong khung chi tiết: nhập / sửa, xem PDF. Đã chốt thì điểm sửa ở hồ sơ học viên */
 function khoiTest(l) {
   const co = coDiem(l.diem), coGi = co || l.nhan_xet || ((l.lo_trinh || {}).chang || []).length, chot = l.buoc === 'Đã chốt';
-  if (chot && !coGi) return null;
+  if (l.buoc !== 'Đã test' && !coGi) return null;
   return h('div', { class: 'hp-khung' }, h('b', null, 'Test đầu vào và lộ trình'), l.nhan_xet ? h('p', { class: 'td-gon' }, l.nhan_xet) : null, !coGi ? h('p', { class: 'phu' }, 'Nhập điểm, nhận xét, lộ trình rồi xuất PDF gửi phụ huynh.') : null,
-    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, chot ? null : h('a', { class: 'nut nho', href: '#/thay/leads/test/' + l.id }, coGi ? 'Sửa kết quả test' : 'Nhập kết quả test'), coGi ? h('a', { class: 'nut nho', href: '#/thay/leads/phieu/' + l.id }, 'Xem PDF') : null),
+    h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, l.buoc !== 'Đã test' ? null : h('a', { class: 'nut nho', href: '#/thay/leads/test/' + l.id }, coGi ? 'Sửa kết quả test' : 'Nhập kết quả test'), coGi ? h('a', { class: 'nut nho', href: '#/thay/leads/phieu/' + l.id }, 'Xem PDF') : null),
     chot && co ? h('p', { class: 'phu' }, 'Điểm và nhận xét đã vào hồ sơ. Muốn sửa thì sửa ở hồ sơ học viên.') : null);
 }
 
@@ -91,8 +91,8 @@ function moLead(l) {
   const nhanh = (n, chu) => h('button', { class: 'nut nho', type: 'button', onclick: () => { hen.value = congNgay(homNay(), n); } }, chu), nut = nutLuu('Lưu trao đổi và hẹn');
   moCanh(l.ho_ten, h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:4px' }, h('span', { class: 'chip ' + (l.buoc === 'Đã chốt' ? 'xong' : l.buoc === 'Không chốt' ? 'ep-sap' : 'do') }, l.buoc), theo ? nhanHen(l) : null),
     h('dl', { class: 'ld-tt' }, dong2('Phụ huynh', l.phu_huynh), dong2('Liên hệ', l.lien_he), dong2('Nguồn', l.nguon), dong2('Nhu cầu', l.nhu_cau), dong2('Mục tiêu', l.muc_tieu ? l.muc_tieu.toFixed(1) : ''), dong2('Test', [l.test_ngay ? ng(l.test_ngay) : '', chuDiem(l.diem)].filter(Boolean).join(' · ')), dong2('Lý do', l.ly_do)),
-    khoiTest(l),
-    theo ? [o('ld-buoc', 'Bước', buoc),
+    theo ? null : khoiTest(l),
+    theo ? [o('ld-buoc', 'Bước', buoc), l.buoc === 'Đã test' ? khoiTest(l) : null, // thầy chốt 22/12: tới bước Đã test mới hiện phần nhập điểm
       h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, h('a', { class: 'nut chinh', href: '#/thay/leads/chot/' + l.id, style: 'flex:1 1 140px' }, 'Chốt'), h('button', { class: 'nut', type: 'button', style: 'flex:1 1 140px', onclick: async () => {
         const ld = await hoiLyDo({ tieuDe: l.ho_ten + ' không học?', noiDung: 'Khách chuyển sang cột Không chốt, thầy mở lại được bất cứ lúc nào.', co: 'Không chốt' }); if (ld != null) doi({ buoc: 'Không chốt', ly_do: ld, ket_luc: new Date().toISOString() }); } }, 'Không chốt')),
       h('form', { onsubmit: (e) => { e.preventDefault(); lam(nut, loiE, async () => {
