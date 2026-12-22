@@ -1,0 +1,54 @@
+// Trạng thái kết quả của học viên (chỉ Trang thầy): máy tự suy ra từ các lần thầy đánh giá, mục tiêu, ngày thi. Không lưu riêng.
+//  dat       Đã đạt band   : có lần đánh giá Overall ≥ đích. Đã có điểm "Thi thật" thì chỉ xét điểm thi thật.
+//  cho       Chờ kết quả thi: ngày thi đã qua mà chưa nhập điểm "Thi thật"
+//  chua      Chưa đạt band : thi thật hoặc cuối chặng dưới mốc và chưa lên khóa cao hơn; hoặc đã nghỉ khi chưa tới đích
+//  dang      Đang học      : còn lại
+//  nghi      Đã nghỉ       : đã nghỉ mà chưa có điểm nào để xét
+// Đích = band mục tiêu của em; chưa đặt thì lấy mốc của khóa cao nhất em học; em chỉ học Nhóm lửa: 3 mảng đều đạt nền tảng.
+import { MOC_MAC_DINH, laNenTang } from './hanh-trinh.js';
+
+export const TRANG_THAI = [['dang', 'Đang học', 'ep-chua'], ['cho', 'Chờ kết quả thi', 'do'], ['dat', 'Đã đạt band', 'xong'], ['chua', 'Chưa đạt band', 'sai'], ['nghi', 'Đã nghỉ', 'ep-sap']];
+const b1 = (x) => Number(x).toFixed(1);
+const mangNen = (d) => [d.nguPhap, d.nguAm, d.tuVung];
+
+/** hs: dòng hoc_sinh; dg: các lần đánh giá của em (cũ → mới); dsKhoa: layKhoaHoc(); homNay: 'YYYY-MM-DD' */
+export function trangThaiHV(hs, dg, dsKhoa, homNay) {
+  const khoa = dsKhoa.map((k) => ({ ...MOC_MAC_DINH[k.ten], ...Object.fromEntries(Object.entries(k).filter(([, v]) => v != null)) }))
+    .sort((a, b) => (a.thuTu || 0) - (b.thuTu || 0));
+  const bac = (t) => khoa.findIndex((k) => k.ten === t);
+  const caoNhat = Math.max(-1, ...(hs.khoa || []).map(bac));
+  const kCao = khoa[caoNhat] || null;
+  const mucTieu = hs.muc_tieu != null ? Number(hs.muc_tieu) : null;
+  const ra = (ma, phu, vi) => { const [, nhan, lop] = TRANG_THAI.find((t) => t[0] === ma); return { ma, nhan, lop, phu, vi }; };
+
+  // Chỉ học Nhóm lửa, chưa đặt band mục tiêu → xét nền tảng thang 10
+  if (mucTieu == null && kCao && laNenTang(kCao)) {
+    const ds = dg.filter((d) => d.lan !== 'Đầu vào' && mangNen(d).some((x) => x != null)), cuoi = ds[ds.length - 1];
+    const so = (d) => mangNen(d).filter((x) => x != null && x >= kCao.mocNenTang).length;
+    const phu = cuoi ? so(cuoi) + '/3 mảng nền tảng' : 'chưa có điểm';
+    if (ds.some((d) => so(d) === 3)) return { ...ra('dat', '3/3 mảng nền tảng', 'Cả 3 mảng đều từ ' + kCao.mocNenTang + '/10'), nhan: 'Đã đạt nền tảng' };
+    if (cuoi && (cuoi.lan === 'Cuối chặng' || !hs.dang_hoc)) return { ...ra('chua', phu, 'Cần cả 3 mảng từ ' + kCao.mocNenTang + '/10'), nhan: 'Chưa đạt nền tảng' };
+    return hs.dang_hoc ? ra('dang', phu, 'Đích: 3 mảng nền tảng từ ' + kCao.mocNenTang + '/10') : ra('nghi', phu, '');
+  }
+
+  const dich = mucTieu != null ? mucTieu : kCao && kCao.mocBand != null ? kCao.mocBand : null;
+  const coBand = dg.filter((d) => d.overall != null), cuoi = coBand[coBand.length - 1] || null;
+  const thi = coBand.filter((d) => d.lan === 'Thi thật');
+  const nguon = mucTieu != null ? 'mục tiêu ' + b1(dich) : dich != null ? 'mốc ' + kCao.ten + ' ' + b1(dich) + ' (chưa đặt mục tiêu)' : '';
+  const phuCua = (d) => (d ? b1(d.overall) : '—') + ' → ' + (dich != null ? b1(dich) : 'chưa có mục tiêu');
+  if (dich == null) return hs.dang_hoc ? ra('dang', cuoi ? phuCua(cuoi) : 'chưa có mục tiêu', 'Đặt mục tiêu để web xét đạt / chưa đạt') : ra('nghi', '', '');
+
+  const xet = thi.length ? thi : coBand;
+  const tot = xet.length ? xet.reduce((a, b) => (b.overall >= a.overall ? b : a)) : null;
+  if (tot && tot.overall >= dich) return ra('dat', phuCua(tot), tot.lan + ' ' + b1(tot.overall) + ', ' + nguon);
+  if (hs.ngay_thi && hs.ngay_thi < homNay && !dg.some((d) => d.lan === 'Thi thật' && d.ngay >= hs.ngay_thi))
+    return ra('cho', phuCua(cuoi), 'Đã qua ngày thi, chưa nhập điểm Thi thật');
+  if (!cuoi) return hs.dang_hoc ? ra('dang', 'chưa có điểm', 'Đích: ' + nguon) : ra('nghi', 'chưa có điểm', '');
+  if (!hs.dang_hoc) return ra('chua', phuCua(cuoi), 'Đã nghỉ khi chưa tới ' + nguon);
+  // Cuối chặng: khóa cuối cùng xét theo đích, các khóa trước xét theo mốc của khóa (đạt mốc thì vẫn đang đi tiếp)
+  const iCuoi = bac(cuoi.khoa), mocChang = khoa[iCuoi] && khoa[iCuoi].mocBand;
+  const can = cuoi.lan === 'Thi thật' || mocChang == null || iCuoi === khoa.length - 1 ? dich : Math.min(dich, mocChang);
+  if ((cuoi.lan === 'Thi thật' || cuoi.lan === 'Cuối chặng') && cuoi.overall < can && caoNhat <= iCuoi)
+    return ra('chua', phuCua(cuoi), cuoi.lan + ' ' + b1(cuoi.overall) + ', cần ' + b1(can));
+  return ra('dang', phuCua(cuoi), 'Còn ' + b1(dich - cuoi.overall) + ' band tới ' + nguon);
+}

@@ -1,18 +1,22 @@
 // Trang thầy · Học viên: danh sách, tìm / lọc, thêm học viên (tạo tài khoản theo email Google), sửa, cho nghỉ.
 import { h, bao, hoi, luc } from './giao-dien.js';
-import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa, layTrenLopCua } from './sb.js';
+import { layHocVienThay, themHocVien, suaHocVien, themLop, suaHoSo, luuDanhGia, layDiemDanhTatCa, layTrenLopCua, layDanhGia, layKhoaHoc } from './sb.js';
 import { tomTatChuyenCan } from './chuyen-can.js';
 import { oDiem, docODiem, docSo, hopLeBand } from './thay-ho-so.js';
 import { oAnh } from './avatar.js';
 import { KHOA } from './cau-hinh.js';
+import { trangThaiHV, TRANG_THAI } from './trang-thai-hv.js';
 
 const MAU = { 'Nhóm lửa': 'nl', 'Thắp lửa': 'tl', 'Bùng cháy': 'bc' };
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
-let D = null; // { hs, lop, demDe, tim, khoa, nghi, mo }
+let D = null; // { hs, lop, demDe, tim, khoa, tt, nghi, mo }
 
 export async function veHocVien(noi) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang tải học viên…'));
-  try { const [d, dd, tl] = await Promise.all([layHocVienThay(), layDiemDanhTatCa(), layTrenLopCua().catch(() => null)]); D = { ...d, dd, tl, tim: '', khoa: '', nghi: false, mo: D && D.mo }; }
+  try { const [d, dd, tl, dg, dsKhoa] = await Promise.all([layHocVienThay(), layDiemDanhTatCa(), layTrenLopCua().catch(() => null), layDanhGia().catch(() => null), layKhoaHoc().catch(() => [])]);
+    const homNay = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
+    if (dg) d.hs.forEach((x) => { x.tt = trangThaiHV(x, dg.filter((g) => g.maHS === x.ma_hs), dsKhoa, homNay); });
+    D = { ...d, dd, tl, tim: '', khoa: '', tt: '', nghi: false, mo: D && D.mo }; }
   catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   ve(noi);
 }
@@ -23,15 +27,24 @@ function ve(noi) {
   const tim = h('input', { type: 'search', class: 'o-tim', placeholder: 'Tìm theo tên, mã, email…', 'aria-label': 'Tìm học viên', value: D.tim,
     oninput: (e) => { D.tim = e.target.value; veBang(); } });
   const bang = h('div', { class: 'bang-khung' });
+  const locTT = h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc trạng thái' });
+  // số em theo trạng thái, đếm trong danh sách đang lọc theo khóa / ô tìm; trạng thái không có em nào thì ẩn
+  const veLocTT = (ds) => {
+    const nut = (ma, chu, so) => h('button', { type: 'button', 'aria-pressed': String(D.tt === ma), onclick: () => { D.tt = ma; veBang(); const n = locTT.querySelector('[aria-pressed="true"]'); if (n) n.focus(); } }, chu + ' ' + so);
+    dat(locTT, nut('', 'Mọi trạng thái', ds.length), TRANG_THAI.map(([ma, nhan]) => { const so = ds.filter((x) => x.tt && x.tt.ma === ma).length; return so || D.tt === ma ? nut(ma, nhan, so) : null; }));
+  };
   const veBang = () => {
     const q = D.tim.trim().toLowerCase();
-    const ds = D.hs.filter((x) => (D.nghi || x.dang_hoc) && (!D.khoa || (x.khoa || []).includes(D.khoa))
+    const truoc = D.hs.filter((x) => (D.nghi || x.dang_hoc) && (!D.khoa || (x.khoa || []).includes(D.khoa))
       && (!q || [x.ma_hs, x.ho_ten, x.email, x.lop].some((v) => String(v || '').toLowerCase().includes(q))));
+    veLocTT(truoc);
+    const ds = truoc.filter((x) => !D.tt || (x.tt && x.tt.ma === D.tt));
     dat(bang, ds.length ? h('table', { class: 'bang' },
-      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
+      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Trạng thái', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
         h('td', null, h('b', null, x.ma_hs)),
         h('td', null, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'ten-hs', title: 'Hồ sơ & hành trình' }, h('span', { class: 'anh-dong' }, oAnh(x.ho_ten, x.anh)), x.ho_ten), x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
+        h('td', null, oTrangThai(x)),
         h('td', null, x.lop || '—'),
         h('td', null, (x.khoa || []).length ? x.khoa.map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')),
         h('td', null, x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email')),
@@ -54,11 +67,18 @@ function ve(noi) {
         h('div', { class: 'hv-loc' }, tim,
           h('div', { class: 'loc', role: 'group', 'aria-label': 'Lọc khóa' }, nutKhoa('', 'Tất cả'), KHOA.map((k) => nutKhoa(k, k))),
           h('label', { class: 'o-chon' }, h('input', { type: 'checkbox', checked: D.nghi, onchange: (e) => { D.nghi = e.target.checked; veBang(); } }), 'Hiện cả em đã nghỉ')),
+        locTT,
         chuaEmail.length ? h('div', { class: 'nhac-email' }, h('b', null, chuaEmail.length + ' em chưa có email'), ' — chưa đăng nhập được web mới. Bấm Sửa để thêm.') : null,
         bang),
       form));
   veBang();
   if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
+}
+
+/** Ô trạng thái: nhãn + band gần nhất → đích. Rê chuột thấy lý do. */
+function oTrangThai(x) {
+  if (!x.tt) return h('span', { class: 'phu', title: 'Chưa tải được điểm đánh giá, thầy tải lại trang nhé' }, '?');
+  return h('div', { class: 'o-tt', title: x.tt.vi || null }, h('span', { class: 'chip ' + x.tt.lop }, x.tt.nhan), x.tt.phu ? h('small', null, x.tt.phu) : null);
 }
 
 /** Ô In-class writing: band bài gần nhất + số bài, nhắc bài chờ chấm. Bấm vào mở hồ sơ em. */
