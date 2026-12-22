@@ -5,6 +5,7 @@
 //  dang      Đang học      : còn lại
 //  nghi      Đã nghỉ       : đã nghỉ mà chưa có điểm nào để xét
 // Đích = band mục tiêu của em; chưa đặt thì lấy mốc của khóa cao nhất em học; em chỉ học Nhóm lửa: 3 mảng đều đạt nền tảng.
+import { h } from './giao-dien.js';
 import { MOC_MAC_DINH, laNenTang } from './hanh-trinh.js';
 
 export const TRANG_THAI = [['dang', 'Đang học', 'ep-chua'], ['cho', 'Chờ kết quả thi', 'do'], ['dat', 'Đã đạt band', 'xong'], ['chua', 'Chưa đạt band', 'sai'], ['nghi', 'Đã nghỉ', 'ep-sap']];
@@ -65,3 +66,32 @@ function xetTrangThai(hs, dg, dsKhoa, homNay) {
     return ra('chua', phu, cuoi.lan + ' ' + b1(cuoi.overall) + ', cần ' + b1(can));
   return ra('dang', phu, 'Gần nhất ' + b1(cuoi.overall) + ', còn ' + b1(dich - cuoi.overall) + ' band tới ' + nguon);
 }
+
+/* ---------- Nhãn trạng thái + ô thông tin ---------- */
+// Ô thông tin tự vẽ (không dùng title của trình duyệt vì phải chờ ~1 giây và điện thoại không có). Gắn vào body để bảng cuộn không cắt mất.
+let oTin = null, nutTin = null;
+const dongTin = () => { if (oTin) oTin.remove(); oTin = nutTin = null; removeEventListener('scroll', datTin, true); };
+/** Đặt ô ngay dưới nhãn (sát đáy màn hình thì đặt lên trên); cuộn trang thì ô đi theo nhãn */
+function datTin() {
+  if (!oTin || !nutTin.isConnected) return dongTin();
+  const n = nutTin.getBoundingClientRect(), o = oTin.getBoundingClientRect();
+  oTin.style.left = Math.max(8, Math.min(n.left, innerWidth - o.width - 8)) + 'px';
+  oTin.style.top = (n.bottom + 8 + o.height > innerHeight ? n.top - o.height - 8 : n.bottom + 8) + 'px';
+}
+function moTin(nut, chu) {
+  dongTin();
+  oTin = h('div', { class: 'tt-tin', role: 'tooltip', id: 'tt-tin' }, chu);
+  nutTin = nut;
+  document.body.append(oTin);
+  datTin();
+  addEventListener('scroll', datTin, true);
+}
+/** Nhãn trạng thái: rê chuột, bấm hoặc chạm vào là hiện ngay điểm thi thật / lý do */
+export function nhanTrangThai(tt, lop = '') {
+  if (!tt.vi) return h('span', { class: 'chip ' + tt.lop + lop }, tt.nhan);
+  const mo = () => moTin(nut, tt.vi);
+  const nut = h('span', { tabindex: '0', class: 'chip nhan-tt ' + tt.lop + lop, 'aria-describedby': 'tt-tin', onmouseenter: mo, onfocus: mo, onclick: mo, onmouseleave: dongTin, onblur: dongTin,
+    onkeydown: (e) => { if (e.key === 'Escape') dongTin(); } }, tt.nhan);
+  return nut;
+}
+addEventListener('hashchange', dongTin);
