@@ -376,7 +376,28 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .canh-bao { color: var(--cam-dam); font-weight: 600; }
 .o-tt { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; white-space: nowrap; }
 .chip[title] { cursor: help; }
-.o-tt small { font-size: 12px; color: var(--chu-phu); padding-left: 10px; }
+/* Bảng My students: ô nào cũng dòng chính trên, dòng phụ dưới, thẳng mép trái */
+.bang-hv { font-variant-numeric: tabular-nums; }
+.bang-hv td { padding: 12px; height: 44px; white-space: nowrap; }
+.bang-hv th { padding: 12px; }
+.bang-hv th:first-child, .bang-hv td:first-child { padding-left: 20px; }
+.bang-hv td:last-child { padding-right: 20px; }
+.bang-hv tbody tr:hover td { background: var(--nen); }
+.bang-hv small { font-size: 12.5px; line-height: 18px; color: var(--chu-phu); font-weight: 400; }
+.o-hv { display: flex; align-items: center; gap: 12px; }
+.o-hv > div { min-width: 0; }
+.o-hv .anh-dong { width: 40px; height: 40px; margin: 0; flex: none; --kt: 80px; }
+.o-hv-ten { display: flex; align-items: center; gap: 8px; }
+.o-hv-ten a { color: var(--den); font-weight: 600; text-decoration: none; }
+.o-hv-ten a:hover, .o-hv-ten a:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.o-hv small { display: block; max-width: 310px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1360px) { .o-hv small { max-width: 230px; } }
+.o-tt .chip, .o-khoa .chip-khoa { margin: 0; font-size: 12px; font-weight: 600; line-height: 18px; padding: 2px 10px; }
+.o-khoa { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.o-hai { display: inline-grid; grid-template-columns: auto auto; column-gap: 8px; align-items: center; justify-content: start; }
+.o-hai b { font-weight: 600; line-height: 20px; }
+.o-hai small { grid-column: 1; }
+.o-hai .chip { grid-area: 1 / 2 / 3 / 3; }
 .chip-khoa { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 13px; margin: 1px 4px 1px 0; background: var(--nen-phu); }
 .chip-khoa.bc { background: #FBE3E1; color: #8E2A22; } .chip-khoa.tl { background: #FFE3CF; color: #8A3A00; } .chip-khoa.nl { background: #FFF0D6; color: #8A5A00; }
 .nut.nho { min-height: 36px; padding: 0 14px; font-size: 14px; }
@@ -765,7 +786,6 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .cc-vang ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cc-vang li { display: flex; align-items: center; gap: 8px; color: var(--chu-phu); }
 .o-cc { white-space: nowrap; font-weight: 600; color: var(--do-dang); text-decoration: none; }
-.o-cc span { font-weight: 400; color: var(--chu-phu); }
 .o-cc.tot { color: var(--ok); }
 .o-cc.canh { color: var(--sai); }
 

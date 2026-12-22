@@ -39,16 +39,14 @@ function ve(noi) {
       && (!q || [x.ma_hs, x.ho_ten, x.email, x.lop].some((v) => String(v || '').toLowerCase().includes(q))));
     veLocTT(truoc);
     const ds = truoc.filter((x) => !D.tt || (x.tt && x.tt.ma === D.tt));
-    dat(bang, ds.length ? h('table', { class: 'bang' },
-      h('thead', null, h('tr', null, ['Mã', 'Họ tên', 'Trạng thái', 'Lớp', 'Khóa', 'Email đăng nhập', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web gần nhất', ''].map((t) => h('th', { scope: 'col' }, t)))),
+    dat(bang, ds.length ? h('table', { class: 'bang bang-hv' },
+      h('thead', null, h('tr', null, ['Học viên', 'Trạng thái', 'Lớp', 'Khóa', 'Bài nộp', 'In-class writing', 'Chuyên cần', 'Vào web', ''].map((t) => h('th', { scope: 'col' }, t)))),
       h('tbody', null, ds.map((x) => h('tr', { class: (x.dang_hoc ? '' : 'nghi') + (!x.email && x.dang_hoc ? ' thieu' : '') },
-        h('td', null, h('b', null, x.ma_hs)),
-        h('td', null, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'ten-hs', title: 'Hồ sơ & hành trình' }, h('span', { class: 'anh-dong' }, oAnh(x.ho_ten, x.anh)), x.ho_ten), x.dang_hoc ? null : h('span', { class: 'chip', style: 'margin-left:6px' }, 'đã nghỉ')),
+        h('td', null, oHocVien(x)),
         h('td', null, oTrangThai(x)),
         h('td', null, x.lop || '—'),
-        h('td', null, (x.khoa || []).length ? x.khoa.map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả')),
-        h('td', null, x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email')),
-        h('td', null, String(x.soBai)),
+        h('td', null, h('div', { class: 'o-khoa' }, (x.khoa || []).length ? KHOA.filter((k) => x.khoa.includes(k)).map((k) => h('span', { class: 'chip-khoa ' + (MAU[k] || '') }, k)) : h('span', { class: 'phu' }, 'tất cả'))),
+        h('td', null, x.soBai ? oHai(x.soBai, 'bài') : TRONG()),
         h('td', null, oTrenLop(x)),
         h('td', null, oChuyenCan(x)),
         h('td', { class: 'phu' }, x.vaoLuc ? luc(new Date(x.vaoLuc)) : '—'),
@@ -75,6 +73,18 @@ function ve(noi) {
   if (D.mo) moForm(noi, D.mo === 'moi' ? null : D.hs.find((x) => x.ma_hs === D.mo) || null);
 }
 
+/** Khuôn chung của các ô số liệu: dòng chính đậm ở trên, dòng phụ nhỏ ở dưới. Không có dữ liệu: dấu — */
+const oHai = (chinh, phu, them) => h('span', { class: 'o-hai' }, h('b', null, String(chinh)), h('small', null, phu), them);
+const TRONG = () => h('span', { class: 'phu' }, '—');
+
+/** Ô học viên: ảnh, tên (mở hồ sơ), dòng dưới là mã · email đăng nhập */
+function oHocVien(x) {
+  return h('div', { class: 'o-hv' }, h('span', { class: 'anh-dong' }, oAnh(x.ho_ten, x.anh)),
+    h('div', null,
+      h('div', { class: 'o-hv-ten' }, h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), title: 'Hồ sơ & hành trình' }, x.ho_ten), x.dang_hoc ? null : h('span', { class: 'chip ep-sap' }, 'đã nghỉ')),
+      h('small', { title: x.email || null }, x.ma_hs + ' · ', x.email || h('span', { class: 'canh-bao' }, '⚠ chưa có email'))));
+}
+
 /** Ô trạng thái: nhãn + điểm đầu vào → mục tiêu. Rê chuột vào nhãn: điểm thi thật (đã đạt / chưa đạt) hoặc lý do. */
 function oTrangThai(x) {
   if (!x.tt) return h('span', { class: 'phu', title: 'Chưa tải được điểm đánh giá, thầy tải lại trang nhé' }, '?');
@@ -85,19 +95,19 @@ function oTrangThai(x) {
 function oTrenLop(x) {
   if (!D.tl) return h('span', { class: 'phu', title: 'Chưa tải được, thầy tải lại trang nhé' }, '?');
   const ds = D.tl.filter((b) => b.maHS === x.ma_hs);
-  if (!ds.length) return h('span', { class: 'phu' }, '—');
+  if (!ds.length) return TRONG();
   const gan = ds.find((b) => b.daCham && b.diem), cho = ds.filter((b) => !b.daCham).length;
   return h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'o-cc', title: ds.length + ' bài viết trên lớp' + (gan ? ', band gần nhất ' + gan.diem + ' (buổi ' + gan.so + ')' : '') + (cho ? ', ' + cho + ' bài chờ chấm' : '') },
-    gan ? gan.diem : null, h('span', null, (gan ? ' · ' : '') + ds.length + ' bài'), cho ? h('span', { class: 'chip do', style: 'margin-left:6px' }, 'chờ chấm ' + cho) : null);
+    oHai(gan ? gan.diem : '—', ds.length + ' bài', cho ? h('span', { class: 'chip do' }, 'chờ chấm ' + cho) : null));
 }
 
 /** Ô chuyên cần: có mặt / số buổi đã điểm danh ở lớp hiện tại */
 function oChuyenCan(x) {
   const t = tomTatChuyenCan(D.dd.filter((d) => d.ma_hs === x.ma_hs && d.lop === x.lop));
-  if (!t) return h('span', { class: 'phu' }, '—');
+  if (!t) return TRONG();
   return h('a', { href: '#/thay/hoc-vien/' + encodeURIComponent(x.ma_hs), class: 'o-cc' + (t.canh ? ' canh' : t.pt >= 90 ? ' tot' : ''),
     title: t.co + '/' + t.tong + ' buổi có mặt (' + t.pt + '%)' + (t.vang ? ', ' + t.vang + ' buổi vắng không phép' : '') },
-    t.co + '/' + t.tong, h('span', null, ' · ' + t.pt + '%'), t.canh ? h('span', { class: 'chip sai', style: 'margin-left:6px' }, 'vắng ' + t.vang) : null);
+    oHai(t.co + '/' + t.tong, t.pt + '%', t.canh ? h('span', { class: 'chip sai' }, 'vắng ' + t.vang) : null));
 }
 
 function moForm(noi, hs) {
