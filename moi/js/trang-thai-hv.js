@@ -9,10 +9,21 @@ import { MOC_MAC_DINH, laNenTang } from './hanh-trinh.js';
 
 export const TRANG_THAI = [['dang', 'Đang học', 'ep-chua'], ['cho', 'Chờ kết quả thi', 'do'], ['dat', 'Đã đạt band', 'xong'], ['chua', 'Chưa đạt band', 'sai'], ['nghi', 'Đã nghỉ', 'ep-sap']];
 const b1 = (x) => Number(x).toFixed(1);
+const ngayVN = (s) => String(s || '').slice(0, 10).split('-').reverse().join('/');
 const mangNen = (d) => [d.nguPhap, d.nguAm, d.tuVung];
 
 /** hs: dòng hoc_sinh; dg: các lần đánh giá của em (cũ → mới); dsKhoa: layKhoaHoc(); homNay: 'YYYY-MM-DD' */
 export function trangThaiHV(hs, dg, dsKhoa, homNay) {
+  const t = xetTrangThai(hs, dg, dsKhoa, homNay);
+  // Rê chuột vào Đã đạt / Chưa đạt: điểm thi thật của em (mới nhất trước); chưa thi thì nói rõ đang xét theo điểm nào (thầy chốt 22/12/2026)
+  if (t.ma !== 'dat' && t.ma !== 'chua') return t;
+  const so = (x) => (x == null ? '—' : b1(x));
+  const thi = dg.filter((d) => d.lan === 'Thi thật').reverse();
+  return { ...t, vi: thi.length
+    ? thi.map((d) => 'Thi thật ' + ngayVN(d.ngay) + ': Overall ' + so(d.overall) + '\nL ' + so(d.l) + ' · R ' + so(d.r) + ' · W ' + so(d.w) + ' · S ' + so(d.s)).join('\n\n')
+    : 'Chưa có điểm thi thật\nĐang xét theo: ' + t.vi };
+}
+function xetTrangThai(hs, dg, dsKhoa, homNay) {
   const khoa = dsKhoa.map((k) => ({ ...MOC_MAC_DINH[k.ten], ...Object.fromEntries(Object.entries(k).filter(([, v]) => v != null)) }))
     .sort((a, b) => (a.thuTu || 0) - (b.thuTu || 0));
   const bac = (t) => khoa.findIndex((k) => k.ten === t);
