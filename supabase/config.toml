@@ -7,3 +7,7 @@ verify_jwt = false
 
 [functions.quan-ly]
 verify_jwt = false
+
+[functions.sao-luu]
+# Chỉ máy chủ tệp gọi, kiểm bằng SAO_LUU_KHOA
+verify_jwt = false

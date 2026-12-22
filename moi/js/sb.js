@@ -446,6 +446,16 @@ export async function taiFileDe(blob, loai) {
 }
 export const kiemDeTrung = (maDe, loai, khoa) => goiQuanLy({ hanh_dong: 'luu_de', chi_kiem: true, ma_de: maDe, loai, khoa }).then((d) => d.trung || []);
 export const luuDeTaiLen = (d) => goiQuanLy({ hanh_dong: 'luu_de', ...d });
+/** Sao lưu (chỉ thầy): viec = 'ds' | 'chay' | 'tai' */
+export async function goiSaoLuu(viec, khoa) {
+  let r;
+  try {
+    r = await fetch(R2_URL + '/sao-luu', { method: 'POST', headers: { authorization: 'Bearer ' + await phienToken(), 'content-type': 'application/json' }, body: JSON.stringify({ viec, khoa }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.loi || 'Máy chủ sao lưu không trả lời. Thầy thử lại sau ít phút nhé.');
+  return j;
+}
 /** Link tải file đề đã tải lên (VD file Word gốc), chỉ thầy */
 export async function linkFileThay(dsKhoa) {
   let r;
