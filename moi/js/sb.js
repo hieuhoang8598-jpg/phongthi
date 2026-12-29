@@ -50,6 +50,19 @@ async function chay(q) {
   return r.data;
 }
 
+/* Cột tóm tắt của đề.
+   Sau khi chạy SQL 20261229000001 thì đọc cột `tom_tat` (nhỏ, nhanh).
+   Chưa chạy SQL thì tự lùi về cách cũ (`noi_dung->tomTat`) để web vẫn chạy, chỉ là chậm. */
+let COT_TT = 'tt:tom_tat';
+async function voiTomTat(tao) {
+  try { return await tao(COT_TT); } catch (e) {
+    if (COT_TT !== 'tt:tom_tat') throw e;
+    if (!/tom_tat/.test(String((e && e.message) || e))) throw e;
+    COT_TT = 'tt:noi_dung->tomTat';
+    return tao(COT_TT);
+  }
+}
+
 export async function layHocSinh() {
   // chưa chạy SQL hành trình (cột mới chưa có) → đọc như cũ, web vẫn chạy
   const ds = await chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu')).limit(1))
@@ -119,9 +132,9 @@ export async function anhGoogle() {
 
 /** Danh sách đề (chỉ phần tóm tắt, không tải nội dung đề) */
 export async function layDe() {
-  const ds = await chay(sb.from('de')
-    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, mo, lop, tt:noi_dung->tomTat')
-    .order('ma_de'));
+  const ds = await voiTomTat((c) => chay(sb.from('de')
+    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, mo, lop, ' + c)
+    .order('ma_de')));
   return ds.filter((d) => !dangXemNhu() || emThayDe(d)).map((d) => ({
     id: d.id, ma: d.ma_de, maCu: d.ma_cu || [], khoa: d.khoa, loai: d.loai, nhom: d.nhom, ten: d.ten || d.ma_de,
     soCau: d.so_cau, thoiGian: d.thoi_gian, capNhat: d.cap_nhat, tt: d.tt || null,
@@ -351,7 +364,7 @@ export async function layHocVienThay() {
   return { hs: hs.map((x) => ({ ...x, soBai: dem[x.ma_hs] || 0, vaoLuc: vao[x.ma_hs] || null })), lop, demDe };
 }
 export async function layDeThay() {
-  return chay(sb.from('de').select('id, ma_de, ten, loai, khoa, nhom, lop, so_cau, mo, loi, cap_nhat, file_id, tt:noi_dung->tomTat').order('cap_nhat', { ascending: false }).limit(2000));
+  return voiTomTat((c) => chay(sb.from('de').select('id, ma_de, ten, loai, khoa, nhom, lop, so_cau, mo, loi, cap_nhat, file_id, ' + c).order('cap_nhat', { ascending: false }).limit(2000)));
 }
 export async function suaDe(id, thay) {
   const r = await chay(sb.from('de').update(thay).eq('id', id).select('id'));
@@ -661,7 +674,7 @@ export async function layLuyenThem(lop, maHS) {
   if (!ma.length) return { hs: [], de: [], ep: [], bai: [], luot: [], loiW: [] };
   const [de, ep, bai, luot] = await Promise.all([
     docHet(() => sb.from('de').select('id, ma_de, ten, loai, khoa').eq('nhom', 'Practice').order('ma_de')),
-    docHet(() => sb.from('de').select('id, ma_de, ten, khoa, so_cau, tt:noi_dung->tomTat').eq('nhom', 'Extra practice').order('ma_de')),
+    voiTomTat((c) => docHet(() => sb.from('de').select('id, ma_de, ten, khoa, so_cau, ' + c).eq('nhom', 'Extra practice').order('ma_de'))),
     docHet(() => sb.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, loai, phan, ket_qua, trang_thai, diem, nop_luc, dang_cau, tl:tra_loi->trenLop->so, ct:chi_tiet_diem->de').in('ma_hs', ma).order('nop_luc', { ascending: false })),
     docHet(() => sb.from('luyen_muc').select('ma_hs, de_id, chu_de, muc, dung, tong, luc, luot').in('ma_hs', ma).order('luc'), 50000).catch(() => []), // chưa chạy SQL Extra practice
   ]);
