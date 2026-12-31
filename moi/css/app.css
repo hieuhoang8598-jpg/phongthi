@@ -634,6 +634,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .dai-den { padding: 10px 14px; border-radius: 12px; background: var(--den); color: #D8CCC2; font-size: 14px; margin: 0 0 14px; }
 .dai-den b { color: var(--trang); }
 .bang-buoi tr.buoi-toi td { background: var(--do-dang-nhat); }
+.o-ngay { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 .bang-buoi tr.nghi-buoi td { background: #F6F1EC; color: var(--chu-phu); }
 .nd-o { display: flex; gap: 10px; align-items: center; min-width: 240px; }
 .nd-chu { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
@@ -704,6 +706,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .chon-doi { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; border: 1px solid var(--ke); cursor: pointer; font-size: 14px; }
 .chon-doi.chon { border: 2px solid var(--cam); background: var(--do-dang-nhat); padding: 11px; }
 .chon-doi input { margin-top: 4px; accent-color: var(--cam); }
+.chon-doi.khoa { opacity: .6; cursor: not-allowed; }
+
 .ngay-bu { display: flex; gap: 8px; padding-left: 34px; }
 .ngay-bu input { flex: 1; min-height: 40px; border: 1px solid var(--ke); border-radius: 10px; padding: 0 8px; font: inherit; }
 .ngay-bu input[type="time"] { flex: 0 0 120px; }

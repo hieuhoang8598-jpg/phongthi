@@ -212,14 +212,15 @@ function veLich(noi) {
     const link = '#/thay/lop/' + encodeURIComponent(lop.ma) + '/' + b.ngay_goc;
     return h('tr', { class: laToi ? 'buoi-toi' : null },
       h('td', null, h('b', null, String(b.so))),
-      h('td', null, h('span', { style: daQua ? 'color:var(--chu-phu)' : null }, tenNgay(b.ngay)),
+      h('td', null, h('div', { class: 'o-ngay' },
+        h('span', { style: daQua ? 'color:var(--chu-phu)' : null }, tenNgay(b.ngay)),
+        h('button', { type: 'button', class: 'nut nho', 'aria-label': 'Sửa ngày học buổi ' + b.so, onclick: () => moNghiDoi(noi, b, ds.length > 0) }, 'Sửa')),
         h('span', { class: 'mo', style: 'display:block' }, [khungGio_(b), b.day_bu ? 'dạy bù, thay ' + tenNgay(b.ngay_goc) : '', b.doi_gio ? 'đổi giờ' : '', laToi ? (homnay ? 'hôm nay' : 'buổi tới') : ''].filter(Boolean).join(' · '))),
       coND ? h('td', null, oNoiDung(L.nd[b.so - 1], gan.theoBuoi[b.so - 1], () => suaND(b.so - 1), b.so)) : null,
       h('td', null, ds.length ? h('a', { href: link }, tomTat(ds))
         : daQua || homnay ? h('a', { class: 'nut nho' + (homnay ? ' den' : ''), href: link }, daQua ? 'Chưa điểm danh' : 'Điểm danh')
           : h('span', { class: 'mo' }, 'chưa học')),
-      h('td', null, b.day_bu ? nutNho('Bỏ dạy bù', () => boDoi(noi, b, 'dạy bù')) : b.doi_gio && !daQua ? nutNho('Bỏ đổi giờ', () => boDoi(noi, b, 'đổi giờ'))
-        : !ds.length && !daQua ? nutNho('Nghỉ / dời', () => moNghiDoi(noi, b)) : null));
+      h('td', null, b.day_bu ? nutNho('Bỏ dạy bù', () => boDoi(noi, b, 'dạy bù')) : b.doi_gio ? nutNho('Bỏ đổi giờ', () => boDoi(noi, b, 'đổi giờ')) : null));
   }));
 
   dat(noi, dauLop(),
@@ -270,11 +271,13 @@ async function boDoi(noi, b, kieu) {
   try { await xoaLichDoi(L.lop.ma, b.ngay_goc); bao('Đã cập nhật lịch.', 3); await veLopThay(noi, L.lop.ma); } catch (e) { bao(e.message, 6); }
 }
 
-/** Hộp Nghỉ / dời một buổi: nghỉ (lùi lịch) · chỉ đổi giờ · dạy bù ngày khác */
-function moNghiDoi(noi, b) {
+/** Hộp Sửa buổi: nghỉ (lùi lịch) · chỉ đổi giờ · đổi sang ngày khác.
+ *  daDiemDanh = buổi đã có điểm danh → không cho chọn Nghỉ (điểm danh gắn với ngày gốc, cho nghỉ là mất khỏi bảng). */
+function moNghiDoi(noi, b, daDiemDanh) {
   const lop = L.lop;
-  let kieu = 'nghi';
-  const ngayBu = h('input', { type: 'date', id: 'nd-ngay', 'aria-label': 'Ngày dạy bù', min: homNay() });
+  const chiDoiNgay = !!daDiemDanh || b.ngay < homNay();
+  let kieu = chiDoiNgay ? 'bu' : 'nghi';
+  const ngayBu = h('input', { type: 'date', id: 'nd-ngay', 'aria-label': 'Ngày học mới', value: b.ngay });
   const gioVao = h('input', { type: 'time', id: 'nd-vao', 'aria-label': 'Giờ vào', value: gio(b.gio_vao) });
   const gioTan = h('input', { type: 'time', id: 'nd-tan', 'aria-label': 'Giờ tan', value: gio(b.gio_tan) });
   const lyDo = h('input', { id: 'nd-ly-do', maxlength: '200', placeholder: 'VD: Thầy bận việc gia đình' });
@@ -292,11 +295,12 @@ function moNghiDoi(noi, b) {
     [nhanNghi, nhanGio, nhanBu].forEach((x) => x.classList.toggle('chon', x.dataset.kieu === kieu));
     const moi = thongTin();
     if (!moi) {
-      dat(ketQua, h('span', { class: 'mo' }, kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày dạy bù.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào).'));
+      dat(ketQua, h('span', { class: 'mo' }, kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày học mới.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào).'));
       return;
     }
     const sau = xepBuoi(lop, L.doi.filter((d) => d.ngay_goc !== b.ngay_goc).concat(moi));
     const cuoiCu = L.buoi.at(-1), cuoiMoi = sau.at(-1), buoiNay = sau.find((x) => x.so === b.so);
+    const nayMoi = sau.find((x) => x.ngay_goc === b.ngay_goc); // buổi này sau khi đổi (buổi đánh số lại theo ngày)
     const khung = gioVao.value + '–' + gioTan.value;
     dat(ketQua, h('b', null, 'Web sẽ tự đổi:'), h('ul', null,
       kieu === 'nghi'
@@ -304,34 +308,38 @@ function moNghiDoi(noi, b) {
           cuoiCu && cuoiMoi && cuoiCu.ngay !== cuoiMoi.ngay ? h('li', null, 'Buổi cuối: ' + tenNgay(cuoiCu.ngay, true) + ' → ' + tenNgay(cuoiMoi.ngay, true) + '.') : null]
         : kieu === 'gio'
           ? [h('li', null, 'Buổi ' + b.so + ' vẫn học ' + tenNgay(b.ngay) + ', giờ ' + khungGio_(b) + ' → ' + khung + '.'), h('li', null, 'Các buổi khác giữ nguyên.')]
-          : [h('li', null, 'Buổi ' + b.so + ' học ' + tenNgay(ngayBu.value) + ', ' + khung + '.'), h('li', null, 'Các buổi khác giữ nguyên ngày.')],
-      h('li', null, 'Hạn bài về nhà theo buổi sẽ đổi theo lịch mới.')));
+          : [h('li', null, 'Buổi ' + b.so + ': ' + tenNgay(b.ngay) + ' → ', h('b', null, tenNgay(ngayBu.value, true)), ', ' + khung + '.'), h('li', null, 'Các buổi khác giữ nguyên ngày.')],
+      h('li', null, 'Hạn bài về nhà theo buổi sẽ đổi theo lịch mới.'),
+      daDiemDanh ? h('li', null, 'Điểm danh của buổi này vẫn giữ nguyên.') : null,
+      kieu === 'bu' && nayMoi && nayMoi.so !== b.so
+        ? h('li', { class: 'canh-bao' }, 'Buổi này thành buổi ' + nayMoi.so + ' (web đánh số theo ngày học), nên nội dung các buổi sẽ dịch theo.') : null));
   };
   const radio = (gt, chu, phu) => {
     const r = h('input', { type: 'radio', name: 'nd-kieu', value: gt, checked: gt === kieu, onchange: () => { kieu = gt; capNhat(); } });
     return h('label', { class: 'chon-doi', 'data-kieu': gt }, r, h('span', null, h('b', null, chu), h('br'), h('span', { class: 'phu' }, phu)));
   };
-  const nhanNghi = radio('nghi', 'Nghỉ, lùi theo lịch', 'Buổi này và các buổi sau lùi sang các ngày học kế tiếp.');
+  const nhanNghi = radio('nghi', 'Nghỉ, lùi theo lịch', daDiemDanh ? 'Buổi này đã điểm danh nên không cho nghỉ. Thầy xóa điểm danh trước nếu thật sự muốn bỏ buổi này.' : 'Buổi này và các buổi sau lùi sang các ngày học kế tiếp.');
   const nhanGio = radio('gio', 'Chỉ đổi giờ', 'Vẫn học đúng ngày, khác giờ. Các buổi khác giữ nguyên.');
-  const nhanBu = radio('bu', 'Dạy bù ngày khác', 'Chỉ buổi này đổi ngày và giờ, các buổi khác giữ nguyên.');
+  const nhanBu = radio('bu', 'Đổi sang ngày khác', 'Chỉ buổi này đổi ngày và giờ (dạy bù, học sớm, sửa ngày ghi nhầm); các buổi khác giữ nguyên.');
+  if (daDiemDanh) { nhanNghi.classList.add('khoa'); nhanNghi.querySelector('input').disabled = true; }
   [ngayBu, gioVao, gioTan].forEach((o) => o.addEventListener('input', capNhat));
 
   const dong = () => { nen.remove(); document.removeEventListener('keydown', phim); };
   const phim = (e) => { if (e.key === 'Escape') dong(); };
   const nutCo = h('button', { class: 'nut chinh', type: 'button', onclick: async () => {
     const moi = thongTin();
-    if (!moi) { bao(kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày dạy bù nhé.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào) nhé.', 4); return; }
+    if (!moi) { bao(kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày học mới nhé.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào) nhé.', 4); return; }
     nutCo.disabled = true;
     try {
       await luuLichDoi(lop.ma, b.ngay_goc, moi.ngay_moi || null, moi.gio_vao || null, moi.gio_tan || null, lyDo.value.trim());
       dong();
-      bao(kieu === 'nghi' ? 'Đã cho nghỉ buổi ' + b.so + '.' : kieu === 'gio' ? 'Đã đổi giờ buổi ' + b.so + ' thành ' + moi.gio_vao + '–' + moi.gio_tan + '.' : 'Đã đổi buổi ' + b.so + ' sang ' + tenNgay(moi.ngay_moi) + '.', 4);
+      bao(kieu === 'nghi' ? 'Đã cho nghỉ buổi ' + b.so + '.' : kieu === 'gio' ? 'Đã đổi giờ buổi ' + b.so + ' thành ' + moi.gio_vao + '–' + moi.gio_tan + '.' : 'Đã đổi buổi ' + b.so + ' sang ' + tenNgay(moi.ngay_moi, true) + '.', 4);
       await veLopThay(noi, lop.ma);
     } catch (e) { bao(e.message, 6); nutCo.disabled = false; }
   } }, 'Lưu');
   const nen = h('div', { class: 'hop-nen', onclick: (e) => { if (e.target === nen) dong(); } },
     h('div', { class: 'hop hop-nghi', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nd-tieu' },
-      h('h2', { id: 'nd-tieu' }, 'Nghỉ / dời buổi ' + b.so),
+      h('h2', { id: 'nd-tieu' }, 'Sửa buổi ' + b.so),
       h('p', { class: 'phu' }, tenNgay(b.ngay) + (khungGio_(b) ? ' · ' + khungGio_(b) : '')),
       h('fieldset', { class: 'nhom-doi' }, h('legend', { class: 'an' }, 'Cách xử lý'), nhanNghi, nhanGio, nhanBu, khungNgay, khungGio),
       h('div', { class: 'o' }, h('label', { for: 'nd-ly-do' }, 'Lý do (không bắt buộc)'), lyDo),
@@ -339,7 +347,7 @@ function moNghiDoi(noi, b) {
       h('div', { class: 'hop-nut' }, h('button', { class: 'nut', type: 'button', onclick: dong }, 'Thôi'), nutCo)));
   document.body.append(nen); document.addEventListener('keydown', phim);
   capNhat();
-  nhanNghi.querySelector('input').focus();
+  (chiDoiNgay ? nhanBu : nhanNghi).querySelector('input').focus();
 }
 
 /* ===================== Điểm danh một buổi ===================== */
