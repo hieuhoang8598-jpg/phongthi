@@ -582,6 +582,18 @@ export async function luuLichDoi(lop, ngayGoc, ngayMoi, gioVao, gioTan, lyDo) {
     await chay(sb.from('lich_doi').upsert({ lop, ngay_goc: ngayGoc, ngay_moi: ngayMoi || null, gio_vao: (ngayMoi && gioVao) || null, gio_tan: (ngayMoi && gioTan) || null, ly_do: lyDo || '' }, { onConflict: 'lop,ngay_goc' }));
   } catch (e) { throw loiLich(e); }
 }
+/** Ghi nhiều dòng lich_doi một lượt (dời buổi + các ô lịch bị lùi theo) */
+export async function luuLichDoiNhieu(lop, ds) {
+  if (!ds.length) return;
+  try {
+    await chay(sb.from('lich_doi').upsert(ds.map((x) => ({ lop, ngay_goc: x.ngay_goc, ngay_moi: x.ngay_moi || null,
+      gio_vao: (x.ngay_moi && x.gio_vao) || null, gio_tan: (x.ngay_moi && x.gio_tan) || null, ly_do: x.ly_do || '' })), { onConflict: 'lop,ngay_goc' }));
+  } catch (e) { throw loiLich(e); }
+}
+export async function xoaLichDoiNhieu(lop, dsNgayGoc) {
+  if (!dsNgayGoc.length) return;
+  try { await chay(sb.from('lich_doi').delete().eq('lop', lop).in('ngay_goc', dsNgayGoc)); } catch (e) { throw loiLich(e); }
+}
 export async function xoaLichDoi(lop, ngayGoc) {
   try { await chay(sb.from('lich_doi').delete().eq('lop', lop).eq('ngay_goc', ngayGoc)); } catch (e) { throw loiLich(e); }
 }

@@ -6,7 +6,7 @@
 // Ngày từng buổi do máy chủ xếp (hàm buoi_lop); ở đây chỉ tính lại để xem trước khi thầy đổi lịch.
 // Quyền sửa do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay").
 import { h, bao, hoi, THU } from './giao-dien.js';
-import { layLopLich, luuLichLop, layBuoiLop, luuLichDoi, xoaLichDoi, luuDiemDanh, layHocSinhGon, layNoiDungLop, luuNoiDungLop, layMaBaiVeNha, layLoTrinh, luuLoTrinh, layLopCuaKhoa, tangSoBuoi } from './sb.js';
+import { layLopLich, luuLichLop, layBuoiLop, luuLichDoiNhieu, xoaLichDoiNhieu, luuDiemDanh, layHocSinhGon, layNoiDungLop, luuNoiDungLop, layMaBaiVeNha, layLoTrinh, luuLoTrinh, layLopCuaKhoa, tangSoBuoi } from './sb.js';
 import { oNoiDung, moSuaNoiDung, baiChuaGan, daiLoTrinh } from './thay-lo-trinh.js';
 import { ganBai, gon } from './lo-trinh.js';
 import { veHomework } from './thay-homework.js';
@@ -44,6 +44,24 @@ export function gioCuaThu(lop, thu) {
   const g = (lop.gio_thu || {})[String(thu)];
   return [gio((g && g[0]) || lop.gio_vao) || null, gio((g && g[1]) || lop.gio_tan) || null];
 }
+// Dấu đầu dòng Lý do của buổi nghỉ do web tự tạo khi dời một buổi (để Bỏ dạy bù biết mà xóa kèm). Không hiện cho thầy.
+const TU_LUI = '(tự lùi) ';
+export const boDauTuLui = (s) => (s || '').startsWith(TU_LUI) ? s.slice(TU_LUI.length) : (s || '');
+
+/** Hộp lịch cần ghi khi sửa một buổi: dòng của chính buổi đó + các ô lịch từ sau ngày gốc đến hết ngày mới
+ *  cho nghỉ, để các buổi sau tự lùi xuống các ngày học kế tiếp. Dời lên sớm hơn thì không ai phải lùi. */
+function luiTheo(lop, b, moi, doiCu) {
+  const ds = [moi];
+  if (!moi.ngay_moi || moi.ngay_moi <= b.ngay_goc) return ds;
+  const daCo = new Set((doiCu || []).filter((d) => d.ngay_goc !== b.ngay_goc).map((d) => d.ngay_goc));
+  const lyDo = TU_LUI + 'buổi ' + b.so + ' dời sang ' + tenNgay(moi.ngay_moi, true);
+  for (let d = congNgay(b.ngay_goc, 1); d <= moi.ngay_moi; d = congNgay(d, 1)) {
+    if (!(lop.thu_hoc || []).includes(thuIso(d)) || daCo.has(d)) continue;
+    ds.push({ ngay_goc: d, ngay_moi: null, ly_do: lyDo });
+  }
+  return ds;
+}
+
 /** Xếp buổi giống hàm buoi_lop trên máy chủ (chỉ để xem trước) */
 export function xepBuoi(lop, doi) {
   if (!lop || !lop.bat_dau || !lop.so_buoi || !(lop.thu_hoc || []).length) return [];
@@ -183,7 +201,8 @@ function veLich(noi) {
     xemTruoc);
 
   // ---------- Danh sách buổi (chèn cả buổi nghỉ để thầy thấy) ----------
-  const nghi = L.doi.filter((d) => !d.ngay_moi).map((d) => ({ nghi: true, ...d, ngay: d.ngay_goc }));
+  const ngayCoBuoi = new Set(L.buoi.map((x) => x.ngay));
+  const nghi = L.doi.filter((d) => !d.ngay_moi && !ngayCoBuoi.has(d.ngay_goc)).map((d) => ({ nghi: true, ...d, ngay: d.ngay_goc }));
   const dong = [...L.buoi.map((b) => ({ ...b })), ...nghi].sort((a, b) => (a.ngay < b.ngay ? -1 : a.ngay > b.ngay ? 1 : a.nghi ? -1 : 1));
   const nutNho = (chu, onclick, chinh) => h('button', { type: 'button', class: 'nut nho' + (chinh ? ' den' : ''), onclick }, chu);
   // ---------- Nội dung từng buổi ----------
@@ -204,7 +223,7 @@ function veLich(noi) {
     if (b.nghi) {
       return h('tr', { class: 'nghi-buoi' },
         h('td', null, '—'), h('td', null, h('s', null, tenNgay(b.ngay))),
-        h('td', { colspan: coND ? 2 : null }, h('span', { class: 'chip nghi' }, 'Nghỉ'), ' ', b.ly_do || 'các buổi sau lùi theo lịch'),
+        h('td', { colspan: coND ? 2 : null }, h('span', { class: 'chip nghi' }, 'Nghỉ'), ' ', boDauTuLui(b.ly_do) || 'các buổi sau lùi theo lịch'),
         h('td', null, nutNho('Bỏ nghỉ', () => boDoi(noi, b, 'nghỉ'))));
     }
     const ds = ddTheoNgay[b.ngay_goc] || [];
@@ -264,11 +283,15 @@ const chuGiai = () => h('div', { class: 'chu-giai' }, TRANG_THAI.map(([t, c]) =>
 
 async function boDoi(noi, b, kieu) {
   const [vao, tan] = gioCuaThu(L.lop, thuIso(b.ngay_goc));
+  // Các buổi nghỉ web tự tạo lúc dời buổi này: xóa kèm để các buổi sau quay về lịch cũ.
+  const keo = kieu === 'dạy bù'
+    ? L.doi.filter((d) => !d.ngay_moi && (d.ly_do || '').startsWith(TU_LUI) && d.ngay_goc > b.ngay_goc && d.ngay_goc <= b.ngay).map((d) => d.ngay_goc) : [];
   const ok = await hoi({ tieuDe: kieu === 'nghỉ' ? 'Bỏ nghỉ ' + tenNgay(b.ngay_goc) + '?' : 'Bỏ ' + kieu + '?',
     noiDung: kieu === 'nghỉ' ? 'Lớp học lại vào ' + tenNgay(b.ngay_goc) + ', các buổi sau quay về lịch cũ.'
-      : 'Buổi ' + b.so + ' quay về ' + tenNgay(b.ngay_goc) + (vao ? ', ' + vao + (tan ? '–' + tan : '') : '') + '.', co: 'Bỏ ' + kieu });
+      : 'Buổi ' + b.so + ' quay về ' + tenNgay(b.ngay_goc) + (vao ? ', ' + vao + (tan ? '–' + tan : '') : '')
+        + (keo.length ? '. Các buổi sau cũng quay về lịch cũ.' : '.'), co: 'Bỏ ' + kieu });
   if (!ok) return;
-  try { await xoaLichDoi(L.lop.ma, b.ngay_goc); bao('Đã cập nhật lịch.', 3); await veLopThay(noi, L.lop.ma); } catch (e) { bao(e.message, 6); }
+  try { await xoaLichDoiNhieu(L.lop.ma, keo.concat(b.ngay_goc)); bao('Đã cập nhật lịch.', 3); await veLopThay(noi, L.lop.ma); } catch (e) { bao(e.message, 6); }
 }
 
 /** Hộp Sửa buổi: nghỉ (lùi lịch) · chỉ đổi giờ · đổi sang ngày khác.
@@ -298,7 +321,9 @@ function moNghiDoi(noi, b, daDiemDanh) {
       dat(ketQua, h('span', { class: 'mo' }, kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày học mới.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào).'));
       return;
     }
-    const sau = xepBuoi(lop, L.doi.filter((d) => d.ngay_goc !== b.ngay_goc).concat(moi));
+    const ghi = luiTheo(lop, b, moi, L.doi);
+    const soLui = ghi.length - 1;
+    const sau = xepBuoi(lop, L.doi.filter((d) => d.ngay_goc !== b.ngay_goc).concat(ghi));
     const cuoiCu = L.buoi.at(-1), cuoiMoi = sau.at(-1), buoiNay = sau.find((x) => x.so === b.so);
     const nayMoi = sau.find((x) => x.ngay_goc === b.ngay_goc); // buổi này sau khi đổi (buổi đánh số lại theo ngày)
     const khung = gioVao.value + '–' + gioTan.value;
@@ -308,7 +333,11 @@ function moNghiDoi(noi, b, daDiemDanh) {
           cuoiCu && cuoiMoi && cuoiCu.ngay !== cuoiMoi.ngay ? h('li', null, 'Buổi cuối: ' + tenNgay(cuoiCu.ngay, true) + ' → ' + tenNgay(cuoiMoi.ngay, true) + '.') : null]
         : kieu === 'gio'
           ? [h('li', null, 'Buổi ' + b.so + ' vẫn học ' + tenNgay(b.ngay) + ', giờ ' + khungGio_(b) + ' → ' + khung + '.'), h('li', null, 'Các buổi khác giữ nguyên.')]
-          : [h('li', null, 'Buổi ' + b.so + ': ' + tenNgay(b.ngay) + ' → ', h('b', null, tenNgay(ngayBu.value, true)), ', ' + khung + '.'), h('li', null, 'Các buổi khác giữ nguyên ngày.')],
+          : [h('li', null, 'Buổi ' + b.so + ': ' + tenNgay(b.ngay) + ' → ', h('b', null, tenNgay(ngayBu.value, true)), ', ' + khung + '.'),
+            soLui ? h('li', null, 'Các buổi sau lùi theo: buổi ' + (b.so + 1) + ' ' + (sau.find((x) => x.so === b.so + 1) ? tenNgay(sau.find((x) => x.so === b.so + 1).ngay, true) : '—')
+              + (cuoiCu && cuoiMoi && cuoiCu.ngay !== cuoiMoi.ngay ? ', buổi cuối ' + tenNgay(cuoiCu.ngay, true) + ' → ' + tenNgay(cuoiMoi.ngay, true) : '') + '.')
+              : h('li', null, 'Các buổi sau giữ nguyên ngày (ngày mới vẫn trước buổi kế tiếp).'),
+            soLui > 3 ? h('li', { class: 'canh-bao' }, 'Lớp sẽ nghỉ ' + soLui + ' buổi theo lịch cũ — thầy xem có đúng ý không.') : null],
       h('li', null, 'Hạn bài về nhà theo buổi sẽ đổi theo lịch mới.'),
       daDiemDanh ? h('li', null, 'Điểm danh của buổi này vẫn giữ nguyên.') : null,
       kieu === 'bu' && nayMoi && nayMoi.so !== b.so
@@ -320,7 +349,7 @@ function moNghiDoi(noi, b, daDiemDanh) {
   };
   const nhanNghi = radio('nghi', 'Nghỉ, lùi theo lịch', daDiemDanh ? 'Buổi này đã điểm danh nên không cho nghỉ. Thầy xóa điểm danh trước nếu thật sự muốn bỏ buổi này.' : 'Buổi này và các buổi sau lùi sang các ngày học kế tiếp.');
   const nhanGio = radio('gio', 'Chỉ đổi giờ', 'Vẫn học đúng ngày, khác giờ. Các buổi khác giữ nguyên.');
-  const nhanBu = radio('bu', 'Đổi sang ngày khác', 'Chỉ buổi này đổi ngày và giờ (dạy bù, học sớm, sửa ngày ghi nhầm); các buổi khác giữ nguyên.');
+  const nhanBu = radio('bu', 'Đổi sang ngày khác', 'Buổi này sang ngày thầy chọn (dạy bù, học sớm, sửa ngày ghi nhầm). Các buổi sau tự lùi xuống các ngày học kế tiếp.');
   if (daDiemDanh) { nhanNghi.classList.add('khoa'); nhanNghi.querySelector('input').disabled = true; }
   [ngayBu, gioVao, gioTan].forEach((o) => o.addEventListener('input', capNhat));
 
@@ -331,9 +360,11 @@ function moNghiDoi(noi, b, daDiemDanh) {
     if (!moi) { bao(kieu === 'bu' && !ngayBu.value ? 'Thầy chọn ngày học mới nhé.' : 'Thầy nhập giờ vào và giờ tan (giờ tan sau giờ vào) nhé.', 4); return; }
     nutCo.disabled = true;
     try {
-      await luuLichDoi(lop.ma, b.ngay_goc, moi.ngay_moi || null, moi.gio_vao || null, moi.gio_tan || null, lyDo.value.trim());
+      const ghi = luiTheo(lop, b, { ...moi, ly_do: lyDo.value.trim() }, L.doi);
+      await luuLichDoiNhieu(lop.ma, ghi);
       dong();
-      bao(kieu === 'nghi' ? 'Đã cho nghỉ buổi ' + b.so + '.' : kieu === 'gio' ? 'Đã đổi giờ buổi ' + b.so + ' thành ' + moi.gio_vao + '–' + moi.gio_tan + '.' : 'Đã đổi buổi ' + b.so + ' sang ' + tenNgay(moi.ngay_moi, true) + '.', 4);
+      bao(kieu === 'nghi' ? 'Đã cho nghỉ buổi ' + b.so + '.' : kieu === 'gio' ? 'Đã đổi giờ buổi ' + b.so + ' thành ' + moi.gio_vao + '–' + moi.gio_tan + '.'
+        : 'Đã đổi buổi ' + b.so + ' sang ' + tenNgay(moi.ngay_moi, true) + (ghi.length > 1 ? ', các buổi sau đã lùi theo.' : '.'), 4);
       await veLopThay(noi, lop.ma);
     } catch (e) { bao(e.message, 6); nutCo.disabled = false; }
   } }, 'Lưu');
