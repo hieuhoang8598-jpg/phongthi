@@ -1327,6 +1327,8 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .ld-buoi > b { font-size: 15px; }
 .ld-ds { display: flex; flex-direction: column; background: var(--trang); border: 1px solid var(--ke); border-radius: 12px; overflow: hidden; }
 .ld-dong { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--ke-2); }
+.ld-dong input[type="checkbox"] { flex: none; }
+.ld-dong.tat { opacity: .45; }
 .ld-ds > :first-child { border-top: 0; }
 .ld-dong > b { width: 26px; flex: none; text-align: right; color: var(--chu-phu); }
 .ld-mod { background: var(--cam-nhat); padding: 10px 12px; }
@@ -1360,7 +1362,14 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 @media (max-width: 560px) { .phieu.a4 .pt-tq dl { grid-template-columns: max-content minmax(0, 1fr); } }
 .ld-lich { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--ke); padding-top: 10px; }
 .ld-lich > b { font-size: 15px; }
-.pt-mod-ds { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+/* Nội dung từng buổi in ra trang ngang riêng, mỗi module một cột */
+@page phieu4ngang { size: A4 landscape; margin: 13mm 14mm; }
+.phieu.a4.ngang { page: phieu4ngang; width: 297mm; min-height: 210mm; break-before: page; gap: 12px; }
+.phieu.a4.ngang .pt-tq { margin-top: 0; }
+@media print { .phieu.a4.ngang { width: 269mm; min-height: 0; padding: 0; } .phieu.a4.ngang .chan { margin-top: 12px; } }
+.pt-mod-ds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: start; margin-top: 10px; }
+.pt-sau { color: #4A4038; font-size: 12.5px; }
+@media (max-width: 760px) { .phieu.a4.ngang .pt-mod-ds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pt-chang li.co-buoi { break-inside: auto; } /* chặng có lộ trình từng buổi thì cho phép sang trang, không để trống nửa trang */
 .pt-mod { break-inside: avoid; border-left: 3px solid var(--cam); padding-left: 12px; }
 .pt-mod-dau { break-after: avoid; }
