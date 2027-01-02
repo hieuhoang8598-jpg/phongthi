@@ -644,6 +644,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nd-mo { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
 .nd-mod { flex: 1 1 100%; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8A3A00; }
 .bang-buoi tr.lt-mod td { background: var(--cam-nhat); padding-top: 12px; padding-bottom: 12px; }
+.bang-buoi tr.lt-mod + tr .nd-mod { display: none; } /* đã có dòng tiêu đề module ngay trên */
 .lt-mod-o > div { font-size: 17px; } .lt-mod-o b { font-family: var(--f-tieu-de); font-weight: 900; }
 .lt-mod-o p { margin: 4px 0 0; font-size: 14px; max-width: 70ch; overflow-wrap: anywhere; }
 .nd-mod-o { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border-radius: 12px; background: var(--cam-nhat); }

@@ -109,7 +109,9 @@ export function moSuaNoiDung({ ds, i, soBuoi, tenBuoi, khoa, dsBai, luu, chonCho
     const dc = dichChuyen(ds, m.ds).filter((d) => !(kieu === 'sua' && d.tu === i));
     const trung = m.x && (m.x.ma || []).find((k) => m.ds.some((y) => y !== m.x && (y.ma || []).includes(k)));
     const li = [];
-    if (kieu === 'sua') li.push(m.x && JSON.stringify(m.x) !== JSON.stringify(x) ? 'Buổi ' + (i + 1) + ': ' + ten(x) + ' → ' + ten(m.x) + '.' : 'Chưa có gì thay đổi.', 'Các buổi khác giữ nguyên.');
+    if (kieu === 'sua') li.push(!m.x || JSON.stringify(m.x) === JSON.stringify(x) ? 'Chưa có gì thay đổi.'
+      : ten(x) === ten(m.x) ? 'Buổi ' + (i + 1) + ': ' + ten(x) + ' (giữ nguyên tên, đổi phần ghi thêm).'
+        : 'Buổi ' + (i + 1) + ': ' + ten(x) + ' → ' + ten(m.x) + '.', 'Các buổi khác giữ nguyên.');
     if (kieu === 'chen') li.push(tenBuoi(i) + ': ' + ten(m.x) + ' (mới).');
     if (kieu === 'bo') li.push('Bỏ "' + ten(x) + '".');
     dc.filter((d) => d.den != null).slice(0, 2).forEach((d) => li.push(ten(d.x) + ': buổi ' + (d.tu + 1) + ' → ' + tenBuoi(d.den).replace(/^Buổi/, 'buổi') + '.'));
