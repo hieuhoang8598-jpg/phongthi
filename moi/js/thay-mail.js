@@ -50,9 +50,13 @@ export async function veMail(noi, l, taiLai) {
   noi.replaceChildren(h('p', { class: 'phu' }, 'Đang soạn thư…'));
   let hs = null, dk = null, cd = {};
   try {
-    [hs, cd] = await Promise.all([l.ma_hs ? layHoSoMail(l.ma_hs) : null, layCaiDat().catch(() => ({}))]);
-    if (l.dang_ky) { const hp = await layHocPhi().catch(() => null); dk = hp && hp.dk.find((x) => x.ma === l.dang_ky); }
+    [hs, cd] = await Promise.all([
+      l.ma_hs ? layHoSoMail(l.ma_hs).catch(() => null) : null,
+      layCaiDat('chuyen_khoan').catch(() => null).then((x) => x || {}),
+    ]);
+    if (l.dang_ky) { const hp = await layHocPhi().catch(() => null); dk = (hp && hp.dk.find((x) => x.ma === l.dang_ky)) || null; }
   } catch (e) { noi.replaceChildren(h('a', { href: '#/thay/leads/' + l.id }, '← Leads'), h('p', { class: 'loi' }, e.message)); return; }
+  try {
   const dau = ((l.lo_trinh || {}).chang || [])[0], dsB = locBuoi(dau && dau.buoi_ds);
   const den = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email) || '' });
   const cc = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email_ph) || '', placeholder: 'để trống nếu không gửi phụ huynh' });
@@ -83,4 +87,8 @@ export async function veMail(noi, l, taiLai) {
       h('section', null, h('h2', null, 'Xem trước'), xem),
       loiE, h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nut,
         h('a', { class: 'nut', href: '#/thay/hoc-phi/' + (l.dang_ky || ''), style: 'min-height:48px;display:inline-flex;align-items:center' }, 'Bỏ qua, sang học phí'))));
+  } catch (e) { // lỗi lúc dựng trang thì báo rõ, không để treo ở dòng "Đang soạn thư…"
+    noi.replaceChildren(h('a', { href: '#/thay/leads/' + l.id }, '← Leads'),
+      h('p', { class: 'loi' }, 'Chưa dựng được thư: ' + (e && e.message ? e.message : String(e))));
+  }
 }
