@@ -607,6 +607,27 @@ export async function luuDiemDanh(lop, ngayGoc, ds) {
   } catch (e) { throw loiLich(e); }
 }
 /** Học viên (gọn) để điểm danh: không tải bài nộp */
+/** Hồ sơ gọn để soạn mail xác nhận. Chưa chạy SQL email_ph thì bỏ qua cột đó. */
+export async function layHoSoMail(maHS) {
+  const r = await chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, email_ph, lop, khoa').eq('ma_hs', maHS))
+    .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, email, lop, khoa').eq('ma_hs', maHS)));
+  return r[0] || null;
+}
+/** Gửi thư qua Apps Script (chạy bằng Gmail của thầy). Chỉ thầy gọi được; máy chủ kiểm tra lại phiên đăng nhập. */
+export async function guiMail(den, cc, tieuDe, noiDung) {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) throw new Error('Phiên đăng nhập đã hết. Thầy đăng nhập lại nhé.');
+  let r;
+  try {
+    r = await fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'content-type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'guiMail', args: [data.session.access_token, den, cc || '', tieuDe, noiDung] }) });
+  } catch (e) { throw loiMang(e); }
+  const j = await r.json().catch(() => null);
+  if (!j) throw new Error('Máy chủ gửi thư không trả lời. Thầy thử lại sau ít phút nhé.');
+  if (!j.ok) throw new Error(String(j.error || 'Chưa gửi được thư.').replace(/\s*\[.*\]$/, ''));
+  return j.data || {};
+}
+
 export async function layHocSinhGon() {
   return chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc, anh').order('ho_ten'))
     .catch(() => chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, dang_hoc').order('ho_ten')));
