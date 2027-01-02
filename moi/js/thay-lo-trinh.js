@@ -4,7 +4,7 @@ import { h, bao, hoi } from './giao-dien.js';
 import { layLoTrinh, luuLoTrinh, layMaBaiVeNha, layLopCuaKhoa } from './sb.js';
 import { xepBuoi, homNay } from './thay-lop.js';
 import { KHOA } from './cau-hinh.js';
-import { docMa, sua, chen, bo, doiCho, dichChuyen, ganBai, laRong, laModRong, nhomModule, KHOA_MA } from './lo-trinh.js';
+import { docMa, sua, chen, bo, doiCho, dichChuyen, ganBai, laRong, laModRong, nhomModule, soMod, KHOA_MA } from './lo-trinh.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 const ten = (x) => [(x.ma || []).join(' + '), x.ten].filter(Boolean).join(' · ') || (x.kt ? 'Kiểm tra' : 'buổi trống');
@@ -209,9 +209,8 @@ export async function veLoTrinh(noi, khoaChon) {
   ve();
 }
 
-const soMod = (ds) => ds.filter((x) => !laModRong(x.mod)).length;
 /** Dòng tiêu đề của một module trong bảng buổi */
-function dongModule(nh) {
+export function dongModule(nh) {
   const m = nh.mod, tu = nh.tu + 1, den = nh.tu + nh.ds.length;
   return h('div', { class: 'lt-mod-o' },
     h('div', null, h('b', null, m.ten), h('span', { class: 'phu' }, ' · Buổi ' + (tu === den ? tu : tu + ' – ' + den))),
