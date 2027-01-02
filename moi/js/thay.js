@@ -432,7 +432,7 @@ function veBaiSpeaking() {
 
 /* ---------- cột phải: gợi ý chấm, điểm, nhận xét, trả bài ---------- */
 function vePhai() {
-  const { dl } = C, phai = document.getElementById('cham-phai'), dsDe = dl.de.de || [];
+  const { dl, b } = C, phai = document.getElementById('cham-phai'), dsDe = dl.de.de || [];
   const goiY = Object.keys(C.goiY || {}).length ? h('details', { class: 'the-diem' }, h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Gợi ý chấm (từ file đề)'),
     Object.entries(C.goiY).map(([so, khoi]) => h('div', { style: 'font-size:14px' }, Object.keys(C.goiY).length > 1 && so !== '0' ? h('b', null, 'Đề ' + so) : null,
       (khoi || []).map((k) => k.k === 'p' ? h('p', { style: 'margin:6px 0' }, (k.r || []).map((y) => y.t).join('')) : k.k === 'h' ? h('b', null, k.t) : null)))) : null;
