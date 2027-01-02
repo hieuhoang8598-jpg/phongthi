@@ -93,7 +93,8 @@ export function veThi(S, goc) {
   if (!t.ten) return veNhapTen(goc, t, () => veThi(S, goc));
 
   const xong = dsXong();
-  const de = S.de.filter((d) => !t.boTest || d.boTest === t.boTest).slice()
+  const de = S.de.filter((d) => !t.boTest || d.boTest === t.boTest)
+    .filter((d, i, a) => a.findIndex((x) => x.ma === d.ma) === i) // thầy tải một đề cho nhiều khóa = nhiều bản cùng mã: chỉ hiện một thẻ
     .sort((a, b) => (THU_TU[a.loai] || 9) - (THU_TU[b.loai] || 9) || a.ma.localeCompare(b.ma));
   const daXong = de.filter((d) => xong.includes(d.ma.toUpperCase())).length;
 

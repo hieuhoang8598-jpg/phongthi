@@ -48,7 +48,7 @@ export function moTaiDe(noi, xong) {
       nhacChon.hidden = false; nhacChon.className = bo.includes('?') ? 'canh-bao' : 'phu';
       nhacChon.textContent = bo.includes('?')
         ? '⚠ Mã đề thi đầu vào phải dạng TEST-IE1-R (NT hoặc IE · số đề 1–9 · L / R / W / S). Mã sai thì máy chủ sẽ báo lỗi khi lưu.'
-        : 'Mã TEST- nên web tự xếp vào nhóm Thi đầu vào, bộ ' + bo.join(' và ') + '. Học viên thường không nhìn thấy đề này; chỉ khách có mã dự thi mới thấy. Khóa và nhóm ở trên không ảnh hưởng.';
+        : 'Mã TEST- nên web tự xếp vào nhóm Thi đầu vào, bộ ' + bo.join(' và ') + '. Học viên thường không nhìn thấy đề này; chỉ khách có mã dự thi mới thấy. Nhóm ở trên không còn tác dụng; khóa thì thầy chọn đúng một cái thôi.';
       veChon(); return;
     }
     const laHW = ma.every((m) => /-HW\d*$/.test(m));
