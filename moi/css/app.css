@@ -641,6 +641,14 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .nd-chu { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
 .nd-ma { font-family: var(--f-tieu-de); font-weight: 800; font-size: 17px; line-height: 1; padding: 3px 8px; border-radius: 8px; background: var(--cam-nhat); color: #8A3A00; }
 .nd-bai { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
+.nd-mo { flex: 1 1 100%; font-size: 13px; color: var(--chu-phu); overflow-wrap: anywhere; }
+.nd-mod { flex: 1 1 100%; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #8A3A00; }
+.bang-buoi tr.lt-mod td { background: var(--cam-nhat); padding-top: 12px; padding-bottom: 12px; }
+.lt-mod-o > div { font-size: 17px; } .lt-mod-o b { font-family: var(--f-tieu-de); font-weight: 900; }
+.lt-mod-o p { margin: 4px 0 0; font-size: 14px; max-width: 70ch; overflow-wrap: anywhere; }
+.nd-mod-o { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border-radius: 12px; background: var(--cam-nhat); }
+.nd-mod-o .rong { grid-column: 1 / -1; }
+@media (max-width: 560px) { .nd-mod-o { grid-template-columns: minmax(0, 1fr); } }
 .chip.muon { background: #FFF0D6; color: #7A4300; }
 .thay-xem a[href^="#/lam/"] { display: none; }
 .lop-tab { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 18px; border-bottom: 1px solid var(--ke); }
@@ -663,7 +671,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .bang-buoi .nut.nho { white-space: nowrap; }
 .nd-nhap { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px 12px; }
 .nd-nhap .rong { grid-column: 1 / -1; }
-.hop-nd .o input, .hop-nd .o select { width: 100%; min-width: 0; box-sizing: border-box; }
+.hop-nd .o input, .hop-nd .o select, .hop-nd .o textarea { width: 100%; min-width: 0; box-sizing: border-box; }
 .hop-nd .o select { min-height: 44px; border: 1px solid var(--ke); border-radius: 10px; padding: 0 10px; font: inherit; background: var(--trang); }
 @media (max-width: 520px) { .nd-nhap { grid-template-columns: 1fr; } }
 .chip.nghi { background: var(--ke); color: var(--chu-phu); }
