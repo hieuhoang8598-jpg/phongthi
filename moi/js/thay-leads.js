@@ -1,7 +1,9 @@
 // Trang thầy · Sales → Leads: khách tiềm năng theo từng bước, nhật ký trao đổi, hẹn follow, chốt thành học viên.
 //   #/thay/leads · /<id> · /moi · /chot/<id>
 import { h, bao, hoi } from './giao-dien.js';
-import { layLeads, luuLead, xoaLead, ghiNhatKy, xoaNhatKy, layHocPhi, layGoiHoc, layHocSinhGon, layLopLich, themHocVien, suaHocVien, suaHoSo, themLop, luuDanhGia, layDanhGia, luuDangKy } from './sb.js';
+import { layLeads, luuLead, xoaLead, ghiNhatKy, xoaNhatKy, layHocPhi, layGoiHoc, layHocSinhGon, layLopLich, themHocVien, suaHocVien, suaHoSo, themLop, luuDanhGia, layDanhGia, luuDangKy, layNoiDungLop, luuNoiDungLop } from './sb.js';
+import { locBuoi } from './lo-trinh.js';
+import { tuSoan } from './thay-lead-test.js';
 import { docSo, hopLeBand } from './thay-ho-so.js';
 import { khungDangKy, o, nutLuu, lam, oLoi } from './thay-hoc-phi.js';
 import { veTest, vePhieuTest, coDiem } from './thay-lead-test.js';
@@ -156,10 +158,20 @@ async function veChot(l) {
       l.dkMoi = await luuDangKy({ ...p, ...(cu ? { ma: cu.ma, moi: false } : {}), ma_hs: l.ma_hs, phu_huynh: ph.value.trim(), sdt: lh.value.trim() }); }
     await luuLead(l.id, { buoc: 'Đã chốt', dang_ky: l.dkMoi, ket_luc: new Date().toISOString(), hen: null, ly_do: '', ho_ten: ten.value.trim(), phu_huynh: ph.value.trim() });
     const sot = [];
+    // lớp 1-1: lộ trình đã soạn trong phiếu test được đẩy sang lớp để điểm danh theo từng buổi
+    let ghiLT = '';
+    const dau = ((l.lo_trinh || {}).chang || [])[0], dsB = tuSoan(dau) ? locBuoi(dau && dau.buoi_ds) : [];
+    if (p.lop && dsB.length) {
+      const cu = await layNoiDungLop(p.lop).catch(() => null); // null = chưa chạy SQL lộ trình
+      if (p.lopMoi || !(cu && cu.rieng)) await luuNoiDungLop(p.lop, dsB, p.so_buoi || null)
+        .then(() => { ghiLT = ' Lộ trình ' + dsB.length + ' buổi đã vào lớp ' + p.lop + ', sửa thêm ở Content → Lớp.'; })
+        .catch(() => sot.push('lộ trình của lớp'));
+      else ghiLT = ' Lớp ' + p.lop + ' đã có lộ trình riêng nên web giữ nguyên, không ghi đè.';
+    }
     if (m != null) await suaHoSo(l.ma_hs, { muc_tieu: m }).catch(() => sot.push('mục tiêu'));
     // em từng nghỉ rồi chốt lại thì hồ sơ đã có Đầu vào → không thêm lần nữa
     if (diem && !(await layDanhGia(l.ma_hs).catch(() => [])).some((d) => d.maHS === l.ma_hs && d.lan === 'Đầu vào')) await luuDanhGia({ l: null, r: null, w: null, s: null, nguPhap: null, nguAm: null, tuVung: null, ...l.diem, maHS: l.ma_hs, khoa: p.khoa, lan: 'Đầu vào', ngay: l.test_ngay || homNay(), nhanXet: l.nhan_xet || '' }).catch(() => sot.push('điểm đầu vào'));
-    bao('Đã chốt ' + ten.value.trim() + ', tạo học viên ' + l.ma_hs + '.' + (sot.length ? ' Chưa lưu được ' + sot.join(', ') + ', thầy nhập ở hồ sơ em nhé.' : ''), 7);
+    bao('Đã chốt ' + ten.value.trim() + ', tạo học viên ' + l.ma_hs + '.' + ghiLT + (sot.length ? ' Chưa lưu được ' + sot.join(', ') + ', thầy nhập ở hồ sơ em nhé.' : ''), 8);
     location.hash = pdf.checked && p.dot.length ? '#/thay/hoc-phi/phieu-bao/' + l.dkMoi : '#/thay/hoc-phi/' + l.dkMoi;
   };
   dat(noi, h('a', { href: '#/thay/leads/' + l.id }, '← Leads'), h('h1', { class: 'tieu-de-trang', style: 'margin:6px 0 4px' }, 'Chốt: ' + l.ho_ten), h('p', { class: 'phu', style: 'margin:0 0 18px' }, 'Thông tin lấy sẵn từ Leads. Thầy kiểm tra lại rồi bấm nút cuối trang.'),

@@ -17,6 +17,9 @@ const MO_TA = { 'Nhóm lửa': 'Xây nền ngữ pháp, ngữ âm và từ vựn
 export const oaCua = (d) => { const b = ['l', 'r', 'w', 's']; return d && !d.nen && b.every((k) => d[k] != null) ? Math.floor(b.reduce((s, k) => s + d[k], 0) / 4 * 2 + .5) / 2 : null; };
 export const coDiem = (d) => !!d && Object.values(d).some((v) => typeof v === 'number');
 
+/** Chặng lớp 1-1 thì thầy tự soạn lộ trình; lớp nhóm thì lấy theo Roadmap. Thầy chuyển tay được. */
+export const tuSoan = (c) => (c && typeof c.tu_soan === 'boolean' ? c.tu_soan : /1\s*[-–—]?\s*1/.test((c && c.hinh_thuc) || ''));
+
 export const NX_IELTS = ['Listening', 'Reading', 'Writing', 'Speaking', 'Overall'];
 export const NX_NEN = ['Ngữ pháp', 'Ngữ âm', 'Từ vựng', 'Overall'];
 /** Tách nhận xét thành từng phần theo dòng "Listening: …". Chữ không thuộc phần nào dồn vào Overall. */
@@ -113,8 +116,6 @@ export async function veTest(noi, l, veLai) {
   };
   /** Khối "Lộ trình từng buổi" của một chặng: lấy từ Roadmap của khóa rồi sửa riêng cho khách này */
   const lamMoiLich = {};
-  /** Chặng lớp 1-1 thì thầy tự soạn lộ trình; lớp nhóm thì lấy theo Roadmap. Thầy chuyển tay được. */
-  const tuSoan = (c) => (typeof c.tu_soan === 'boolean' ? c.tu_soan : /1\s*[-–—]?\s*1/.test(c.hinh_thuc || ''));
   const khoiBuoi = (c, i) => (tuSoan(c) ? khoiTuSoan(c, i) : khoiRoadmap(c, i));
 
   /** Khung trắng cho lớp 1-1: từng khối (module) có tiêu đề, logic giảng dạy, mục tiêu; bên trong là từng buổi */
