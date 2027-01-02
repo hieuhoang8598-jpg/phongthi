@@ -31,7 +31,7 @@ export function moTaiDe(noi, xong) {
     } }, k)));
   const chonNhom = h('div', { class: 'loc', role: 'group', 'aria-label': 'Nhóm' }, ['Practice', 'Bài về nhà'].map((n) =>
     h('button', { type: 'button', 'aria-pressed': String(T.nhom === n), onclick: (e) => {
-      T.tuChon.nhom = true; T.nhom = n; veChon();
+      T.tuChon.nhom = true; T.nhom = n; veChon(); capNhat(); // vẽ lại thẻ: khối giao bài chỉ có ở nhóm Bài về nhà
     } }, n)));
   const nhacChon = h('p', { class: 'phu', style: 'margin:0;font-size:13px', hidden: true });
   function veChon() {
@@ -130,7 +130,7 @@ export function moTaiDe(noi, xong) {
   function khoiGan(d) {
     if (T.nhom !== 'Bài về nhà' || !['san', 'trung', 'loi'].includes(d.trangThai)) return null;
     if (!d.gan) d.gan = [];
-    if (!T.lop) taiLop(); // đọc danh sách lớp lần đầu (hàm tự vẽ lại khi xong)
+    taiLop(); // đọc danh sách lớp; tự bỏ qua nếu khóa không đổi, đọc lại khi thầy đổi khóa
     const hang = d.gan.map((g, j) => {
       const l = g.lop ? lopTheoMa(g.lop) : null, b = g.lop ? T.buoi[g.lop] : null;
       const oLop = h('select', { 'aria-label': 'Lớp', onchange: (e) => { g.lop = e.target.value; g.i = null; if (g.lop) taiBuoi(g.lop); else capNhat(); } },
@@ -209,7 +209,7 @@ export function moTaiDe(noi, xong) {
         if (kq.trung) { d.trangThai = 'trung'; d.thongBao = 'Mã ' + k.ma + ' vừa có ở khóa ' + kq.trung.join(', ') + '.'; }
         else {
           d.trangThai = 'xong'; d.thongBao = 'Đã lưu cho ' + kq.khoa.join(', ') + (k.soCau ? ' · học viên thấy đề ngay (F5).' : '.'); soXong++;
-          const gan = (d.gan || []).filter((g) => g.lop && g.i != null);
+          const gan = T.nhom === 'Bài về nhà' ? (d.gan || []).filter((g) => g.lop && g.i != null) : [];
           if (gan.length) { capNhat(); d.thongBao += await ganHet(String(k.ma).toUpperCase(), gan); }
         }
       } catch (e) { d.trangThai = 'loi'; d.thongBao = e.message || 'Chưa lưu được.'; }
