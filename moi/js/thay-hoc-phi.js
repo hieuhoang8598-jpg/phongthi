@@ -189,6 +189,8 @@ export function khungDangKy(K, d, maHS) {
     tongE, h('div', { style: 'display:flex;flex-direction:column;gap:8px' }, h('h3', null, 'Các đợt đóng'), hopDot),
     h('div', { class: 'hp-luoi' }, (() => { const e = o('dk-bd', 'Ngày bắt đầu khóa', bd); e.append(goiBD); return e; })(), K.chot ? null : o('dk-bt', 'Buổi học trước đó', bt, 'Đã học mà web không có điểm danh.'),
       K.chot ? null : o('dk-ph', 'Phụ huynh', ph), K.chot ? null : o('dk-sdt', 'Số điện thoại', sdt), o('dk-gc', 'Ghi chú', gc, null, true))], nguon, datLop: (ma) => { lop.value = ma; chonLop(); }, datKhoa: (k) => { khoa.value = k; khoa.onchange(); },
+    // đặt sẵn các đợt (chỉ hạn; số tiền để máy chia đều) — dùng khi chốt từ Leads, lấy hạn đã báo khách trong phiếu test
+    datDot: (hans) => { const ds = hans.filter(Boolean); if (!ds.length) return; dot = ds.map((han) => ({ so_tien: null, han })); tuTay = false; chia(); veDot(); },
     /** Điền theo chặng đã tư vấn ở Leads: gói, số buổi, đơn giá đã báo khách */
     datChang: (c) => { const g = K.goi.find((x) => x.mo && x.khoa === c.khoa && x.hinh_thuc === c.hinh_thuc); khoa.value = c.khoa; if (g) { goi.value = g.ma; goi.onchange(); } else khoa.onchange(); if (c.don_gia) dg.value = tienGon(c.don_gia); if (c.buoi) sb.value = c.buoi; doiSo(); } };
 }
