@@ -44,3 +44,4 @@ jobs:
           supabase functions deploy nop-bai --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
           supabase functions deploy quan-ly --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
           supabase functions deploy sao-luu --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
+          supabase functions deploy thi-dau-vao --project-ref rpcdsvxtylijbsfdizxr --use-api --yes
