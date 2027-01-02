@@ -20,6 +20,10 @@ import { moLyThuyet, moLuyenHieu } from './luyen-hieu.js';
 import { moTuVung } from './tu-vung.js';
 import { moBaiDoc } from './doc-mo-rong.js';
 import { maXemNhu, batXemNhu, ghiThongTin, dangXemNhu, thoatXemNhu, LOI_CHI_XEM } from './xem-nhu.js';
+import { veNhapMa, veThi, thongTinThi } from './thi.js';
+
+/** '#/thi' hoặc '#/thi/ABCD2345' → mã trong địa chỉ ('' nếu không có); null = không phải trang thi đầu vào */
+function maThiTuDiaChi() { const p = location.hash.split('/'); return p[1] === 'thi' ? decodeURIComponent(p[2] || '') : null; }
 
 const S = { hs: null, khoa: '', de: [], ep: [], luyen: [], soSai: [], baiNop: [], lua: null, luaTrai: null, han: {} };
 const goc = document.getElementById('app');
@@ -54,6 +58,7 @@ function veDangNhap(loi) {
     nutGoogle,
     loiE,
     h('p', { class: 'mo', style: 'margin:4px 0 0' }, 'Không cần mã học sinh hay mật khẩu. Thầy cũng đăng nhập ở đây. Chưa vào được? Nhắn thầy qua Zalo.'),
+    h('p', { class: 'mo', style: 'margin:0' }, h('a', { href: '#/thi' }, 'Em đến test đầu vào, có mã dự thi →')),
     h('p', { class: 'mo', style: 'margin:0' }, h('a', { href: 'rieng-tu.html' }, 'Quyền riêng tư')),
     choMa ? h('div', { class: 'dn-thay' },
       h('p', { class: 'phu', style: 'margin:0 0 8px;font-size:13px' }, 'Đăng nhập bằng mã (tạm thời, để thử)'),
@@ -114,6 +119,7 @@ function veTrang() {
     const d = deTheoMa(ma);
     if (d && laNL(d.loai)) return moBaiNL(S, d, pv, goc);
   }
+  if (S.hs && S.hs.laTest) return veThi(S, goc); // khách thi đầu vào: danh sách bài test, không có menu học viên
   const noi = h('main', { id: 'noi-dung' });
   goc.replaceChildren(thanhTren(), noi);
   if (r === 'lam') {
@@ -139,6 +145,7 @@ async function taiDuLieu() {
   S.lua = tinhLua(baiNop, luyen);
   let nho = ''; try { nho = localStorage.getItem('plb:khoa:' + hs.maHS) || ''; } catch (e) { }
   S.khoa = hs.khoa.includes(nho) ? nho : hs.khoa[hs.khoa.length - 1];
+  if (hs.laTest) S.khoa = (thongTinThi() || {}).khoa || S.khoa || '';
 }
 
 /** Thanh nhắc luôn nổi ở góc dưới khi thầy xem như học viên */
@@ -159,6 +166,7 @@ async function vao() {
     }
     if (thay) { LA_THAY = true; cho(false); await moTrangThay(goc, thay); return; }
     await taiDuLieu();
+    if (S.hs.laTest) { if (!location.hash.startsWith('#/lam/')) location.hash = '#/thi-lam'; veTrang(); return; }
     if (!location.hash) location.hash = '#/hom-nay';
     veTrang();
   } catch (e) {
@@ -169,7 +177,9 @@ async function vao() {
 
 window.addEventListener('hashchange', () => {
   if (LA_THAY) { veThay(); window.scrollTo(0, 0); return; }
-  if (S.hs) { veTrang(); window.scrollTo(0, 0); }
+  if (S.hs) { veTrang(); window.scrollTo(0, 0); return; }
+  const m = maThiTuDiaChi(); // chưa đăng nhập: #/thi là màn nhập mã dự thi, còn lại là màn đăng nhập
+  if (m !== null) veNhapMa(goc, vao, m); else veDangNhap();
 });
 sb.auth.onAuthStateChange((su) => { if (su === 'SIGNED_OUT' && S.hs) { S.hs = null; veDangNhap('Phiên đăng nhập đã hết. Em đăng nhập lại nhé.'); } });
 
@@ -177,6 +187,9 @@ sb.auth.onAuthStateChange((su) => { if (su === 'SIGNED_OUT' && S.hs) { S.hs = nu
   // quay về từ trang đăng nhập Google mà bị từ chối (Gmail chưa được khai báo)
   const loiGoogle = new URLSearchParams(location.hash.slice(1)).get('error_description') || new URLSearchParams(location.search).get('error_description');
   if (loiGoogle) { history.replaceState(null, '', location.pathname + location.search); veDangNhap(/signup|not allowed|disabled/i.test(loiGoogle) ? 'Email Google này chưa được thầy đăng ký. Em nhắn thầy qua Zalo để thầy thêm email nhé.' : /banned/i.test(loiGoogle) ? 'Tài khoản này đang tạm khóa. Em nhắn thầy nhé.' : 'Đăng nhập Google chưa được: ' + loiGoogle); return; }
-  try { (await phienHienTai()) ? await vao() : veDangNhap(); }
-  catch (e) { veDangNhap(); bao(e.message); }
+  try {
+    if (await phienHienTai()) { await vao(); return; }
+    const m = maThiTuDiaChi();
+    if (m !== null) veNhapMa(goc, vao, m); else veDangNhap();
+  } catch (e) { veDangNhap(); bao(e.message); }
 })();
