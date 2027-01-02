@@ -38,6 +38,17 @@ const MUC_CAU = [[1, 'Đúng'], [0.5, 'Một phần'], [0, 'Chưa đúng']];
 const laNgan = (x) => Array.isArray(x.cau) && x.cau.length > 0;
 const soBand = (v) => { const x = parseFloat(String(v || '').replace(',', '.')); return isNaN(x) || x < 0 || x > 9 ? null : x; };
 const khoaNhap = (ma) => 'plb:cham:' + ma;
+/** Nháp chấm có nội dung thật không. Mở bài ra xem rồi quay lại (nháp rỗng) không tính là đang chấm dở. */
+function nhapChamCoGi(n) {
+  if (!n || typeof n !== 'object') return false;
+  const chu = (s) => String(s == null ? '' : s).replace(/<[^>]*>/g, '').replace(/[\s\u200b]/g, '');
+  if (Object.values(n.htmlBai || {}).some((x) => /<(ins|del)[\s>]/i.test(String(x || '')))) return true; // đã gạch chữa trong bài
+  if (Object.values(n.nx || {}).some((ds) => (ds || []).some((x) => x && chu(x.html)))) return true; // nhận xét tại chỗ
+  if (chu(n.nhanXet)) return true; // nhận xét chung
+  if (Object.values(n.gopY || {}).some(chu)) return true; // góp ý Speaking
+  return Object.values(n.diem || {}).some((x) => x && (chu(x.band) || Object.values(x.cau || {}).some((v) => v != null) || (x.tc || []).some(chu))); // band / điểm từng câu / tiêu chí
+}
+const docNhapCham = (ma) => { try { return JSON.parse(localStorage.getItem(khoaNhap(ma)) || 'null'); } catch (e) { return null; } };
 /** replaceChildren nhận cả mảng / null như h() */
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
 
@@ -147,7 +158,7 @@ function veDanhSach(noi) {
       h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
       h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
     h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
-      localStorage.getItem(khoaNhap(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
+      nhapChamCoGi(docNhapCham(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
   dat(noi, 
     h('h1', { class: 'tieu-de-trang' }, 'Marking ', h('span', { class: 'phu', style: 'font-size:20px' }, '(' + cho.length + ')')),
@@ -164,7 +175,10 @@ function veLaiCham(b = C && C.b) {
 }
 function luuNhapCham() {
   if (!C || C.daTra || C.cu) return; // bài web cũ tự lưu nháp riêng
-  try { localStorage.setItem(khoaNhap(C.maBai), JSON.stringify(layDuLieu())); } catch (e) { }
+  const d = layDuLieu();
+  // chưa chấm gì thì không để lại nháp: mở bài ra xem rồi quay lại không được tính là "Đang chấm dở"
+  if (!nhapChamCoGi(d)) { try { localStorage.removeItem(khoaNhap(C.maBai)); } catch (e) { } return; }
+  try { localStorage.setItem(khoaNhap(C.maBai), JSON.stringify(d)); } catch (e) { }
 }
 
 async function moCham(maBai) {
