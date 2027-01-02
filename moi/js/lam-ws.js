@@ -23,6 +23,10 @@ function luuNhap() {
   if (!W || W.daNop) return;
   const noi = {}; // chỉ lưu bản ghi đã lên máy chủ
   Object.entries(W.noi).forEach(([so, m]) => Object.entries(m).forEach(([n, g]) => { if (g && g.khoa) (noi[so] = noi[so] || {})[n] = { khoa: g.khoa, giay: g.giay }; }));
+  // chưa viết và chưa ghi âm gì thì không để lại nháp: mở đề ra xem rồi thoát không được tính là đang làm dở
+  const coBai = Object.values(W.viet || {}).some((s) => demTu(s))
+    || Object.values(W.ngan || {}).some((m) => Object.values(m || {}).some((s) => demTu(s))) || Object.keys(noi).length > 0;
+  if (!coBai) { try { localStorage.removeItem(khoaNhap(W.S, W.d.ma)); } catch (e) { } return; }
   try { localStorage.setItem(khoaNhap(W.S, W.d.ma), JSON.stringify({ loai: 'ws', t0: W.t0, viet: W.viet, ngan: W.ngan, noi, cur: W.cur })); } catch (e) { }
   const e = document.getElementById('ws-luu');
   if (e) e.textContent = 'Đã lưu nháp trên máy lúc ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });

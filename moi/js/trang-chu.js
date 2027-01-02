@@ -15,16 +15,27 @@ export function baiCuaDe(d, baiNop) {
   const ma = [d.ma, ...d.maCu];
   return baiNop.filter((b) => ma.some((m) => b.maDe === m || b.maDe.startsWith(m + '/')));
 }
-export function coNhap(maHS, d) {
-  try { return !!localStorage.getItem('plb:nhap:' + maHS + ':' + d.ma); } catch (e) { return false; }
+/** Nháp trên máy có câu trả lời thật không. Mở đề ra xem rồi thoát (nháp rỗng) không tính là đang làm dở. */
+function nhapCoBai(n) {
+  if (!n || typeof n !== 'object') return false;
+  const coChu = (o) => Object.values(o || {}).some((s) => String(s == null ? '' : s).trim());
+  const coO = (o) => Object.values(o || {}).some((v) => v != null && v !== '' && !(Array.isArray(v) && !v.length));
+  if (n.loai === 'ws') return coChu(n.viet) || Object.values(n.ngan || {}).some(coChu) // đã viết bài hoặc điền ô câu ngắn
+    || Object.values(n.noi || {}).some((m) => Object.values(m || {}).some((g) => g && g.khoa)); // hoặc đã ghi âm
+  if (n.loai === 'bt') return Object.values(n.tl || {}).some(coO);
+  return coO(n.tl) || coO(n.to) || coO(n.toCau) || !!(n.xemLai && n.xemLai.length); // Nghe / Đọc: trả lời, highlight, note, cờ xem lại
 }
+export function coNhap(maHS, d) {
+  try { return nhapCoBai(JSON.parse(localStorage.getItem('plb:nhap:' + maHS + ':' + d.ma) || 'null')); } catch (e) { return false; }
+}
+/** Đã nộp thì luôn giữ trạng thái đã nộp; nháp lúc đó chỉ là em đang làm lại (dangDo), không phải chưa làm. */
 export function trangThaiDe(S, d) {
-  if (coNhap(S.hs.maHS, d)) return { k: 'do', chu: 'Đang làm dở' };
+  const dangDo = coNhap(S.hs.maHS, d);
   const ds = baiCuaDe(d, S.baiNop), n = ds.length;
-  if (n && (d.loai === 'Writing' || d.loai === 'Speaking')) return { k: 'xong', chu: ds[0].trangThai === 'Đã chấm' ? (String(ds[0].diem).includes('/') ? 'Điểm ' : 'Band ') + ds[0].diem : 'Chờ thầy chấm' };
-  if (n && d.loai === 'Bài tập' && ds[0].diem) return { k: 'xong', chu: 'Điểm ' + ds[0].diem };
-  if (n) return { k: 'xong', chu: laNL(d.loai) ? 'Đã luyện ' + n + ' lần' : 'Đã nộp' };
-  return { k: 'chua', chu: 'Chưa làm' };
+  if (!n) return dangDo ? { k: 'do', chu: 'Đang làm dở' } : { k: 'chua', chu: 'Chưa làm' };
+  if (d.loai === 'Writing' || d.loai === 'Speaking') return { k: 'xong', dangDo, chu: ds[0].trangThai === 'Đã chấm' ? (String(ds[0].diem).includes('/') ? 'Điểm ' : 'Band ') + ds[0].diem : 'Chờ thầy chấm' };
+  if (d.loai === 'Bài tập' && ds[0].diem) return { k: 'xong', dangDo, chu: 'Điểm ' + ds[0].diem };
+  return { k: 'xong', dangDo, chu: laNL(d.loai) ? 'Đã luyện ' + n + ' lần' : 'Đã nộp' };
 }
 /** Hạn của một bài về nhà: { k, chip, chu } hoặc null (bài không có hạn) */
 export const hanDe = (S, d) => xetHan((S.han || {})[d.id], lanDau(baiCuaDe(d, S.baiNop)));
@@ -51,10 +62,11 @@ export function theDe(S, d, noi) {
   return h('a', { class: 'the-de' + (noi ? ' noi' : ''), href: '#/lam/' + encodeURIComponent(d.ma) },
     h('span', { class: 'ky-nang ' + chuKyNang(d.loai, d.tt && d.tt.kyNang), 'aria-hidden': 'true' }, chuKyNang(d.loai, d.tt && d.tt.kyNang)),
     h('span', { class: 'giua' },
-      h('span', { class: 'dong-dau' }, h('span', { class: 'ma' }, d.ma), h('span', { class: 'chip ' + st.k }, st.chu), hn ? h('span', { class: 'chip ' + hn.chip }, hn.chu) : null),
+      h('span', { class: 'dong-dau' }, h('span', { class: 'ma' }, d.ma), h('span', { class: 'chip ' + st.k }, st.chu),
+        st.dangDo ? h('span', { class: 'chip do' }, 'Đang làm lại') : null, hn ? h('span', { class: 'chip ' + hn.chip }, hn.chu) : null),
       h('span', { class: 'ten' }, d.ten),
       h('span', { class: 'mo' }, moTaDe(d) + (d.nhom === 'Practice' ? ' · Practice' : '') + dongHan(S, d))),
-    h('span', { class: 'nut' + (noi ? ' chinh' : ''), 'aria-hidden': 'true' }, st.k === 'do' ? 'Làm tiếp' : st.k === 'xong' ? 'Làm lại' : 'Bắt đầu'));
+    h('span', { class: 'nut' + (noi ? ' chinh' : ''), 'aria-hidden': 'true' }, st.k === 'do' || st.dangDo ? 'Làm tiếp' : st.k === 'xong' ? 'Làm lại' : 'Bắt đầu'));
 }
 
 function daiLua(L, S) {
@@ -145,7 +157,7 @@ export const moiCham = (b, bayGio = new Date()) => (b.loai === 'Writing' || b.lo
 export function veTrangChu(S, noi) {
   const bayGio = new Date();
   const cuaKhoa = S.de.filter((d) => d.khoa === S.khoa);
-  const chuaNop = cuaKhoa.filter((d) => d.nhom === 'Bài về nhà' && trangThaiDe(S, d).k !== 'xong'); // kể cả bài đã nộp mà em đang làm lại dở
+  const chuaNop = cuaKhoa.filter((d) => d.nhom === 'Bài về nhà' && trangThaiDe(S, d).k !== 'xong'); // bài đã nộp không quay lại đây, kể cả khi em đang làm lại
   const hanCua = (d) => { const x = (S.han || {})[d.id]; return x && x.han && !baiCuaDe(d, S.baiNop).length ? x.han.getTime() : Infinity; };
   const chuaToi = (d) => (hanDe(S, d) || {}).k === 'sap'; // bài của buổi chưa học
   // quá hạn trước, rồi bài gần hạn nhất; bài không có hạn: đang làm dở trước, rồi mới nhất trước
@@ -153,7 +165,7 @@ export function veTrangChu(S, noi) {
     || (coNhap(S.hs.maHS, b) - coNhap(S.hs.maHS, a)) || (new Date(b.capNhat) - new Date(a.capNhat)));
   const sapToi = chuaNop.filter(chuaToi).sort((a, b) => S.han[a.id].moLuc - S.han[b.id].moLuc);
   const quaHan = canLam.filter((d) => (hanDe(S, d) || {}).k === 'qua').length;
-  const doDang = cuaKhoa.filter((d) => coNhap(S.hs.maHS, d)).length;
+  const doDang = cuaKhoa.filter((d) => trangThaiDe(S, d).k === 'do').length;
   const thangNay = S.baiNop.filter((b) => b.nopLuc.getMonth() === bayGio.getMonth() && b.nopLuc.getFullYear() === bayGio.getFullYear()).length;
   // bài thầy vừa trả lên đầu (kể cả bài nộp đã lâu), rồi tới các bài có điểm gần nhất
   const moi = S.baiNop.filter((b) => moiCham(b, bayGio)).sort((a, b) => b.chamLuc - a.chamLuc);
