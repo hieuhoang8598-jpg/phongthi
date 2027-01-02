@@ -137,6 +137,8 @@ async function veChot(l) {
   let K; try { const [hp, goi, hs, lop] = await Promise.all([layHocPhi(), layGoiHoc(), layHocSinhGon(), layLopLich()]); K = { hp, goi, hs, lop, chot: true }; } catch (e) { noi.replaceChildren(h('p', { class: 'loi' }, e.message)); return; }
   if (l.buoc === 'Đã chốt') { noi.replaceChildren(h('p', { class: 'trong' }, 'Khách này đã chốt rồi.'), h('a', { class: 'nut', href: '#/thay/leads/' + l.id }, '← Leads')); return; }
   const loiE = oLoi(), nut = nutLuu('Chốt và tạo học viên'), k = khungDangKy(K, null, ''), inp = (v, them) => h('input', { autocomplete: 'off', value: v || '', ...them });
+  // hạn đóng đã báo khách trong phiếu test → điền sẵn hai đợt để Service nhắc đúng ngày
+  k.datDot([(l.lo_trinh || {}).han1, (l.lo_trinh || {}).han2]);
   const ten = inp(l.ho_ten, { maxlength: '100' }), ph = inp(l.phu_huynh, { maxlength: '100' }), lh = inp(l.lien_he.slice(0, 40), { maxlength: '40' }), em = inp('', { type: 'email', spellcheck: 'false', placeholder: 'vd: ten.hocvien@gmail.com' }), mt = inp(l.muc_tieu ? l.muc_tieu.toFixed(1) : '', { inputmode: 'decimal' });
   const pdf = h('input', { type: 'checkbox', checked: true }), diem = chuDiem(l.diem);
   const lamChot = async () => {
