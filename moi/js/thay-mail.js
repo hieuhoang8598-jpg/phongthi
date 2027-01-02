@@ -3,9 +3,11 @@ import { h, bao } from './giao-dien.js';
 import { layHoSoMail, guiMail, layHocPhi, layCaiDat } from './sb.js';
 import { nhomModule, locBuoi } from './lo-trinh.js';
 
-const ng = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : '');
+const ng = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const diaChiWeb = () => location.href.split('#')[0];
+/** Địa chỉ tuyệt đối của ảnh trong thư (thư mở ở Gmail nên phải là link đầy đủ) */
+const anhLogo = () => new URL('img/logo-ngang_nen-sang.png', document.baseURI).href;
 
 /** Thân thư HTML. dk: dòng đăng ký (có thể null); dsB: lộ trình đã lọc */
 export function thanThu({ hs, dk, dsB, loiNhan, lienHe }) {
@@ -29,11 +31,20 @@ export function thanThu({ hs, dk, dsB, loiNhan, lienHe }) {
   const dn = hs && hs.email ? `<h3 style="font-size:16px;margin:22px 0 8px;color:#8A3A00">Đăng nhập phòng làm bài</h3>
     <p style="margin:0 0 6px">Em vào <a href="${esc(diaChiWeb())}">${esc(diaChiWeb())}</a> rồi bấm đăng nhập bằng chính Gmail <b>${esc(hs.email)}</b> này.</p>
     <p style="margin:0;color:#4A4038;font-size:13px">Ở đó em xem bài thầy giao, làm bài, nộp Writing / Speaking và theo dõi tiến độ của mình.</p>` : '';
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:640px">
+  const logo = esc(anhLogo());
+  return `<div style="background:#FFF6EE;padding:24px 16px">
+  <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:640px;margin:0 auto;background:#ffffff;border-radius:14px;padding:26px 28px">
+    <img src="${logo}" alt="Lớp thầy Hiếu" width="190" style="width:190px;height:auto;display:block;margin:0 0 18px">
     <p style="margin:0 0 10px">Thầy chào em${hs && hs.ho_ten ? ' ' + esc(hs.ho_ten) : ''} và gia đình,</p>
     <p style="margin:0 0 4px">Thầy xác nhận em đã đăng ký học tại Lớp thầy Hiếu. Thông tin khóa học của em:</p>
     ${bang}${loiNhan ? `<p style="margin:0 0 14px;white-space:pre-line">${esc(loiNhan)}</p>` : ''}${lt}${dn}
-    <p style="margin:22px 0 0;color:#4A4038;font-size:13px">Lớp thầy Hiếu${lienHe ? ' · ' + esc(lienHe) : ''}</p></div>`;
+    <div style="margin:26px 0 0;border-top:1px solid #E3D7CB;padding-top:14px;color:#4A4038;font-size:13px;line-height:1.5">
+      <div style="font-weight:700;color:#141414">Lớp thầy Hiếu</div>
+      <div style="letter-spacing:.08em;font-size:11px;text-transform:uppercase">Tiếng Anh · IELTS</div>
+      ${lienHe ? `<div style="margin-top:4px">${esc(lienHe)}</div>` : ''}
+      <div style="margin-top:8px;color:#8A3A00">Thư này thầy gửi từ phòng làm bài của lớp. Có gì chưa rõ em nhắn lại cho thầy nhé.</div>
+    </div>
+  </div></div>`;
 }
 
 export async function veMail(noi, l, taiLai) {
