@@ -3,6 +3,7 @@
 // → tải bản ghi lên máy chủ tệp ngay → sang câu tiếp.
 import { h, bao, cho, hoi } from './giao-dien.js';
 import { taiDeWS, linkNghe, taiGhiAm, linkGhiAm, nopBaiWS, layBaiNop } from './sb.js';
+import { xongBaiThi } from './thi.js';
 import { tinhLua } from './lua.js';
 import { nhoKetQua } from './ket-qua.js';
 import { dongHan } from './trang-chu.js';
@@ -398,6 +399,7 @@ async function nop() {
     const cuiCu = w.S.lua ? w.S.lua.cui : 0;
     try { w.S.baiNop = await layBaiNop(); w.S.lua = tinhLua(w.S.baiNop, w.S.luyen); } catch (e) { }
     nhoKetQua(r.ma_bai, null, w.S.lua ? Math.max(0, w.S.lua.cui - cuiCu) : 0);
+    if (w.S.hs && w.S.hs.laTest) await xongBaiThi(w.d.ma, r.ma_bai); // khách thi đầu vào: gắn tên vào bài
     if (W === w) location.hash = '#/ket-qua/' + encodeURIComponent(r.ma_bai);
   } catch (e) { bao(e.message, 8); }
   finally { w.dangNop = false; cho(false); }

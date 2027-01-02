@@ -2,6 +2,7 @@
 // Bôi đen chữ trong bài đọc → Highlight / Note, như thi IELTS trên máy.
 import { h, bao, hoi, cho } from './giao-dien.js';
 import { linkNghe, nopBaiNL, layBaiNop } from './sb.js';
+import { xongBaiThi } from './thi.js';
 import { tinhLua } from './lua.js';
 import { nhoKetQua } from './ket-qua.js';
 import { taiDe, deTheoPhamVi, TF_CHON, khoaNhieu, tatCaO, daTraLoi, soTuQua } from './de-nl.js';
@@ -552,6 +553,7 @@ async function nop() {
     dl.cui = r.S.lua ? Math.max(0, r.S.lua.cui - cuiCu) : 0;
     dl.de_id = r.d.id; dl.pv = r.de.pv; dl.tra_loi = r.tl;
     nhoKetQua(dl.ma_bai, dl);
+    if (r.S.hs && r.S.hs.laTest) await xongBaiThi(r.d.ma, dl.ma_bai); // khách thi đầu vào: gắn tên vào bài
     if (R === r) { location.hash = '#/ket-qua/' + encodeURIComponent(dl.ma_bai); }
   } catch (e) {
     bao(e.message, 8);

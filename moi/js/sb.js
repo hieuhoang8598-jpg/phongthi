@@ -65,13 +65,15 @@ async function voiTomTat(tao) {
 
 export async function layHocSinh() {
   // chưa chạy SQL hành trình (cột mới chưa có) → đọc như cũ, web vẫn chạy
-  const ds = await chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu')).limit(1))
+  const ds = await chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu, la_test')).limit(1))
+    .catch(() => chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh, khoa_hoc_lieu')).limit(1)))
     .catch(() => chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa, muc_tieu, ngay_thi, anh')).limit(1)))
     .catch(() => chay(cuaEm(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop, khoa')).limit(1)));
   if (!ds.length) throw new Error('Tài khoản này chưa gắn với học viên nào. Em nhắn thầy nhé.');
   const h = ds[0];
   return { maHS: h.ma_hs, hoTen: h.ho_ten, lop: h.lop || '', khoa: h.khoa && h.khoa.length ? h.khoa : KHOA.slice(), khoaGoc: h.khoa || [],
-    mucTieu: h.muc_tieu != null ? Number(h.muc_tieu) : null, ngayThi: h.ngay_thi || null, anh: h.anh || null, khoaHocLieu: h.khoa_hoc_lieu || [] };
+    mucTieu: h.muc_tieu != null ? Number(h.muc_tieu) : null, ngayThi: h.ngay_thi || null, anh: h.anh || null, khoaHocLieu: h.khoa_hoc_lieu || [],
+    laTest: !!h.la_test }; // tài khoản khách thi đầu vào
 }
 
 /* ---------- Hành trình học: mốc khóa + các lần thầy đánh giá ---------- */
@@ -133,11 +135,11 @@ export async function anhGoogle() {
 /** Danh sách đề (chỉ phần tóm tắt, không tải nội dung đề) */
 export async function layDe() {
   const ds = await voiTomTat((c) => chay(sb.from('de')
-    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, mo, lop, ' + c)
+    .select('id, ma_de, ma_cu, khoa, loai, nhom, ten, so_cau, thoi_gian, cap_nhat, mo, lop, bo_test, ' + c)
     .order('ma_de')));
   return ds.filter((d) => !dangXemNhu() || emThayDe(d)).map((d) => ({
     id: d.id, ma: d.ma_de, maCu: d.ma_cu || [], khoa: d.khoa, loai: d.loai, nhom: d.nhom, ten: d.ten || d.ma_de,
-    soCau: d.so_cau, thoiGian: d.thoi_gian, capNhat: d.cap_nhat, tt: d.tt || null,
+    soCau: d.so_cau, thoiGian: d.thoi_gian, capNhat: d.cap_nhat, tt: d.tt || null, boTest: d.bo_test || '',
   }));
 }
 
@@ -232,6 +234,30 @@ export async function taiDeBT(id) {
 }
 
 export const nopBaiNL = (deId, pv, traLoi, giayLam) => goiChamBai({ hanh_dong: 'nop', de_id: deId, pv, tra_loi: traLoi, giay_lam: giayLam });
+
+/* ---------- Thi đầu vào: khách vào bằng mã dự thi ---------- */
+async function goiThi(body, khongCanDangNhap) {
+  let r;
+  try { r = await sb.functions.invoke('thi-dau-vao', { body, ...(khongCanDangNhap ? { headers: { authorization: 'Bearer ' + SB_KHOA } } : {}) }); }
+  catch (e) { throw loiMang(e); }
+  if (r.error) {
+    let loi = '';
+    try { loi = (await r.error.context.json()).loi; } catch (e) { }
+    throw new Error(loi || 'Không kết nối được máy chủ. Em thử lại nhé.');
+  }
+  return r.data;
+}
+/** Khách nhập mã dự thi → đổi lấy phiên đăng nhập tài khoản test → { boTest, khoa, tenKhach } */
+export async function vaoBangMaThi(ma) {
+  const d = await goiThi({ hanh_dong: 'doi_ma', ma }, true);
+  const { error } = await sb.auth.verifyOtp({ token_hash: d.token_hash, type: 'magiclink' });
+  if (error) throw new Error('Mã đúng nhưng chưa mở được bài test. Em thử lại sau ít phút nhé.');
+  return { boTest: d.bo_test, khoa: d.khoa, tenKhach: d.ten_khach || '' };
+}
+/** Gắn tên + số điện thoại khách vào bài vừa nộp, để thầy biết bài của ai */
+export const ganTenKhach = (maBai, ma, ten, sdt) => goiThi({ hanh_dong: 'gan_ten', ma_bai: maBai, ma, ten, sdt });
+/** Thầy tạo mã dự thi */
+export const taoMaThi = (boTest, khoa, tenKhach, ngay) => goiThi({ hanh_dong: 'tao_ma', bo_test: boTest, khoa, ten_khach: tenKhach, ngay });
 export const xemBaiNL = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
 
 /** Nộp bài tập về nhà ngắn (chấm ngay) → kết quả giống khi xem lại */
@@ -288,12 +314,13 @@ export async function dangNhapGoogle() {
 /** Bài Writing / Speaking (thầy xem tất cả) + tên học viên */
 export async function layBaiCham() {
   const [bai, hs] = await Promise.all([
-    (() => { const cot = 'ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc, tl:tra_loi->trenLop->so', doc = (c) => chay(sb.from('bai_nop').select(c).in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300));
+    (() => { const cot = 'ma_bai, ma_hs, lop, ma_de, de_id, loai, phan, ket_qua, trang_thai, diem, nop_luc, cham_luc, tl:tra_loi->trenLop->so, kh:tra_loi->khach', doc = (c) => chay(sb.from('bai_nop').select(c).in('loai', ['Writing', 'Speaking']).order('nop_luc', { ascending: false }).limit(300));
       return doc(cot + ', han').catch(() => doc(cot)); })(),
     chay(sb.from('hoc_sinh').select('ma_hs, ho_ten, lop')),
   ]);
   const ten = Object.fromEntries(hs.map((x) => [x.ma_hs, x]));
-  return bai.map((b) => ({ ...b, ho_ten: (ten[b.ma_hs] || {}).ho_ten || b.ma_hs }));
+  // khách thi đầu vào: mọi bài mang chung mã TEST, tên thật nằm trong tra_loi.khach
+  return bai.map((b) => ({ ...b, ho_ten: (b.kh && b.kh.ten) || (ten[b.ma_hs] || {}).ho_ten || b.ma_hs }));
 }
 export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBai });
 /* ---------- Thầy: bài viết trên lớp (nhập hộ em, chấm như homework) ---------- */

@@ -5,6 +5,7 @@
 //
 // POST { hanh_dong: 'tao_ma', bo_test, khoa, ten_khach?, ngay? }  — cần thầy đăng nhập → { ma, het_han }
 // POST { hanh_dong: 'doi_ma', ma }                                — không cần đăng nhập → { token_hash, bo_test, khoa, ten_khach }
+// POST { hanh_dong: 'gan_ten', ma_bai, ma, ten, sdt }              — khách đang thi → { ok } (gắn tên khách vào bài vừa nộp)
 //
 // token_hash: web gọi sb.auth.verifyOtp({ token_hash, type: 'magiclink' }) để có phiên đăng nhập.
 // Mật khẩu tài khoản test không tồn tại và không bao giờ đi qua trình duyệt.
@@ -70,12 +71,33 @@ Deno.serve(async (req) => {
       return tra(req, { token_hash: lk.properties.hashed_token, bo_test: m.bo_test, khoa: m.khoa, ten_khach: m.ten_khach || '' });
     }
 
-    // ---- Thầy tạo mã ----
     const auth = req.headers.get('authorization') || '';
-    if (!/^Bearer\s+\S+/.test(auth)) throw new Loi('Thầy cần đăng nhập.', 401);
+    if (!/^Bearer\s+\S+/.test(auth)) throw new Loi('Cần đăng nhập.', 401);
     const nguoi = createClient(URL_SB, KHOA_CONG_KHAI, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } });
     const { data: u, error: eu } = await nguoi.auth.getUser(auth.replace(/^Bearer\s+/, ''));
-    if (eu || !u?.user) throw new Loi('Phiên đăng nhập đã hết. Thầy đăng nhập lại nhé.', 401);
+    if (eu || !u?.user) throw new Loi('Phiên đăng nhập đã hết. Em mở lại bằng mã dự thi nhé.', 401);
+
+    // ---- Khách gắn tên mình vào bài vừa nộp (thầy nhìn Marking là biết bài của ai) ----
+    if (body.hanh_dong === 'gan_ten') {
+      const { data: hsDs } = await may.from('hoc_sinh').select('ma_hs, la_test').eq('user_id', u.user.id).limit(1);
+      const hs = hsDs?.[0];
+      if (!hs?.la_test) throw new Loi('Chức năng này chỉ dành cho khách thi đầu vào.', 403);
+      const maBai = String(body.ma_bai || '');
+      if (!/^[A-Za-z0-9_-]{1,60}$/.test(maBai)) throw new Loi('Yêu cầu không hợp lệ.');
+      const ten = String(body.ten || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+      const sdt = String(body.sdt || '').replace(/[^0-9+ .-]/g, '').trim().slice(0, 20);
+      if (!ten) throw new Loi('Em nhập họ tên trước nhé.');
+      const { data: bnDs } = await may.from('bai_nop').select('ma_bai, ma_hs, nop_luc, tra_loi').eq('ma_bai', maBai).limit(1);
+      const bn = bnDs?.[0];
+      if (!bn || bn.ma_hs !== hs.ma_hs) throw new Loi('Không tìm thấy bài này.', 404);
+      if (Date.now() - new Date(bn.nop_luc).getTime() > 2 * 3600e3) throw new Loi('Bài này nộp đã lâu, không đổi tên được nữa.', 409);
+      const traLoi = { ...(bn.tra_loi && typeof bn.tra_loi === 'object' ? bn.tra_loi : {}), khach: { ten, sdt, ma: chuanMa(body.ma) } };
+      const { error } = await may.from('bai_nop').update({ tra_loi: traLoi }).eq('ma_bai', maBai);
+      if (error) throw new Loi('Chưa lưu được tên. Em báo thầy nhé.', 500);
+      return tra(req, { ok: true });
+    }
+
+    // ---- Thầy tạo mã ----
     const { data: th } = await may.from('thay').select('email').eq('user_id', u.user.id).limit(1);
     if (!th?.length) throw new Loi('Chỉ thầy dùng được chức năng này.', 403);
 
