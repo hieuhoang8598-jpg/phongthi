@@ -60,7 +60,7 @@ export async function veMail(noi, l, taiLai) {
   const dau = ((l.lo_trinh || {}).chang || [])[0], dsB = locBuoi(dau && dau.buoi_ds);
   const den = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email) || '' });
   const cc = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email_ph) || '', placeholder: 'để trống nếu không gửi phụ huynh' });
-  const td = h('input', { maxlength: '150', value: 'Xác nhận đăng ký khóa học · ' + ((hs && hs.ho_ten) || l.ho_ten) });
+  const td = h('input', { maxlength: '150', value: '[Lớp thầy Hiếu] Xác nhận đăng ký khóa học - ' + ((hs && hs.ho_ten) || l.ho_ten) });
   const xem = h('div', { class: 'mail-xem' });
   const than = () => thanThu({ hs: hs || { ho_ten: l.ho_ten }, dk, dsB, lienHe: cd.lien_he });
   xem.innerHTML = than();
