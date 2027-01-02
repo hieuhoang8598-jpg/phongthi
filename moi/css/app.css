@@ -325,6 +325,11 @@ mark.vung-bc { background: #FFE08A; color: inherit; padding: 2px 0; border-radiu
 .ds-cham { display: flex; flex-direction: column; gap: 8px; }
 .dong-cham { display: flex; gap: 14px; align-items: center; padding: 14px 18px; background: var(--trang); border: 1px solid var(--ke); border-radius: var(--bo-2); text-decoration: none; color: var(--den); }
 .dong-cham:hover { border-color: var(--cam); }
+.o-cham { display: flex; gap: 10px; align-items: center; }
+.o-cham > .dong-cham { flex: 1; min-width: 0; }
+.dong-cham.trung { border-color: var(--sai); background: var(--sai-nhat); }
+.nut-xoa-trung { flex: none; border-color: var(--sai); color: var(--sai); }
+.nut-xoa-trung:hover { background: var(--sai-nhat); }
 .dong-cham .ky-nang { width: 40px; height: 40px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-family: var(--f-tieu-de); font-weight: 900; font-size: 20px; color: var(--trang); }
 .dong-cham .ky-nang.W { background: var(--w); } .dong-cham .ky-nang.S { background: var(--s); }
 .chip.do { background: var(--cam-nhat); color: var(--cam-dam); }

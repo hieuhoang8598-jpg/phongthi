@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop, demChoCham, layLeads, layHocPhi, layChamSoc } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, xoaBaiTrung, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop, demChoCham, layLeads, layHocPhi, layChamSoc } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
@@ -149,14 +149,55 @@ async function taiDem() {
   const cu = T.goc.querySelector('.thanh-thay'); if (cu && !cu.contains(document.activeElement)) cu.replaceWith(thanhThay(cu.dataset.hien));
 }
 
+/* ---------- Bài nộp trùng: cùng một em, cùng một đề, nộp nhiều lần ---------- */
+const khoaTrung = (b) => (b.de_id ? b.ma_hs + '|' + b.de_id : ''); // bài viết trên lớp (không có de_id) không xét
+/** { khóa: [các lần nộp, cũ trước mới sau] }, chỉ giữ khóa có từ 2 lần nộp */
+function dsTrung(ds) {
+  const g = {};
+  ds.forEach((b) => { const k = khoaTrung(b); if (k) (g[k] = g[k] || []).push(b); });
+  Object.keys(g).forEach((k) => { if (g[k].length < 2) delete g[k]; else g[k].sort((a, b) => new Date(a.nop_luc) - new Date(b.nop_luc)); });
+  return g;
+}
+const moTaBan = (ds) => ds.map((x) => 'nộp ' + luc(new Date(x.nop_luc)) + (x.trang_thai === 'Đã chấm' ? ', đã chấm' + (x.diem ? ' ' + x.diem : '') : ', chưa chấm')).join(' · ');
+/** Xóa một bản nộp trùng. nhom = tất cả các lần nộp của em đó cho đề đó (kể cả bản này). Trả về true nếu đã xóa. */
+async function xoaBanTrung(b, nhom) {
+  const khac = nhom.filter((x) => x.ma_bai !== b.ma_bai);
+  if (!khac.length) { bao('Đây là bài nộp duy nhất của em cho đề này.', 5); return false; }
+  const ok = await hoi({ tieuDe: 'Xóa bài nộp này của ' + (b.ho_ten || 'học viên') + '?',
+    noiDung: (b.ma_de || '') + ' · nộp ' + luc(new Date(b.nop_luc)) + ' · ' + (b.ket_qua || '') + '. Em còn ' + khac.length + ' lần nộp khác cho đúng đề này (' + moTaBan(khac) + '), lần đó giữ nguyên. '
+      + 'Xóa thì bài em viết lần này mất hẳn, không khôi phục được, và củi của lần nộp này bị trừ lại.', co: 'Xóa bài' });
+  if (!ok) return false;
+  cho(true, 'Đang xóa…');
+  try {
+    await xoaBaiTrung(b.ma_bai);
+    try { localStorage.removeItem(khoaNhap(b.ma_bai)); } catch (e) { }
+    bao('Đã xóa bài nộp trùng của ' + (b.ho_ten || 'học viên') + '.', 4);
+    T.ds = await layBaiCham().catch(() => T.ds.filter((x) => x.ma_bai !== b.ma_bai));
+    return true;
+  } catch (e) { bao(e.message, 8); return false; }
+  finally { cho(false); }
+}
+
 function veDanhSach(noi) {
   const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm'), xong = T.ds.filter((b) => b.trang_thai === 'Đã chấm').slice(0, 30);
   T.goc.querySelector('.thanh-thay').replaceWith(thanhThay('cho-cham'));
-  const dong = (b) => h('a', { class: 'dong-cham', href: '#/thay/cham/' + encodeURIComponent(b.ma_bai) },
+  const nhomTrung = dsTrung(T.ds);
+  const veLai = () => veDanhSach(noi);
+  const dong = (b) => {
+    const nhom = nhomTrung[khoaTrung(b)] || [];
+    const the = theCham(b, nhom);
+    if (nhom.length < 2) return the;
+    // bài nộp trùng: cho xóa ngay ở danh sách, trừ bài đã chấm (máy chủ cũng chặn)
+    return h('div', { class: 'o-cham' }, the, b.trang_thai === 'Đã chấm' ? null
+      : h('button', { class: 'nut nut-xoa-trung', type: 'button', 'aria-label': 'Xóa bài nộp trùng này của ' + b.ho_ten,
+          onclick: async () => { if (await xoaBanTrung(b, nhom)) veLai(); } }, 'Xóa bài này'));
+  };
+  const theCham = (b, nhom) => h('a', { class: 'dong-cham' + (nhom.length > 1 ? ' trung' : ''), href: '#/thay/cham/' + encodeURIComponent(b.ma_bai) },
     h('span', { class: 'ky-nang ' + (b.loai === 'Writing' ? 'W' : 'S'), 'aria-hidden': 'true' }, b.loai === 'Writing' ? 'W' : 'S'),
     h('span', { style: 'flex:1;min-width:0' },
       h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
-      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
+      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null,
+        nhom.length > 1 ? h('span', { class: 'chip sai', style: 'margin-left:8px' }, 'Nộp trùng · lần ' + (nhom.indexOf(b) + 1) + '/' + nhom.length) : null),
     h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
       nhapChamCoGi(docNhapCham(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
@@ -442,11 +483,19 @@ function vePhai() {
   const nx = oSoan(C.nhanXet, (html) => { C.nhanXet = html; luuNhapCham(); daLuu(); }, 'Nhận xét chung');
   nx.id = 'nx-chung';
   const nutTra = h('button', { class: 'nut chinh', type: 'button', style: 'flex:1;min-height:48px', onclick: tra }, dl.trang_thai === 'Đã chấm' ? 'Lưu & trả lại bài' : 'Lưu & trả bài');
+  // em nộp đề này nhiều lần: cho thầy xóa bản trùng, chỉ khi bài đang mở chưa chấm
+  const banKhac = T.ds.filter((x) => x.ma_hs === b.ma_hs && x.de_id && x.de_id === dl.de_id && x.ma_bai !== C.maBai);
+  const nutXoa = banKhac.length && dl.trang_thai !== 'Đã chấm'
+    ? h('button', { class: 'nut nut-xoa-trung', type: 'button', style: 'min-height:48px', onclick: async () => {
+        const banNay = T.ds.find((x) => x.ma_bai === C.maBai);
+        if (banNay && await xoaBanTrung(banNay, [...banKhac, banNay])) { C.daTra = true; location.hash = veLaiCham(b); }
+      } }, 'Xóa bài trùng này') : null;
   dat(phai, goiY,
     C.laW ? dsDe.map((x) => laNgan(x) ? oCauNgan(x) : oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
     tongEl,
     h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b', null, 'Nhận xét chung'), nx, h('span', { class: 'phu', style: 'font-size:12px' }, 'Dán được từ Google Docs / Word: giữ in đậm, nghiêng, gạch đầu dòng. Ctrl+B / I / U để định dạng.')),
-    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra),
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra, nutXoa),
+    banKhac.length ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Em đã nộp đề này ' + (banKhac.length + 1) + ' lần. Lần khác: ' + moTaBan(banKhac) + '.') : null,
     h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Bài chấm dở tự lưu trên máy này. Trả bài xong học viên mới thấy điểm và phần chữa; bài tiếp theo tự mở.'));
   tinhTong();
 }
