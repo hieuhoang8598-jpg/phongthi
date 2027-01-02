@@ -61,8 +61,8 @@ export function nhomModule(ds) {
   });
   return ra;
 }
-/** Có module nào không (để biết khi in phiếu nên vẽ thẻ module hay danh sách buổi thường) */
-export const coModule = (ds) => (ds || []).some((x) => x && !laModRong(x.mod));
+/** Đếm số module (0 = lộ trình chưa chia module) */
+export const soMod = (ds) => (ds || []).filter((x) => x && !laModRong(x.mod)).length;
 
 /** Nội dung cũ nằm ở buổi khác sau khi sửa: [{ x, tu, den }] (den = null: bị bỏ) */
 export function dichChuyen(cu, moi) {
