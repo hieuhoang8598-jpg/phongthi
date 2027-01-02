@@ -3,12 +3,14 @@ import { h, bao } from './giao-dien.js';
 import { layHoSoMail, guiMail, layHocPhi, layCaiDat } from './sb.js';
 import { nhomModule, locBuoi } from './lo-trinh.js';
 
-const ng = (d) => (d ? new Date(d + 'T00:00:00Z').toLocaleDateString('vi-VN', { timeZone: 'UTC' }) : '');
+const ng = (d) => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 const esc = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const diaChiWeb = () => location.href.split('#')[0];
+/** Địa chỉ tuyệt đối của ảnh trong thư (thư mở ở Gmail nên phải là link đầy đủ) */
+const anhLogo = () => new URL('img/logo-ngang_nen-sang.png', document.baseURI).href;
 
 /** Thân thư HTML. dk: dòng đăng ký (có thể null); dsB: lộ trình đã lọc */
-export function thanThu({ hs, dk, dsB, loiNhan, lienHe }) {
+export function thanThu({ hs, dk, dsB, lienHe }) {
   const d = [];
   if (dk) {
     if (dk.khoa) d.push(['Khóa học', dk.khoa]);
@@ -29,11 +31,19 @@ export function thanThu({ hs, dk, dsB, loiNhan, lienHe }) {
   const dn = hs && hs.email ? `<h3 style="font-size:16px;margin:22px 0 8px;color:#8A3A00">Đăng nhập phòng làm bài</h3>
     <p style="margin:0 0 6px">Em vào <a href="${esc(diaChiWeb())}">${esc(diaChiWeb())}</a> rồi bấm đăng nhập bằng chính Gmail <b>${esc(hs.email)}</b> này.</p>
     <p style="margin:0;color:#4A4038;font-size:13px">Ở đó em xem bài thầy giao, làm bài, nộp Writing / Speaking và theo dõi tiến độ của mình.</p>` : '';
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:640px">
-    <p style="margin:0 0 10px">Thầy chào em${hs && hs.ho_ten ? ' ' + esc(hs.ho_ten) : ''} và gia đình,</p>
+  const logo = esc(anhLogo());
+  return `<div style="background:#FFF6EE;padding:24px 16px">
+  <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.55;color:#141414;max-width:640px;margin:0 auto;background:#ffffff;border-radius:14px;padding:26px 28px">
+    <img src="${logo}" alt="Lớp thầy Hiếu" width="190" style="width:190px;height:auto;display:block;margin:0 0 18px">
+    <p style="margin:0 0 10px">Chào em${hs && hs.ho_ten ? ' ' + esc(hs.ho_ten) : ''} và gia đình,</p>
     <p style="margin:0 0 4px">Thầy xác nhận em đã đăng ký học tại Lớp thầy Hiếu. Thông tin khóa học của em:</p>
-    ${bang}${loiNhan ? `<p style="margin:0 0 14px;white-space:pre-line">${esc(loiNhan)}</p>` : ''}${lt}${dn}
-    <p style="margin:22px 0 0;color:#4A4038;font-size:13px">Lớp thầy Hiếu${lienHe ? ' · ' + esc(lienHe) : ''}</p></div>`;
+    ${bang}${lt}${dn}
+    <div style="margin:26px 0 0;border-top:1px solid #E3D7CB;padding-top:14px;color:#4A4038;font-size:13px;line-height:1.5">
+      <div style="font-weight:700;color:#141414">Lớp thầy Hiếu</div>
+      <div style="letter-spacing:.08em;font-size:11px;text-transform:uppercase">Tiếng Anh · IELTS</div>
+      ${lienHe ? `<div style="margin-top:4px">${esc(lienHe)}</div>` : ''}
+    </div>
+  </div></div>`;
 }
 
 export async function veMail(noi, l, taiLai) {
@@ -47,11 +57,9 @@ export async function veMail(noi, l, taiLai) {
   const den = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email) || '' });
   const cc = h('input', { type: 'email', spellcheck: 'false', value: (hs && hs.email_ph) || '', placeholder: 'để trống nếu không gửi phụ huynh' });
   const td = h('input', { maxlength: '150', value: 'Xác nhận đăng ký khóa học · ' + ((hs && hs.ho_ten) || l.ho_ten) });
-  const ln = h('textarea', { rows: '3', maxlength: '1000', placeholder: 'vd: Buổi đầu em mang theo tai nghe và vở ghi nhé.' });
   const xem = h('div', { class: 'mail-xem' });
-  const than = () => thanThu({ hs: hs || { ho_ten: l.ho_ten }, dk, dsB, loiNhan: ln.value.trim(), lienHe: cd.lien_he });
-  const veXem = () => { xem.innerHTML = than(); };
-  ln.addEventListener('input', veXem); veXem();
+  const than = () => thanThu({ hs: hs || { ho_ten: l.ho_ten }, dk, dsB, lienHe: cd.lien_he });
+  xem.innerHTML = than();
   const o = (id, nhan, el, goi) => h('div', { class: 'o' }, h('label', { for: id }, nhan), (el.id = id, el), goi ? h('small', { class: 'phu' }, goi) : null);
   const loiE = h('p', { class: 'loi', hidden: true });
   const nut = h('button', { class: 'nut chinh', type: 'button', style: 'min-height:48px' }, 'Gửi mail xác nhận');
@@ -69,7 +77,7 @@ export async function veMail(noi, l, taiLai) {
     h('div', { class: 'hp-canh' },
       h('section', null, h('h2', null, 'Người nhận'),
         h('div', { class: 'hp-luoi' }, o('ml-den', 'Gửi tới', den, 'Gmail của học viên.'), o('ml-cc', 'CC phụ huynh', cc)),
-        o('ml-td', 'Tiêu đề', td), o('ml-ln', 'Lời nhắn thêm của thầy', ln, 'Hiện ngay dưới bảng thông tin khóa học.'),
+        o('ml-td', 'Tiêu đề', td),
         !dsB.length ? h('p', { class: 'phu' }, 'Khách này chưa có lộ trình từng buổi nên thư không kèm phần Lộ trình học.') : null,
         !dk ? h('p', { class: 'phu' }, 'Chưa đọc được đăng ký nên thư không có bảng khóa / lớp / số buổi.') : null),
       h('section', null, h('h2', null, 'Xem trước'), xem),
