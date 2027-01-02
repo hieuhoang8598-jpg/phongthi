@@ -1328,6 +1328,15 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .ld-ds { display: flex; flex-direction: column; background: var(--trang); border: 1px solid var(--ke); border-radius: 12px; overflow: hidden; }
 .ld-dong { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--ke-2); }
 .ld-dong input[type="checkbox"] { flex: none; }
+.ld-khoi { display: flex; flex-direction: column; gap: 10px; background: var(--cam-nhat); border-radius: 12px; padding: 12px 14px; }
+.ld-khoi > .hp-dong > b { font-size: 15px; }
+.ld-soan { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-top: 1px solid var(--ke-2); }
+.ld-ds > .ld-soan:first-child { border-top: 0; }
+.ld-soan > b { width: 26px; flex: none; text-align: right; color: var(--chu-phu); padding-top: 9px; }
+.ld-soan > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ld-soan .ld-ten { font-weight: 700; }
+.ld-soan input, .ld-soan textarea { width: 100%; box-sizing: border-box; }
+.ld-soan > button { margin-top: 6px; }
 .ld-dong.tat { opacity: .45; }
 .ld-ds > :first-child { border-top: 0; }
 .ld-dong > b { width: 26px; flex: none; text-align: right; color: var(--chu-phu); }

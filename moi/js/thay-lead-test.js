@@ -7,7 +7,7 @@ import { o, nutLuu, lam, oLoi, oTien } from './thay-hoc-phi.js';
 import { boDau, dong, docTien } from './hoc-phi.js';
 import { MOC_MAC_DINH } from './hanh-trinh.js';
 import { KHOA } from './cau-hinh.js';
-import { nhomModule, soMod as demMod, locBuoi } from './lo-trinh.js';
+import { nhomModule, soMod as demMod, locBuoi, bo as boBuoi } from './lo-trinh.js';
 import { oNoiDung, moSuaNoiDung, dongModule } from './thay-lo-trinh.js';
 
 const BUOC = ['Mới', 'Đã tư vấn', 'Hẹn test', 'Đã test'];
@@ -89,7 +89,49 @@ export async function veTest(noi, l, veLai) {
   };
   /** Khối "Lộ trình từng buổi" của một chặng: lấy từ Roadmap của khóa rồi sửa riêng cho khách này */
   const lamMoiLich = {};
-  const khoiBuoi = (c, i) => {
+  /** Chặng lớp 1-1 thì thầy tự soạn lộ trình; lớp nhóm thì lấy theo Roadmap. Thầy chuyển tay được. */
+  const tuSoan = (c) => (typeof c.tu_soan === 'boolean' ? c.tu_soan : /1\s*[-–—]?\s*1/.test(c.hinh_thuc || ''));
+  const khoiBuoi = (c, i) => (tuSoan(c) ? khoiTuSoan(c, i) : khoiRoadmap(c, i));
+
+  /** Khung trắng cho lớp 1-1: từng khối (module) có tiêu đề, logic giảng dạy, mục tiêu; bên trong là từng buổi */
+  const khoiTuSoan = (c, i) => {
+    const hop = h('div', { class: 'ld-buoi' });
+    const nutNho = (chu, lam) => h('button', { class: 'nut nho', type: 'button', onclick: lam }, chu);
+    let truoc = (c.buoi_ds || []).length;
+    const lamMoi = () => {
+      const dsB = c.buoi_ds || (c.buoi_ds = []);
+      if (!c.buoi || c.buoi === truoc) { c.buoi = dsB.length || null; const oB = document.getElementById('lc-b' + i); if (oB) oB.value = c.buoi || ''; }
+      truoc = dsB.length; veTG(); if (lamMoiLich[i]) lamMoiLich[i]();
+      const nhom = nhomModule(dsB);
+      const datMod = (nh, k, v) => { const x = nh.ds[0].x; if (!x.mod) x.mod = { ten: '' }; x.mod[k] = v; };
+      const oVan = (gt, dai, cho, lam) => { const t = h('textarea', { rows: '2', maxlength: String(dai), placeholder: cho }); t.value = gt || ''; t.addEventListener('input', (e) => lam(e.target.value)); return t; };
+      const veKhoi = (nh, k) => {
+        const m = nh.mod || {}, tu = nh.tu, dai = nh.ds.length;
+        const ten = h('input', { value: m.ten || '', maxlength: '60', placeholder: 'VD Dám nghe', oninput: (e) => datMod(nh, 'ten', e.target.value) });
+        const ng2 = h('input', { value: m.nguong || '', maxlength: '60', placeholder: 'VD 6.5 – 7.0 Listening', oninput: (e) => datMod(nh, 'nguong', e.target.value) });
+        return h('div', { class: 'ld-khoi' },
+          h('div', { class: 'hp-dong' }, h('b', null, 'Khối ' + (k + 1) + ' · ' + dai + ' buổi'),
+            h('button', { class: 'nut-chu', type: 'button', onclick: () => { const a = c.buoi_ds.slice(); a.splice(tu, dai); c.buoi_ds = a; lamMoi(); } }, 'Xóa khối')),
+          h('div', { class: 'hp-luoi' }, o('kh-t' + i + '-' + k, 'Tiêu đề khối', ten), o('kh-n' + i + '-' + k, 'Ngưỡng điểm mục tiêu', ng2),
+            o('kh-l' + i + '-' + k, 'Logic giảng dạy', oVan(m.logic, 300, 'VD Listening là tổng hợp nhiều kỹ năng phụ, chắc từng cái thì nghe sẽ ổn hơn', (v) => datMod(nh, 'logic', v)), null, true),
+            o('kh-m' + i + '-' + k, 'Mục tiêu', oVan(m.muc_tieu, 300, 'VD Nắm vững kỹ thuật làm bài, nghe theo được băng ở tốc độ chuẩn', (v) => datMod(nh, 'muc_tieu', v)), null, true)),
+          h('div', { class: 'ld-ds' }, nh.ds.map(({ x, i: j }) => h('div', { class: 'ld-soan' }, h('b', null, String(j + 1).padStart(2, '0')),
+            h('div', null, h('input', { class: 'ld-ten', value: x.ten || '', maxlength: '120', placeholder: 'Tiêu đề buổi học', oninput: (e) => { x.ten = e.target.value; } }),
+              oVan(x.mo, 300, 'Nội dung buổi học', (v) => { x.mo = v; })),
+            h('button', { class: 'nut-chu', type: 'button', onclick: () => { c.buoi_ds = boBuoi(c.buoi_ds, j); lamMoi(); } }, 'Xóa')))),
+          nutNho('+ Thêm buổi', () => { const a = c.buoi_ds.slice(); a.splice(tu + dai, 0, { ma: [], ten: '' }); c.buoi_ds = a; lamMoi(); }));
+      };
+      hop.replaceChildren(
+        h('div', { class: 'hp-dong' }, h('b', null, 'Lộ trình tự soạn · ' + dsB.length + ' buổi · ' + nhom.length + ' khối'),
+          h('span', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, nutNho('Lấy theo Roadmap ' + c.khoa, () => { c.tu_soan = false; veC(); }))),
+        ...nhom.map(veKhoi),
+        nutNho('+ Thêm khối', () => { (c.buoi_ds || (c.buoi_ds = [])).push({ ma: [], ten: '', mod: { ten: 'Khối ' + (nhom.length + 1) } }); lamMoi(); }));
+    };
+    lamMoi();
+    return hop;
+  };
+
+  const khoiRoadmap = (c, i) => {
     const dsB = c.buoi_ds || [], goc = khungKhoa[c.khoa] || [], luu = luuBuoi(c);
     const nutNho = (chu, lam) => h('button', { class: 'nut nho', type: 'button', onclick: lam }, chu);
     const lay = () => luu(goc.map((x) => ({ ...x })));
@@ -98,7 +140,9 @@ export async function veTest(noi, l, veLai) {
         h('p', { class: 'phu', style: 'margin:0' }, goc.length
           ? 'Lấy lộ trình của khóa về rồi bỏ bớt, sửa chữ cho riêng em này. Phiếu in ra sẽ có từng buổi học dưới chặng này.'
           : 'Khóa ' + c.khoa + ' chưa có lộ trình. Thầy vào Content → Roadmap ' + c.khoa + ' soạn trước nhé.'),
-        goc.length ? nutNho('Lấy lộ trình ' + c.khoa + ' (' + goc.length + ' buổi)', lay) : null);
+        h('span', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          goc.length ? nutNho('Lấy lộ trình ' + c.khoa + ' (' + goc.length + ' buổi)', lay) : null,
+          nutNho('Tự soạn khung trắng', () => { c.tu_soan = true; veC(); })));
     }
     const mo = (k) => moSuaNoiDung({ ds: dsB, i: k, khoa: c.khoa, tenBuoi: (j) => 'Buổi ' + (j + 1), luu });
     const nm = demMod(dsB), giu = () => dsB.filter((x) => !x.tat).length;
@@ -128,7 +172,7 @@ export async function veTest(noi, l, veLai) {
     demLai();
     return h('div', { class: 'ld-buoi' },
       h('div', { class: 'hp-dong' }, tieuDe, h('span', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
-        nutNho('Chọn hết', () => { dsB.forEach((x) => delete x.tat); luu(dsB); }), nutNho('Lấy lại từ Roadmap', lay), nutNho('Bỏ hết', () => luu([])))),
+        nutNho('Chọn hết', () => { dsB.forEach((x) => delete x.tat); luu(dsB); }), nutNho('Lấy lại từ Roadmap', lay), nutNho('Tự soạn', () => { c.tu_soan = true; veC(); }), nutNho('Bỏ hết', () => luu([])))),
       nhac, than, nutNho('+ Thêm buổi ' + (dsB.length + 1), () => mo(dsB.length)));
   };
   const veC = () => { hopC.replaceChildren(...ds.map((c, i) => {
@@ -140,7 +184,7 @@ export async function veTest(noi, l, veLai) {
   const goiY = () => { let d = {}; try { d = docDiem(); } catch (e) { bao(e.message, 5); return; } const m = docSo(mt.value); ds = goiYKhoa(d, m == null || Number.isNaN(m) ? null : m, moc).map(chang); veC(); };
   const luu = async () => {
     const m = docSo(mt.value); if (Number.isNaN(m) || (m != null && (!hopLeBand(m) || m < 1))) throw new Error('Mục tiêu là band từ 1 đến 9, bước 0.5.');
-    const diem = docDiem(), d = { test_ngay: ngay.value || null, muc_tieu: m, diem, nhan_xet: nx.value.trim(), lo_trinh: { chang: ds.map((c) => ({ khoa: c.khoa, hinh_thuc: c.hinh_thuc || '', don_gia: c.don_gia || null, buoi: c.buoi || null, bat_dau: c.bat_dau || null, phut: c.phut || null, buoi_tuan: c.buoi_tuan || null, dau_ra: (c.dau_ra || '').trim(), noi_dung: (c.noi_dung || '').trim(), ...((c.buoi_ds || []).length ? { buoi_ds: c.buoi_ds } : {}) })), buoi_tuan: (ds[0] || {}).buoi_tuan || null, ghi_chu: gc.value.trim() } };
+    const diem = docDiem(), d = { test_ngay: ngay.value || null, muc_tieu: m, diem, nhan_xet: nx.value.trim(), lo_trinh: { chang: ds.map((c) => ({ khoa: c.khoa, hinh_thuc: c.hinh_thuc || '', don_gia: c.don_gia || null, buoi: c.buoi || null, bat_dau: c.bat_dau || null, phut: c.phut || null, buoi_tuan: c.buoi_tuan || null, ...(typeof c.tu_soan === 'boolean' ? { tu_soan: c.tu_soan } : {}), dau_ra: (c.dau_ra || '').trim(), noi_dung: (c.noi_dung || '').trim(), ...((c.buoi_ds || []).length ? { buoi_ds: c.buoi_ds } : {}) })), buoi_tuan: (ds[0] || {}).buoi_tuan || null, ghi_chu: gc.value.trim() } };
     if (coDiem(diem) && BUOC.includes(l.buoc)) d.buoc = 'Đã test';
     await luuLead(l.id, d);
   };
