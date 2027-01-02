@@ -1,7 +1,8 @@
 // Trang thầy · Kho đề · "Tải đề lên": kéo thả file Word (+ mp3) → web đọc ngay trên máy → xem kết quả → Lưu.
 // Không qua Google Drive / Apps Script. Đề cùng mã đã có thì hỏi trước khi thay.
 import { h, bao } from './giao-dien.js';
-import { taiFileDe, kiemDeTrung, luuDeTaiLen, layKyNangBoTro } from './sb.js';
+import { taiFileDe, kiemDeTrung, luuDeTaiLen, layKyNangBoTro, layLopCuaKhoa, layNoiDungLop, luuNoiDungLop, layLoTrinh, luuLoTrinh, layBuoiLop } from './sb.js';
+import { gon } from './lo-trinh.js';
 import { docFileDe, ghepAudio, bangKyNang, luuFileDe, KHOA_HOC } from './doc-de/xu-ly.js';
 
 const dat = (el, ...con) => el.replaceChildren(...con.flat(Infinity).filter((x) => x != null && x !== false));
@@ -10,7 +11,8 @@ const MAU = { Reading: 'var(--r, #6B3A1E)', Listening: 'var(--l, #C2410C)', Writ
 
 /** Mở khung tải đề lên trong `noi`; xong việc gọi `xong()` để tải lại danh sách đề */
 export function moTaiDe(noi, xong) {
-  const T = { de: [], mp3: [], khoa: KHOA_HOC.slice(), nhom: 'Practice', tuChon: { khoa: false, nhom: false }, ghiDe: false, dangLuu: false, bang: null };
+  const T = { de: [], mp3: [], khoa: KHOA_HOC.slice(), nhom: 'Practice', tuChon: { khoa: false, nhom: false }, ghiDe: false, dangLuu: false, bang: null,
+    lop: null, lopKey: '', lopLoi: '', buoi: {} }; // giao đề vào buổi: danh sách lớp + lộ trình từng lớp (đọc khi cần)
   const ds = h('div', { style: 'display:flex;flex-direction:column;gap:12px' });
   const nhap = h('input', { type: 'file', multiple: true, accept: '.docx,.mp3,.m4a,.wav,audio/*', hidden: true, onchange: (e) => { them(e.target.files); e.target.value = ''; } });
   const vung = h('label', { class: 'tai-de-vung', tabindex: '0', onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nhap.click(); } } },
@@ -70,6 +72,88 @@ export function moTaiDe(noi, xong) {
     capNhat();
   }
 
+  /* ---------- Giao đề vào buổi của lớp (không bắt buộc) ----------
+     Lớp có lộ trình riêng (1-1) → ghi vào lộ trình của lớp đó.
+     Lớp dùng Roadmap chung → ghi vào Roadmap của khóa, nên áp dụng cho mọi lớp cùng khóa (đã báo trước trên giao diện). */
+  const lopTheoMa = (ma) => (T.lop || []).find((l) => l.ma === ma) || null;
+  const nhanBuoi = (b) => 'Buổi ' + (b.i + 1) + (b.ngay ? ' · ' + b.ngay.slice(8, 10) + '/' + b.ngay.slice(5, 7) : '') + (b.ten ? ' · ' + b.ten : '');
+  const themHw = (x, ma) => ({ ...x, hw: [...new Set([...(x.hw || []), ma])] });
+
+  async function taiLop() {
+    const key = T.khoa.slice().sort().join('|');
+    if (T.lopKey === key) return;
+    T.lopKey = key; T.lop = null; T.lopLoi = '';
+    try { T.lop = (await Promise.all(T.khoa.map((k) => layLopCuaKhoa(k)))).flat(); }
+    catch (e) { T.lop = []; T.lopLoi = e.message || 'Chưa đọc được danh sách lớp.'; }
+    T.de.forEach((d) => { if (d.gan) d.gan = d.gan.filter((g) => !g.lop || lopTheoMa(g.lop)); }); // đổi khóa: bỏ lớp không còn trong danh sách
+    capNhat();
+  }
+  async function taiBuoi(maLop) {
+    if (T.buoi[maLop]) return;
+    const l = lopTheoMa(maLop); if (!l) return;
+    T.buoi[maLop] = { dang: true }; capNhat();
+    try {
+      const [r, lich] = await Promise.all([l.rieng ? layNoiDungLop(maLop) : layLoTrinh(l.khoa), layBuoiLop(maLop).catch(() => null)]);
+      const nd = gon(l.rieng ? ((r && r.rieng) || []) : (r || [])), lb = (lich && lich.buoi) || [];
+      T.buoi[maLop] = { ds: nd.map((x, i) => ({ i, ten: [(x.ma || []).join(' + '), x.ten].filter(Boolean).join(' · '), ngay: lb[i] ? lb[i].ngay : null })) };
+    } catch (e) { T.buoi[maLop] = { loi: e.message || 'Chưa đọc được lộ trình lớp này.' }; }
+    capNhat();
+  }
+  /** Ghi mã đề vào ô "Bài về nhà" của các buổi thầy đã chọn → câu tóm tắt để hiện dưới thẻ đề */
+  async function ganHet(maDe, ds) {
+    const ok = [], loi = [], daLam = new Set();
+    for (const g of ds) {
+      const l = lopTheoMa(g.lop); if (!l) continue;
+      const khoaDich = (l.rieng ? 'lop:' + l.ma : 'khoa:' + l.khoa) + '|' + g.i;
+      if (daLam.has(khoaDich)) continue;
+      daLam.add(khoaDich);
+      try {
+        if (l.rieng) {
+          const r = await layNoiDungLop(l.ma), nd = (r && r.rieng) || [];
+          if (!nd[g.i]) throw new Error('buổi này không còn trong lộ trình của lớp');
+          nd[g.i] = themHw(nd[g.i], maDe);
+          await luuNoiDungLop(l.ma, nd, 0);
+          ok.push('lớp ' + l.ma + ' buổi ' + (g.i + 1));
+        } else {
+          const nd = await layLoTrinh(l.khoa);
+          if (!nd[g.i]) throw new Error('buổi này không còn trong Roadmap');
+          nd[g.i] = themHw(nd[g.i], maDe);
+          await luuLoTrinh(l.khoa, nd);
+          ok.push('Roadmap ' + l.khoa + ' buổi ' + (g.i + 1) + ' (cả khóa)');
+        }
+      } catch (e) { loi.push('lớp ' + g.lop + ' buổi ' + (g.i + 1) + ' — ' + (e.message || 'chưa gán được')); }
+    }
+    T.buoi = {}; // lộ trình vừa đổi: lần sau đọc lại
+    return (ok.length ? ' Đã giao vào ' + ok.join(', ') + '.' : '') + (loi.length ? ' ⚠ Chưa giao được: ' + loi.join('; ') + '.' : '');
+  }
+
+  function khoiGan(d) {
+    if (T.nhom !== 'Bài về nhà' || !['san', 'trung', 'loi'].includes(d.trangThai)) return null;
+    if (!d.gan) d.gan = [];
+    if (!T.lop) taiLop(); // đọc danh sách lớp lần đầu (hàm tự vẽ lại khi xong)
+    const hang = d.gan.map((g, j) => {
+      const l = g.lop ? lopTheoMa(g.lop) : null, b = g.lop ? T.buoi[g.lop] : null;
+      const oLop = h('select', { 'aria-label': 'Lớp', onchange: (e) => { g.lop = e.target.value; g.i = null; if (g.lop) taiBuoi(g.lop); else capNhat(); } },
+        h('option', { value: '' }, '— chọn lớp —'),
+        (T.lop || []).map((x) => h('option', { value: x.ma, selected: x.ma === g.lop }, x.ma + ' · ' + x.khoa + (x.rieng ? ' · lộ trình riêng' : ''))));
+      const oBuoi = !g.lop ? null
+        : !b || b.dang ? h('span', { class: 'phu', style: 'font-size:13px' }, 'đang đọc lộ trình…')
+        : b.loi ? h('span', { class: 'loi', style: 'font-size:13px' }, b.loi)
+        : !b.ds.length ? h('span', { class: 'canh-bao', style: 'font-size:13px' }, 'Lớp này chưa có lộ trình từng buổi.')
+        : h('select', { 'aria-label': 'Buổi', onchange: (e) => { g.i = e.target.value === '' ? null : Number(e.target.value); } },
+          h('option', { value: '' }, '— chọn buổi —'), b.ds.map((x) => h('option', { value: String(x.i), selected: g.i === x.i }, nhanBuoi(x))));
+      return h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, oLop, oBuoi,
+        h('button', { type: 'button', class: 'nut nho', 'aria-label': 'Bỏ dòng giao bài này', onclick: () => { d.gan.splice(j, 1); capNhat(); } }, '✕'),
+        l && !l.rieng ? h('span', { class: 'canh-bao', style: 'font-size:13px;flex-basis:100%' }, 'Lớp ' + l.ma + ' dùng Roadmap chung, nên bài này sẽ hiện ở buổi đó cho mọi lớp khóa ' + l.khoa + '.') : null);
+    });
+    return h('div', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:6px' },
+      d.gan.length ? h('div', { class: 'phu', style: 'font-size:13px' }, 'Giao vào buổi của lớp · không bắt buộc. Bỏ trống thì web vẫn tự khớp theo mã buổi như cũ.') : null,
+      hang,
+      T.lopLoi ? h('span', { class: 'phu', style: 'font-size:13px' }, T.lopLoi) : null,
+      h('button', { type: 'button', class: 'nut nho', style: 'align-self:flex-start', onclick: () => { d.gan.push({ lop: '', i: null }); capNhat(); } },
+        d.gan.length ? '+ Lớp nữa' : '+ Giao vào buổi của lớp'));
+  }
+
   function theDe(d, i) {
     if (!d.kq) return h('div', { class: 'tai-de-the' }, h('span', { class: 'phu' }, 'Đang đọc file…'));
     const k = d.kq, audio = ghepAudio(k, T.mp3);
@@ -94,7 +178,8 @@ export function moTaiDe(noi, xong) {
         thieuAudio ? '⚠ Chưa có file audio (' + (k.canAudio > 1 ? k.canAudio + ' file, mỗi Section một file' : '1 file cho cả đề') + '). Kéo file mp3 vào khung trên; tên file nên có mã đề ' + k.ma + '. Lưu không có audio thì học viên chưa nghe được.'
           : '🎧 ' + audio.map((f, n) => f ? (audio.length > 1 ? 'Section ' + (n + 1) + ': ' : '') + f.name + ' (' + MB(f.size) + ')' : null).filter(Boolean).join(' · ')) : null,
       k.loi.length ? h('ul', { class: 'canh-bao', style: 'margin:8px 0 0;padding-left:20px;font-size:14px' }, k.loi.slice(0, 8).map((x) => h('li', null, x))) : null,
-      d.thongBao ? h('p', { class: d.trangThai === 'xong' ? 'phu' : 'loi', style: 'margin:8px 0 0;font-size:14px' }, d.thongBao) : null);
+      d.thongBao ? h('p', { class: d.trangThai === 'xong' ? 'phu' : 'loi', style: 'margin:8px 0 0;font-size:14px' }, d.thongBao) : null,
+      k.chan ? null : khoiGan(d));
   }
 
   function capNhat() {
@@ -122,7 +207,11 @@ export function moTaiDe(noi, xong) {
         const kq = await luuFileDe(k, { khoa: T.khoa.slice(), nhom: T.nhom, mp3: ghepAudio(k, T.mp3), ghiDe: T.ghiDe, bang: T.bang },
           { tai: taiFileDe, luu: luuDeTaiLen, tienDo: (s) => { d.tienDo = s; capNhat(); } });
         if (kq.trung) { d.trangThai = 'trung'; d.thongBao = 'Mã ' + k.ma + ' vừa có ở khóa ' + kq.trung.join(', ') + '.'; }
-        else { d.trangThai = 'xong'; d.thongBao = 'Đã lưu cho ' + kq.khoa.join(', ') + (k.soCau ? ' · học viên thấy đề ngay (F5).' : '.'); soXong++; }
+        else {
+          d.trangThai = 'xong'; d.thongBao = 'Đã lưu cho ' + kq.khoa.join(', ') + (k.soCau ? ' · học viên thấy đề ngay (F5).' : '.'); soXong++;
+          const gan = (d.gan || []).filter((g) => g.lop && g.i != null);
+          if (gan.length) { capNhat(); d.thongBao += await ganHet(String(k.ma).toUpperCase(), gan); }
+        }
       } catch (e) { d.trangThai = 'loi'; d.thongBao = e.message || 'Chưa lưu được.'; }
       capNhat();
     }
