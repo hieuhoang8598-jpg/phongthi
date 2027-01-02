@@ -1,7 +1,7 @@
 // Trang thầy: danh sách bài Writing / Speaking chờ chấm, chấm + chữa (kiểu "Đề xuất" của Docs), trả bài.
 // Quyền chấm do máy chủ kiểm (bảo mật theo dòng: chỉ tài khoản trong bảng "thay" mới sửa được bài nộp).
 import { h, bao, cho, hoi, luc } from './giao-dien.js';
-import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop, demChoCham, layLeads, layHocPhi, layChamSoc } from './sb.js';
+import { dangXuat, layBaiCham, layHan, xemBaiThay, layGoiY, traBai, xoaBaiTrung, goiSaoLuu, linkGhiAm, linkNghe, linkAnhLop, demChoCham, layLeads, layHocPhi, layChamSoc } from './sb.js';
 import { taoBoSua } from './sua-de-xuat.js';
 import { NHAN_LOI, ganNhan, cumSua, nhanCua, datNhan, demLoi, congLoi } from './loi-viet.js';
 import { htmlAnToan } from './ket-qua-ws.js';
@@ -442,13 +442,37 @@ function vePhai() {
   const nx = oSoan(C.nhanXet, (html) => { C.nhanXet = html; luuNhapCham(); daLuu(); }, 'Nhận xét chung');
   nx.id = 'nx-chung';
   const nutTra = h('button', { class: 'nut chinh', type: 'button', style: 'flex:1;min-height:48px', onclick: tra }, dl.trang_thai === 'Đã chấm' ? 'Lưu & trả lại bài' : 'Lưu & trả bài');
+  // em nộp đề này nhiều lần: cho thầy xóa bản trùng, chỉ khi bài đang mở chưa chấm
+  const banKhac = T.ds.filter((x) => x.ma_hs === b.ma_hs && x.de_id && x.de_id === dl.de_id && x.ma_bai !== C.maBai);
+  const nutXoa = banKhac.length && dl.trang_thai !== 'Đã chấm'
+    ? h('button', { class: 'nut', type: 'button', style: 'min-height:48px', onclick: () => xoaTrung(banKhac) }, 'Xóa bài trùng này') : null;
   dat(phai, goiY,
     C.laW ? dsDe.map((x) => laNgan(x) ? oCauNgan(x) : oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
     tongEl,
     h('div', { style: 'display:flex;flex-direction:column;gap:6px' }, h('b', null, 'Nhận xét chung'), nx, h('span', { class: 'phu', style: 'font-size:12px' }, 'Dán được từ Google Docs / Word: giữ in đậm, nghiêng, gạch đầu dòng. Ctrl+B / I / U để định dạng.')),
-    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra),
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, nutTra, nutXoa),
+    banKhac.length ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Em đã nộp đề này ' + (banKhac.length + 1) + ' lần. Lần khác: ' + moTaBan(banKhac) + '.') : null,
     h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Bài chấm dở tự lưu trên máy này. Trả bài xong học viên mới thấy điểm và phần chữa; bài tiếp theo tự mở.'));
   tinhTong();
+}
+const moTaBan = (ds) => ds.map((x) => 'nộp ' + luc(new Date(x.nop_luc)) + (x.trang_thai === 'Đã chấm' ? ', đã chấm' + (x.diem ? ' ' + x.diem : '') : ', chưa chấm')).join(' · ');
+/** Xóa bản nộp trùng đang mở. Máy chủ kiểm lại: phải còn bài nộp khác của đúng em, đúng đề, và bài này chưa chấm. */
+async function xoaTrung(banKhac) {
+  const { dl, b, maBai } = C;
+  const ok = await hoi({ tieuDe: 'Xóa bài nộp này của ' + (b.ho_ten || 'học viên') + '?',
+    noiDung: ((dl.de && dl.de.maKho) || b.ma_de || '') + ' · nộp ' + luc(new Date(dl.nop_luc)) + '. Em còn ' + banKhac.length + ' lần nộp khác cho đúng đề này (' + moTaBan(banKhac) + '), lần đó vẫn giữ nguyên. '
+      + 'Xóa thì bài em viết lần này mất hẳn, không khôi phục được, và củi của lần nộp này bị trừ lại.', co: 'Xóa bài' });
+  if (!ok) return;
+  cho(true, 'Đang xóa…');
+  try {
+    await xoaBaiTrung(maBai);
+    C.daTra = true; // rời màn không lưu lại nháp
+    try { localStorage.removeItem(khoaNhap(maBai)); } catch (e) { }
+    bao('Đã xóa bài nộp trùng của ' + (b.ho_ten || 'học viên') + '.', 4);
+    T.ds = await layBaiCham().catch(() => T.ds.filter((x) => x.ma_bai !== maBai));
+    location.hash = veLaiCham(b);
+  } catch (e) { bao(e.message, 8); }
+  finally { cho(false); }
 }
 function daLuu() { const e = document.getElementById('cham-luu'); if (e) e.textContent = 'Đã lưu nháp trên máy ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
 

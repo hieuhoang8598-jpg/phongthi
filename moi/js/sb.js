@@ -301,6 +301,8 @@ export const xemBaiThay = (maBai) => goiChamBai({ hanh_dong: 'xem', ma_bai: maBa
 export const nopTrenLop = (d) => goiChamBai({ hanh_dong: 'nop_tren_lop', ...d });
 /** Xóa một bài trên lớp (chỉ thầy; máy chủ chỉ cho xóa bài trên lớp) */
 export const xoaTrenLop = (maBai) => goiChamBai({ hanh_dong: 'xoa_tren_lop', ma_bai: maBai });
+/** Thầy xóa một bài nộp trùng (máy chủ chỉ cho xóa khi em còn bài nộp khác của đúng đề đó và bài này chưa chấm) */
+export const xoaBaiTrung = (maBai) => goiChamBai({ hanh_dong: 'xoa_trung', ma_bai: maBai });
 /** Bài trên lớp của một lớp (mới nhất trước): kèm số buổi và bài viết để sửa lại */
 export async function layBaiTrenLop(lop) {
   const ds = await chay(sb.from('bai_nop').select('ma_bai, ma_hs, ma_de, phan, ket_qua, trang_thai, diem, nop_luc, tl:tra_loi->trenLop, viet:tra_loi->viet')
