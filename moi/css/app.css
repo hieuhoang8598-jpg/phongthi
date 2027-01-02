@@ -1353,6 +1353,13 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .pt-ten { display: flex; justify-content: space-between; gap: 12px; } .pt-ten b { font-size: 16px; } .pt-ten span { color: #4A4038; white-space: nowrap; }
 .pt-tong { border-top: 1px solid #E3D7CB; padding-top: 10px; }
 /* Module + từng buổi trong phiếu */
+.pt-tq { background: #FFF6EE; border-radius: 12px; padding: 10px 14px; margin-top: 10px; break-inside: avoid; }
+.pt-tq > b { font-family: var(--f-tieu-de); font-weight: 900; font-size: 15px; }
+.phieu.a4 .pt-tq dl { margin: 5px 0 0; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); gap: 3px 10px; font-size: 13px; }
+.pt-tq dt { color: #4A4038; } .pt-tq dd { margin: 0; font-weight: 700; }
+@media (max-width: 560px) { .phieu.a4 .pt-tq dl { grid-template-columns: max-content minmax(0, 1fr); } }
+.ld-lich { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--ke); padding-top: 10px; }
+.ld-lich > b { font-size: 15px; }
 .pt-mod-ds { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
 .pt-chang li.co-buoi { break-inside: auto; } /* chặng có lộ trình từng buổi thì cho phép sang trang, không để trống nửa trang */
 .pt-mod { break-inside: avoid; border-left: 3px solid var(--cam); padding-left: 12px; }
