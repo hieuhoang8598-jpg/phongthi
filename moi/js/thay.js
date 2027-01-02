@@ -149,14 +149,55 @@ async function taiDem() {
   const cu = T.goc.querySelector('.thanh-thay'); if (cu && !cu.contains(document.activeElement)) cu.replaceWith(thanhThay(cu.dataset.hien));
 }
 
+/* ---------- Bài nộp trùng: cùng một em, cùng một đề, nộp nhiều lần ---------- */
+const khoaTrung = (b) => (b.de_id ? b.ma_hs + '|' + b.de_id : ''); // bài viết trên lớp (không có de_id) không xét
+/** { khóa: [các lần nộp, cũ trước mới sau] }, chỉ giữ khóa có từ 2 lần nộp */
+function dsTrung(ds) {
+  const g = {};
+  ds.forEach((b) => { const k = khoaTrung(b); if (k) (g[k] = g[k] || []).push(b); });
+  Object.keys(g).forEach((k) => { if (g[k].length < 2) delete g[k]; else g[k].sort((a, b) => new Date(a.nop_luc) - new Date(b.nop_luc)); });
+  return g;
+}
+const moTaBan = (ds) => ds.map((x) => 'nộp ' + luc(new Date(x.nop_luc)) + (x.trang_thai === 'Đã chấm' ? ', đã chấm' + (x.diem ? ' ' + x.diem : '') : ', chưa chấm')).join(' · ');
+/** Xóa một bản nộp trùng. nhom = tất cả các lần nộp của em đó cho đề đó (kể cả bản này). Trả về true nếu đã xóa. */
+async function xoaBanTrung(b, nhom) {
+  const khac = nhom.filter((x) => x.ma_bai !== b.ma_bai);
+  if (!khac.length) { bao('Đây là bài nộp duy nhất của em cho đề này.', 5); return false; }
+  const ok = await hoi({ tieuDe: 'Xóa bài nộp này của ' + (b.ho_ten || 'học viên') + '?',
+    noiDung: (b.ma_de || '') + ' · nộp ' + luc(new Date(b.nop_luc)) + ' · ' + (b.ket_qua || '') + '. Em còn ' + khac.length + ' lần nộp khác cho đúng đề này (' + moTaBan(khac) + '), lần đó giữ nguyên. '
+      + 'Xóa thì bài em viết lần này mất hẳn, không khôi phục được, và củi của lần nộp này bị trừ lại.', co: 'Xóa bài' });
+  if (!ok) return false;
+  cho(true, 'Đang xóa…');
+  try {
+    await xoaBaiTrung(b.ma_bai);
+    try { localStorage.removeItem(khoaNhap(b.ma_bai)); } catch (e) { }
+    bao('Đã xóa bài nộp trùng của ' + (b.ho_ten || 'học viên') + '.', 4);
+    T.ds = await layBaiCham().catch(() => T.ds.filter((x) => x.ma_bai !== b.ma_bai));
+    return true;
+  } catch (e) { bao(e.message, 8); return false; }
+  finally { cho(false); }
+}
+
 function veDanhSach(noi) {
   const cho = T.ds.filter((b) => b.trang_thai !== 'Đã chấm'), xong = T.ds.filter((b) => b.trang_thai === 'Đã chấm').slice(0, 30);
   T.goc.querySelector('.thanh-thay').replaceWith(thanhThay('cho-cham'));
-  const dong = (b) => h('a', { class: 'dong-cham', href: '#/thay/cham/' + encodeURIComponent(b.ma_bai) },
+  const nhomTrung = dsTrung(T.ds);
+  const veLai = () => veDanhSach(noi);
+  const dong = (b) => {
+    const nhom = nhomTrung[khoaTrung(b)] || [];
+    const the = theCham(b, nhom);
+    if (nhom.length < 2) return the;
+    // bài nộp trùng: cho xóa ngay ở danh sách, trừ bài đã chấm (máy chủ cũng chặn)
+    return h('div', { class: 'o-cham' }, the, b.trang_thai === 'Đã chấm' ? null
+      : h('button', { class: 'nut nut-xoa-trung', type: 'button', 'aria-label': 'Xóa bài nộp trùng này của ' + b.ho_ten,
+          onclick: async () => { if (await xoaBanTrung(b, nhom)) veLai(); } }, 'Xóa bài này'));
+  };
+  const theCham = (b, nhom) => h('a', { class: 'dong-cham' + (nhom.length > 1 ? ' trung' : ''), href: '#/thay/cham/' + encodeURIComponent(b.ma_bai) },
     h('span', { class: 'ky-nang ' + (b.loai === 'Writing' ? 'W' : 'S'), 'aria-hidden': 'true' }, b.loai === 'Writing' ? 'W' : 'S'),
     h('span', { style: 'flex:1;min-width:0' },
       h('b', null, b.ho_ten), h('span', { class: 'phu' }, ' · ' + b.ma_hs + (b.lop ? ' · ' + b.lop : '')), h('br'),
-      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null),
+      h('span', { style: 'font-size:14px' }, b.ma_de + ' · ' + b.phan + ' · ' + b.ket_qua), b.tl ? h('span', { class: 'chip', style: 'margin-left:8px' }, 'Trên lớp · buổi ' + b.tl) : null, b.trang_thai !== 'Đã chấm' ? nhanMuon(b) : null,
+        nhom.length > 1 ? h('span', { class: 'chip sai', style: 'margin-left:8px' }, 'Nộp trùng · lần ' + (nhom.indexOf(b) + 1) + '/' + nhom.length) : null),
     h('span', { class: 'phu', style: 'font-size:13px;text-align:right' }, (b.trang_thai === 'Đã chấm' ? 'chấm ' + luc(new Date(b.cham_luc)) : 'nộp ' + luc(new Date(b.nop_luc))),
       nhapChamCoGi(docNhapCham(b.ma_bai)) && b.trang_thai !== 'Đã chấm' ? h('span', { class: 'chip do', style: 'display:block;margin-top:4px' }, 'Đang chấm dở') : null),
     b.trang_thai === 'Đã chấm' ? h('b', { class: 'so', style: 'font-size:26px;min-width:48px;text-align:right' }, b.diem || '—') : h('span', { class: 'nut chinh' }, 'Chấm'));
@@ -445,7 +486,10 @@ function vePhai() {
   // em nộp đề này nhiều lần: cho thầy xóa bản trùng, chỉ khi bài đang mở chưa chấm
   const banKhac = T.ds.filter((x) => x.ma_hs === b.ma_hs && x.de_id && x.de_id === dl.de_id && x.ma_bai !== C.maBai);
   const nutXoa = banKhac.length && dl.trang_thai !== 'Đã chấm'
-    ? h('button', { class: 'nut', type: 'button', style: 'min-height:48px', onclick: () => xoaTrung(banKhac) }, 'Xóa bài trùng này') : null;
+    ? h('button', { class: 'nut nut-xoa-trung', type: 'button', style: 'min-height:48px', onclick: async () => {
+        const banNay = T.ds.find((x) => x.ma_bai === C.maBai);
+        if (banNay && await xoaBanTrung(banNay, [...banKhac, banNay])) { C.daTra = true; location.hash = veLaiCham(b); }
+      } }, 'Xóa bài trùng này') : null;
   dat(phai, goiY,
     C.laW ? dsDe.map((x) => laNgan(x) ? oCauNgan(x) : oDiem(x.so, dsDe.length > 1 ? x.phan : (x.phan || 'Writing'), TIEU_CHI[x.phan] || TIEU_CHI['Task 2'])) : oDiem('S', 'Speaking', TIEU_CHI.Speaking),
     tongEl,
@@ -454,25 +498,6 @@ function vePhai() {
     banKhac.length ? h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Em đã nộp đề này ' + (banKhac.length + 1) + ' lần. Lần khác: ' + moTaBan(banKhac) + '.') : null,
     h('p', { class: 'phu', style: 'margin:0;font-size:13px' }, 'Bài chấm dở tự lưu trên máy này. Trả bài xong học viên mới thấy điểm và phần chữa; bài tiếp theo tự mở.'));
   tinhTong();
-}
-const moTaBan = (ds) => ds.map((x) => 'nộp ' + luc(new Date(x.nop_luc)) + (x.trang_thai === 'Đã chấm' ? ', đã chấm' + (x.diem ? ' ' + x.diem : '') : ', chưa chấm')).join(' · ');
-/** Xóa bản nộp trùng đang mở. Máy chủ kiểm lại: phải còn bài nộp khác của đúng em, đúng đề, và bài này chưa chấm. */
-async function xoaTrung(banKhac) {
-  const { dl, b, maBai } = C;
-  const ok = await hoi({ tieuDe: 'Xóa bài nộp này của ' + (b.ho_ten || 'học viên') + '?',
-    noiDung: ((dl.de && dl.de.maKho) || b.ma_de || '') + ' · nộp ' + luc(new Date(dl.nop_luc)) + '. Em còn ' + banKhac.length + ' lần nộp khác cho đúng đề này (' + moTaBan(banKhac) + '), lần đó vẫn giữ nguyên. '
-      + 'Xóa thì bài em viết lần này mất hẳn, không khôi phục được, và củi của lần nộp này bị trừ lại.', co: 'Xóa bài' });
-  if (!ok) return;
-  cho(true, 'Đang xóa…');
-  try {
-    await xoaBaiTrung(maBai);
-    C.daTra = true; // rời màn không lưu lại nháp
-    try { localStorage.removeItem(khoaNhap(maBai)); } catch (e) { }
-    bao('Đã xóa bài nộp trùng của ' + (b.ho_ten || 'học viên') + '.', 4);
-    T.ds = await layBaiCham().catch(() => T.ds.filter((x) => x.ma_bai !== maBai));
-    location.hash = veLaiCham(b);
-  } catch (e) { bao(e.message, 8); }
-  finally { cho(false); }
 }
 function daLuu() { const e = document.getElementById('cham-luu'); if (e) e.textContent = 'Đã lưu nháp trên máy ' + new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
 
