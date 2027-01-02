@@ -167,9 +167,21 @@ Deno.serve(async (req) => {
       if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(maDe)) throw new Loi('Mã đề chỉ gồm chữ, số, dấu chấm, gạch ngang (VD V9-T4-R).');
       const loai = String(body.loai || '');
       if (!['Reading', 'Listening', 'Writing', 'Speaking', 'Bài tập'].includes(loai)) throw new Loi('Web mới chỉ nhận đề Reading, Listening, Writing, Speaking và bài tập ngắn.');
+      // Đề thi đầu vào: mã TEST-<NT|IE><1-9>-<L|R|W|S>, VD TEST-IE1-R. Web tự xếp nhóm và bộ đề,
+      // nên học viên thường không bao giờ nhìn thấy, thầy không phải vào Supabase sửa tay.
+      const mTest = /^TEST-([A-Za-z]+)(\d*)-?([A-Za-z]*)$/i.exec(maDe); // không phân biệt hoa thường: mã viết thường cũng phải là đề thi đầu vào
+      let boTest: string | null = null;
+      if (mTest) {
+        const dung = /^TEST-(NT|IE)([1-9])-([LRWS])$/i.exec(maDe);
+        if (!dung) throw new Loi('Mã đề thi đầu vào phải dạng TEST-IE1-R: NT (Nền tảng) hoặc IE (IELTS), số đề 1–9, rồi L / R / W / S.');
+        const KN: Record<string, string> = { L: 'Listening', R: 'Reading', W: 'Writing', S: 'Speaking' };
+        const canLoai = KN[dung[3].toUpperCase()];
+        if (loai !== canLoai) throw new Loi('Mã "' + maDe + '" là đề ' + canLoai + ', nhưng file này là đề ' + loai + '. Thầy sửa chữ cuối của mã nhé.');
+        boTest = (dung[1].toUpperCase() === 'NT' ? 'NT-' : 'IELTS-') + dung[2];
+      }
       // bài Grammar / Từ vựng / bài đọc mở rộng / IELTS understanding (mã G-… / V-… / RD-… / U-…) luôn ở nhóm Extra practice; bài tập về nhà và đề khác: Practice hoặc Bài về nhà
       const laExtra = loai === 'Bài tập' && /^(G|V|RD|U)-/i.test(maDe);
-      const nhom = laExtra ? 'Extra practice' : body.nhom === 'Practice' ? 'Practice' : 'Bài về nhà';
+      const nhom = mTest ? 'Thi đầu vào' : laExtra ? 'Extra practice' : body.nhom === 'Practice' ? 'Practice' : 'Bài về nhà';
       if (laExtra && !/^([GV]-[A-Z]{3}-|RD-[A-Z]{3}-[1-3]-\d|U-(W1|W2|R|L|S)-[A-Z]{3}-\d)/i.test(maDe)) throw new Loi('Bài Extra practice cần mã dạng G-ART-01 (Grammar), V-EDU-01 (Từ vựng), RD-FOO-2-01 (Reading) hoặc U-W1-DYN-01 (IELTS understanding).');
       const dsKhoa = (Array.isArray(body.khoa) ? body.khoa : []).map(String).filter((k: string) => KHOA_HOC.includes(k));
       if (!dsKhoa.length) throw new Loi('Thầy chọn ít nhất một khóa nhé.');
@@ -193,7 +205,7 @@ Deno.serve(async (req) => {
       for (const k of dsKhoa) {
         const cu = cuTheoKhoa[k];
         const dong: Record<string, unknown> = { ma_de: maDe, khoa: k, loai, nhom, ten, so_cau: soCau, loi, noi_dung: congKhai[k],
-          file_id: fileGoc || null, file_sua_luc: bay, cap_nhat: bay };
+          file_id: fileGoc || null, file_sua_luc: bay, cap_nhat: bay, bo_test: boTest };
         // tải lên = muốn giao đề: luôn Mở (kể cả khi thay bản cũ đang Đóng), miễn là đọc được câu hỏi
         dong.mo = soCau > 0;
         const r = cu ? await may.from('de').update(dong).eq('id', cu.id).select('id') : await may.from('de').insert(dong).select('id');
@@ -203,7 +215,7 @@ Deno.serve(async (req) => {
         if (r2.error) throw new Loi('Chưa lưu được đáp án (khóa ' + k + '). Thầy thử lại nhé.', 500);
         ketQua.push(k);
       }
-      return tra(req, { ok: true, khoa: ketQua });
+      return tra(req, { ok: true, khoa: ketQua, nhom, bo_test: boTest });
     }
 
     throw new Loi('Yêu cầu không hợp lệ.');
