@@ -42,6 +42,15 @@ export function moTaiDe(noi, xong) {
   function goiYChon() {
     const ma = T.de.filter((d) => d.kq && !d.kq.chan && d.trangThai !== 'xong').map((d) => d.kq.ma.toUpperCase());
     if (!ma.length) return;
+    const laTest = ma.length && ma.every((m) => /^TEST-/i.test(m));
+    if (laTest) { // mã TEST-: máy chủ tự xếp nhóm Thi đầu vào, thầy không phải chọn gì
+      const bo = [...new Set(ma.map((m) => { const x = /^TEST-(NT|IE)([1-9])-[LRWS]$/i.exec(m); return x ? (x[1].toUpperCase() === 'NT' ? 'NT-' : 'IELTS-') + x[2] : '?'; }))];
+      nhacChon.hidden = false; nhacChon.className = bo.includes('?') ? 'canh-bao' : 'phu';
+      nhacChon.textContent = bo.includes('?')
+        ? '⚠ Mã đề thi đầu vào phải dạng TEST-IE1-R (NT hoặc IE · số đề 1–9 · L / R / W / S). Mã sai thì máy chủ sẽ báo lỗi khi lưu.'
+        : 'Mã TEST- nên web tự xếp vào nhóm Thi đầu vào, bộ ' + bo.join(' và ') + '. Học viên thường không nhìn thấy đề này; chỉ khách có mã dự thi mới thấy. Khóa và nhóm ở trên không ảnh hưởng.';
+      veChon(); return;
+    }
     const laHW = ma.every((m) => /-HW\d*$/.test(m));
     const KHOA_MA = { NL: KHOA_HOC[0], TL: KHOA_HOC[1], BC: KHOA_HOC[2] };
     const khoa = [...new Set(ma.map((m) => KHOA_MA[m.split('-')[0]] || ''))];
