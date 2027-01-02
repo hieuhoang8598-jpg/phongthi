@@ -1322,6 +1322,18 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .db-chu { display: flex; gap: 16px; align-items: center; font-size: 14px; } .db-chu span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; background: var(--cam); } .db-chu .chi::before { background: #5B4A3E; }
 .db-cot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 24px; text-align: center; } .db-cap { height: 160px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; border-bottom: 1px solid var(--ke); margin-bottom: 6px; }
 .db-cap span { width: 34%; max-width: 44px; border-radius: 6px 6px 0 0; position: relative; background: var(--cam); } .db-cap .chi { background: #5B4A3E; } .db-cap small { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; }
+/* Lộ trình từng buổi trong Test report form */
+.ld-buoi { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--ke); padding-top: 10px; }
+.ld-buoi > b { font-size: 15px; }
+.ld-ds { display: flex; flex-direction: column; background: var(--trang); border: 1px solid var(--ke); border-radius: 12px; overflow: hidden; }
+.ld-dong { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--ke-2); }
+.ld-ds > :first-child { border-top: 0; }
+.ld-dong > b { width: 26px; flex: none; text-align: right; color: var(--chu-phu); }
+.ld-mod { background: var(--cam-nhat); padding: 10px 12px; }
+.ld-mod .lt-mod-o > div { font-size: 15px; } .ld-mod .lt-mod-o p { font-size: 13px; }
+.ld-buoi .nd-o { min-width: 0; flex: 1; }
+.ld-mod + .ld-dong .nd-mod { display: none; } /* đã có dòng tiêu đề module ngay trên */
+
 .db-ds { display: flex; flex-direction: column; } .db-ds .hp-dong { padding: 10px 0; border-top: 1px solid var(--ke-2); } .db-ds b { text-align: right; }
 @media (max-width: 1100px) { .td-luoi { grid-template-columns: minmax(0, 1fr); } .ld-cot { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .ld-cot { grid-template-columns: minmax(0, 1fr); } .thanh-thay .tt-tren { padding: 8px 14px; gap: 8px; } .menu-con { padding: 0 8px; } .td-the { padding: 16px; } .td-dong { flex-wrap: wrap; } .td-chinh { flex-basis: 70%; } .td-nut { width: 100%; } .ld-chot section { padding: 18px 16px; } .menu-thay a { padding: 0 10px; } }
@@ -1340,5 +1352,20 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .pt-chang .so { width: 34px; height: 34px; border-radius: 999px; background: var(--cam); color: #141414; font-size: 22px; display: flex; align-items: center; justify-content: center; flex: none; }
 .pt-ten { display: flex; justify-content: space-between; gap: 12px; } .pt-ten b { font-size: 16px; } .pt-ten span { color: #4A4038; white-space: nowrap; }
 .pt-tong { border-top: 1px solid #E3D7CB; padding-top: 10px; }
+/* Module + từng buổi trong phiếu */
+.pt-mod-ds { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.pt-chang li.co-buoi { break-inside: auto; } /* chặng có lộ trình từng buổi thì cho phép sang trang, không để trống nửa trang */
+.pt-mod { break-inside: avoid; border-left: 3px solid var(--cam); padding-left: 12px; }
+.pt-mod-dau { break-after: avoid; }
+.pt-mod-dau { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.pt-mod-dau b { font-family: var(--f-tieu-de); font-weight: 900; font-size: 19px; line-height: 1.15; }
+.pt-mod-dau span { font-size: 12px; color: #4A4038; white-space: nowrap; }
+.phieu.a4 .pt-mod-phu { font-size: 12.5px; color: #4A4038; margin: 5px 0 0; }
+.pt-mod-phu i { font-style: normal; font-weight: 700; }
+.pt-buoi { list-style: none; margin: 7px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pt-buoi li { display: flex; gap: 10px; break-inside: avoid; }
+.pt-buoi .so { font-family: var(--f-tieu-de); font-weight: 900; font-size: 15px; line-height: 1.35; color: var(--cam-dam); flex: none; width: 22px; }
+.pt-buoi b { font-size: 14px; }
+.phieu.a4 .pt-buoi p { font-size: 12.5px; color: #4A4038; margin: 1px 0 0; }
 @media print { .phieu.a4 { width: auto; min-height: 268mm; padding: 0; } }
 .pt-phi { display: flex; justify-content: space-between; gap: 12px; margin-top: 4px; } .pt-phi b { white-space: nowrap; }
