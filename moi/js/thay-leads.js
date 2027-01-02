@@ -4,6 +4,7 @@ import { h, bao, hoi } from './giao-dien.js';
 import { layLeads, luuLead, xoaLead, ghiNhatKy, xoaNhatKy, layHocPhi, layGoiHoc, layHocSinhGon, layLopLich, themHocVien, suaHocVien, suaHoSo, themLop, luuDanhGia, layDanhGia, luuDangKy, layNoiDungLop, luuNoiDungLop } from './sb.js';
 import { locBuoi } from './lo-trinh.js';
 import { tuSoan } from './thay-lead-test.js';
+import { veMail } from './thay-mail.js';
 import { docSo, hopLeBand } from './thay-ho-so.js';
 import { khungDangKy, o, nutLuu, lam, oLoi } from './thay-hoc-phi.js';
 import { veTest, vePhieuTest, coDiem } from './thay-lead-test.js';
@@ -37,6 +38,7 @@ export async function veLeads(noi, muc, phu) {
   try { D = { noi, ds: await layLeads() }; } catch (e) { noi.replaceChildren(h('h1', { class: 'tieu-de-trang' }, 'Leads'), h('p', { class: 'loi' }, e.message)); return; }
   if ((muc === 'test' || muc === 'phieu') && phu) { const l = D.ds.find((x) => String(x.id) === phu); if (l) return muc === 'phieu' ? vePhieuTest(noi, l) : l.buoc === 'Đã chốt' ? void (location.hash = '#/thay/leads/' + l.id) : veTest(noi, l, taiLai); }
   if (muc === 'chot') { const l = D.ds.find((x) => String(x.id) === phu); if (l) return veChot(l); }
+  if (muc === 'mail') { const l = D.ds.find((x) => String(x.id) === phu); if (l) return veMail(noi, l, taiLai); }
   ve();
   if (muc === 'moi') moSua(null); else { const l = D.ds.find((x) => String(x.id) === muc); if (l) moLead(l); }
 }
@@ -111,6 +113,9 @@ function moLead(l) {
     l.nk.length ? h('div', null, h('h3', null, 'Nhật ký'), h('ul', { class: 'ld-nk' }, l.nk.map((n) => h('li', null, h('small', { class: 'phu' }, ng(n.ngay) + (n.kenh ? ' · ' + n.kenh : '')), h('div', { style: 'white-space:pre-line' }, n.noi_dung),
       h('button', { class: 'nut-x', type: 'button', 'aria-label': 'Xóa dòng nhật ký ngày ' + ng(n.ngay), onclick: async () => { if (!(await hoi({ tieuDe: 'Xóa dòng nhật ký này?', co: 'Xóa' }))) return; try { await xoaNhatKy(n.id); await taiLai(l.id); } catch (e) { bao(e.message, 6); } } }, '✕'))))) : null,
     h('div', { style: 'border-top:1px solid var(--ke);padding-top:14px;display:flex;gap:8px;flex-wrap:wrap' }, h('button', { class: 'nut nho', type: 'button', onclick: () => moSua(l) }, 'Sửa thông tin'),
+      l.buoc === 'Đã chốt' && l.ma_hs ? h('a', { class: 'nut nho', href: '#/thay/leads/mail/' + l.id }, 'Mail xác nhận') : null,
+      l.buoc === 'Đã chốt' && l.ma_hs && locBuoi((((l.lo_trinh || {}).chang || [])[0] || {}).buoi_ds).length
+        ? h('button', { class: 'nut nho', type: 'button', onclick: () => dayLoTrinh(l) }, 'Đẩy lộ trình sang lớp') : null,
       l.buoc !== 'Đã chốt' ? h('button', { class: 'nut nho', type: 'button', style: 'color:var(--sai)', onclick: async () => { if (!(await hoi({ tieuDe: 'Xóa ' + l.ho_ten + ' khỏi Leads?', noiDung: 'Nhật ký trao đổi cũng bị xóa. Khách không học nữa thì nên bấm Không chốt để còn thống kê.', co: 'Xóa', khong: 'Giữ lại' }))) return; try { await xoaLead(l.id); await taiLai(); } catch (e) { bao(e.message, 6); } } }, 'Xóa') : null));
 }
 
@@ -133,6 +138,23 @@ function moSua(l) {
   ten.focus();
 }
 
+/** Đẩy lộ trình trong phiếu test sang lớp của em, để trang Lớp hiện nội dung từng buổi khi điểm danh */
+async function dayLoTrinh(l) {
+  const dsB = locBuoi((((l.lo_trinh || {}).chang || [])[0] || {}).buoi_ds);
+  if (!dsB.length) return bao('Khách này chưa soạn lộ trình từng buổi trong phiếu test.', 6);
+  let dk;
+  try { const hp = await layHocPhi(); dk = hp.dk.find((x) => x.ma === l.dang_ky) || hp.dk.find((x) => x.ma_hs === l.ma_hs && x.trang_thai === 'Đang học'); }
+  catch (e) { return bao(e.message, 6); }
+  if (!dk || !dk.lop) return bao('Em này chưa được xếp lớp nên chưa đẩy được. Thầy xếp lớp ở Học phí → Đăng ký trước nhé.', 7);
+  let cu = null; try { cu = await layNoiDungLop(dk.lop); } catch (e) { return bao(e.message, 7); }
+  if (!(await hoi({ tieuDe: 'Đẩy lộ trình sang lớp ' + dk.lop + '?',
+    noiDung: cu && cu.rieng ? 'Lớp này đang có lộ trình riêng. Đẩy sang sẽ thay bằng ' + dsB.length + ' buổi trong phiếu test, nội dung cũ không lấy lại được.'
+      : 'Lớp này đang dùng Roadmap chung của khóa. Đẩy sang thì lớp có lộ trình riêng gồm ' + dsB.length + ' buổi trong phiếu test, các lớp khác không đổi.',
+    co: 'Đẩy sang', khong: 'Thôi' }))) return;
+  try { await luuNoiDungLop(dk.lop, dsB, dsB.length); bao('Đã đẩy ' + dsB.length + ' buổi sang lớp ' + dk.lop + '. Thầy sửa thêm ở Content → Lớp.', 7); }
+  catch (e) { bao(e.message, 7); }
+}
+
 /* ---------- Chốt: tạo học viên + đăng ký khóa + phiếu báo ---------- */
 async function veChot(l) {
   const noi = D.noi; noi.replaceChildren(h('p', { class: 'phu' }, 'Đang mở trang chốt…'));
@@ -141,13 +163,15 @@ async function veChot(l) {
   const loiE = oLoi(), nut = nutLuu('Chốt và tạo học viên'), k = khungDangKy(K, null, ''), inp = (v, them) => h('input', { autocomplete: 'off', value: v || '', ...them });
   // hạn đóng đã báo khách trong phiếu test → điền sẵn hai đợt để Service nhắc đúng ngày
   k.datDot([(l.lo_trinh || {}).han1, (l.lo_trinh || {}).han2]);
-  const ten = inp(l.ho_ten, { maxlength: '100' }), ph = inp(l.phu_huynh, { maxlength: '100' }), lh = inp(l.lien_he.slice(0, 40), { maxlength: '40' }), em = inp('', { type: 'email', spellcheck: 'false', placeholder: 'vd: ten.hocvien@gmail.com' }), mt = inp(l.muc_tieu ? l.muc_tieu.toFixed(1) : '', { inputmode: 'decimal' });
-  const pdf = h('input', { type: 'checkbox', checked: true }), diem = chuDiem(l.diem);
+  const ten = inp(l.ho_ten, { maxlength: '100' }), ph = inp(l.phu_huynh, { maxlength: '100' }), lh = inp(l.lien_he.slice(0, 40), { maxlength: '40' }), em = inp('', { type: 'email', spellcheck: 'false', placeholder: 'vd: ten.hocvien@gmail.com' }), emPh = inp('', { type: 'email', spellcheck: 'false', placeholder: 'để gửi mail xác nhận cho phụ huynh' }), mt = inp(l.muc_tieu ? l.muc_tieu.toFixed(1) : '', { inputmode: 'decimal' });
+  const pdf = h('input', { type: 'checkbox', checked: true }), mail = h('input', { type: 'checkbox', checked: true }), diem = chuDiem(l.diem);
   const lamChot = async () => {
     const p = k.nguon(), m = docSo(mt.value), email = em.value.trim().toLowerCase();
     if (!ten.value.trim()) throw new Error('Thầy nhập họ tên học viên nhé.');
     if (Number.isNaN(m) || (m != null && (!hopLeBand(m) || m < 1))) throw new Error('Mục tiêu là band từ 1 đến 9, bước 0.5.');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Gmail của em chưa đúng dạng.');
+    const emailPh = emPh.value.trim().toLowerCase();
+    if (emailPh && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(emailPh)) throw new Error('Email phụ huynh chưa đúng dạng.');
     if (!email && !(await hoi({ tieuDe: 'Chưa có Gmail của em?', noiDung: 'Vẫn chốt được. Em chưa đăng nhập web cho tới khi thầy thêm Gmail ở My students.', co: 'Vẫn chốt' }))) return;
     if (p.lopMoi && !K.lop.some((x) => x.ma === p.lop)) { await themLop(p.lop, p.khoa); K.lop.push({ ma: p.lop, khoa: p.khoa, dang_hoc: true }); }
     // tạo học viên trước, ghi ngay vào lead: lỡ hỏng ở bước sau thì bấm lại không tạo trùng em
@@ -168,17 +192,18 @@ async function veChot(l) {
         .catch(() => sot.push('lộ trình của lớp'));
       else ghiLT = ' Lớp ' + p.lop + ' đã có lộ trình riêng nên web giữ nguyên, không ghi đè.';
     }
-    if (m != null) await suaHoSo(l.ma_hs, { muc_tieu: m }).catch(() => sot.push('mục tiêu'));
+    const hoSo = { ...(m != null ? { muc_tieu: m } : {}), ...(emailPh ? { email_ph: emailPh } : {}) };
+    if (Object.keys(hoSo).length) await suaHoSo(l.ma_hs, hoSo).catch(() => suaHoSo(l.ma_hs, { ...(m != null ? { muc_tieu: m } : {}) }).catch(() => sot.push('mục tiêu')));
     // em từng nghỉ rồi chốt lại thì hồ sơ đã có Đầu vào → không thêm lần nữa
     if (diem && !(await layDanhGia(l.ma_hs).catch(() => [])).some((d) => d.maHS === l.ma_hs && d.lan === 'Đầu vào')) await luuDanhGia({ l: null, r: null, w: null, s: null, nguPhap: null, nguAm: null, tuVung: null, ...l.diem, maHS: l.ma_hs, khoa: p.khoa, lan: 'Đầu vào', ngay: l.test_ngay || homNay(), nhanXet: l.nhan_xet || '' }).catch(() => sot.push('điểm đầu vào'));
     bao('Đã chốt ' + ten.value.trim() + ', tạo học viên ' + l.ma_hs + '.' + ghiLT + (sot.length ? ' Chưa lưu được ' + sot.join(', ') + ', thầy nhập ở hồ sơ em nhé.' : ''), 8);
-    location.hash = pdf.checked && p.dot.length ? '#/thay/hoc-phi/phieu-bao/' + l.dkMoi : '#/thay/hoc-phi/' + l.dkMoi;
+    location.hash = mail.checked ? '#/thay/leads/mail/' + l.id : pdf.checked && p.dot.length ? '#/thay/hoc-phi/phieu-bao/' + l.dkMoi : '#/thay/hoc-phi/' + l.dkMoi;
   };
   dat(noi, h('a', { href: '#/thay/leads/' + l.id }, '← Leads'), h('h1', { class: 'tieu-de-trang', style: 'margin:6px 0 4px' }, 'Chốt: ' + l.ho_ten), h('p', { class: 'phu', style: 'margin:0 0 18px' }, 'Thông tin lấy sẵn từ Leads. Thầy kiểm tra lại rồi bấm nút cuối trang.'),
     h('form', { class: 'hp-canh ld-chot', onsubmit: (e) => { e.preventDefault(); lam(nut, loiE, lamChot); } },
-      h('section', null, h('h2', null, 'Học viên'), h('div', { class: 'hp-luoi' }, o('ch-ten', 'Họ tên', ten), o('ch-em', 'Gmail của em (để đăng nhập)', em), o('ch-ph', 'Phụ huynh', ph), o('ch-lh', 'SĐT / Zalo', lh), o('ch-mt', 'Mục tiêu (band)', mt)), diem ? h('p', { class: 'phu' }, 'Điểm đầu vào' + (l.test_ngay ? ' ' + ng(l.test_ngay) : '') + ': ' + diem) : null, diem && l.nhan_xet ? h('p', { class: 'pt-chu' }, l.nhan_xet) : null, diem ? h('p', { class: 'phu' }, 'Điểm và nhận xét sẽ vào hồ sơ học viên ở mốc Đầu vào.') : null),
+      h('section', null, h('h2', null, 'Học viên'), h('div', { class: 'hp-luoi' }, o('ch-ten', 'Họ tên', ten), o('ch-em', 'Gmail của em (để đăng nhập)', em), o('ch-ph', 'Phụ huynh', ph), o('ch-emph', 'Email phụ huynh', emPh), o('ch-lh', 'SĐT / Zalo', lh), o('ch-mt', 'Mục tiêu (band)', mt)), diem ? h('p', { class: 'phu' }, 'Điểm đầu vào' + (l.test_ngay ? ' ' + ng(l.test_ngay) : '') + ': ' + diem) : null, diem && l.nhan_xet ? h('p', { class: 'pt-chu' }, l.nhan_xet) : null, diem ? h('p', { class: 'phu' }, 'Điểm và nhận xét sẽ vào hồ sơ học viên ở mốc Đầu vào.') : null),
       h('section', null, h('h2', null, 'Khóa và học phí'), k.than),
-      loiE, h('label', { class: 'o-chon' }, pdf, 'Mở phiếu báo học phí (PDF) để gửi phụ huynh'), nut,
+      loiE, h('label', { class: 'o-chon' }, mail, 'Soạn mail xác nhận gửi em và phụ huynh'), h('label', { class: 'o-chon' }, pdf, 'Mở phiếu báo học phí (PDF) để gửi phụ huynh'), nut,
       h('p', { class: 'phu' }, 'Em vào My students ngay với nhãn "Chờ đóng đợt đầu" và đăng nhập được bằng Gmail trên.')));
   const dau = ((l.lo_trinh || {}).chang || [])[0]; if (dau) k.datChang(dau); // chặng đầu của lộ trình đã tư vấn
 }

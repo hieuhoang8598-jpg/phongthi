@@ -1379,6 +1379,7 @@ fieldset.the-diem legend { font-weight: 700; padding: 0 6px; }
 .pt-mod-ds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; align-items: start; margin-top: 10px; }
 .phieu.a4 .pt-tq-dr { margin: 6px 0 0; font-size: 13px; }
 .pt-phi-ds { display: flex; flex-direction: column; gap: 8px; }
+.mail-xem { background: var(--trang); border: 1px solid var(--ke); border-radius: 12px; padding: 16px 18px; overflow-x: auto; }
 .pt-nx th { width: 1%; white-space: nowrap; vertical-align: top; padding-right: 16px; color: #4A4038; }
 .pt-nx td { text-align: left; white-space: pre-line; font-weight: 500; }
 .pt-hp td { font-weight: 700; } .pt-hp tr.tong th, .pt-hp tr.tong td { font-weight: 700; background: #FFF6EE; }
