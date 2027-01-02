@@ -420,6 +420,24 @@ Deno.serve(async (req) => {
       return tra(req, { xoa: true });
     }
 
+    // Thầy xóa một bài nộp trùng của học viên (em lỡ làm lại lần hai). Chỉ xóa được khi em còn bài nộp khác
+    // của đúng đề đó, và bài bị xóa chưa chấm — để không bao giờ mất bài nộp duy nhất hay bài đã có điểm.
+    if (body.hanh_dong === 'xoa_trung') {
+      if (!laThay) throw new Loi('Chỉ thầy xóa được bài nộp.', 403);
+      const maBai = String(body.ma_bai || '');
+      if (!/^[A-Za-z0-9_-]{1,60}$/.test(maBai)) throw new Loi('Yêu cầu không hợp lệ.');
+      const { data: cuL } = await may.from('bai_nop').select('ma_bai, ma_hs, de_id, ma_de, trang_thai').eq('ma_bai', maBai).limit(1);
+      const cu = cuL?.[0];
+      if (!cu) throw new Loi('Bài này đã được xóa rồi.', 404);
+      if (!cu.de_id) throw new Loi('Bài viết trên lớp thì xóa ở tab In-class writing nhé.', 403);
+      if (cu.trang_thai === 'Đã chấm') throw new Loi('Bài đã chấm thì không xóa ở đây.', 403);
+      const { data: khac } = await may.from('bai_nop').select('ma_bai').eq('ma_hs', cu.ma_hs).eq('de_id', cu.de_id).neq('ma_bai', cu.ma_bai).limit(1);
+      if (!khac?.length) throw new Loi('Đây là bài nộp duy nhất của em cho đề này nên không xóa được.', 409);
+      const { error } = await may.from('bai_nop').delete().eq('ma_bai', maBai);
+      if (error) throw new Loi('Chưa xóa được bài. Thầy thử lại nhé.', 500);
+      return tra(req, { xoa: true });
+    }
+
     if (body.hanh_dong === 'nop') {
       if (!hs || !hs.dang_hoc) throw new Loi('Chỉ học viên đang học mới nộp được bài.', 403);
       const de = await layDeGoc(body.de_id, true);
