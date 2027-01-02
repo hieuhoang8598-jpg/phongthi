@@ -5,6 +5,16 @@
  */
 var MAIL_TOI_DA = 30000; // cỡ nội dung thư, để lỡ tay không gửi cả quyển sách
 
+/**
+ * CHẠY HÀM NÀY MỘT LẦN để Google hỏi quyền gửi thư (Apps Script → chọn capQuyenMail → Chạy → Cho phép).
+ * Hàm không gửi thư cho ai, chỉ hỏi Gmail hôm nay còn bao nhiêu lượt gửi.
+ */
+function capQuyenMail() {
+  var con = MailApp.getRemainingDailyQuota();
+  Logger.log('Đã cấp quyền gửi thư. Hôm nay còn gửi được ' + con + ' thư.');
+  return con;
+}
+
 /** den: địa chỉ chính; cc: chuỗi địa chỉ ngăn bằng dấu phẩy (có thể để trống) */
 function guiMail(token, den, cc, tieuDe, noiDung) {
   sbLaThayTuToken_(token);
