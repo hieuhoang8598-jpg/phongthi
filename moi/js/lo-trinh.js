@@ -61,6 +61,24 @@ export function nhomModule(ds) {
   });
   return ra;
 }
+/**
+ * Bỏ các buổi thầy đã bỏ tích (x.tat) và đánh lại số thứ tự.
+ * Buổi mở đầu module bị bỏ thì module chuyển sang buổi còn giữ đầu tiên của nó;
+ * module bị bỏ hết buổi thì mất luôn.
+ */
+export function locBuoi(ds) {
+  const ra = [];
+  let cho;
+  (ds || []).forEach((x) => {
+    if (!x) return;
+    if (!laModRong(x.mod)) cho = x.mod;
+    if (x.tat) return;
+    if (cho) { ra.push({ ...x, mod: cho }); cho = undefined; return; }
+    const y = { ...x }; delete y.mod; ra.push(y);
+  });
+  return ra;
+}
+
 /** Đếm số module (0 = lộ trình chưa chia module) */
 export const soMod = (ds) => (ds || []).filter((x) => x && !laModRong(x.mod)).length;
 
